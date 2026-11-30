@@ -145,6 +145,77 @@ bundle has no such fields, the defaults are sentence granularity, automatic
 exclusion of front and back matter, and no decisions; say in the report that you
 assumed them.
 
+### Deliberate design decisions
+
+The aligner makes some choices on purpose, usually because a simpler approach
+failed on real books. **Don't report these as the root cause, and don't propose
+fixes that undo them.** If you think one of them is wrong for this book, say so
+as an open question, and explain what it would cost other books.
+
+- **Spine items and audio files are unrelated.** An EPUB spine item may or may
+  not be one table-of-contents chapter, and an audio file may or may not be one
+  chapter either: publishers split audiobooks anywhere, including mid-sentence,
+  and `stalign process` splits long files again. So the aligner never assumes
+  that spine item N goes with audio file N, that a chapter starts at the start
+  of a file, or that chapters run in file order. Each spine item is searched for
+  across the emissions of the **whole book**, concatenated (`findCtcBoundaries`
+  in `ctc/search.ts`). A sentence that crosses a file boundary gets one clip per
+  file. Fixes like "match chapters to files", "use the file's chapter metadata"
+  or "search only near the previous chapter" are off the table.
+- **Search ranges err wide.** `search.ts` pads the region it finds (at least
+  `BOUNDARY_PAD_FRAMES`, 10 s, or a quarter of the extrapolated edge) and keeps
+  sentences in a padded _evidence range_. The forced alignment that follows
+  (`forcedAlign.ts`) can find tight boundaries inside a wide range: its leading
+  and trailing "star" tokens absorb the extra audio. It can't recover audio that
+  a too-narrow range cut off. So a range that's wider than the chapter is
+  expected, and "tighten the window" is the wrong fix. Too narrow a range is a
+  real bug.
+- **Spine items claim audio in spine order, wherever that audio is.** The spine
+  is often not in the same order as the audio, so each spine item can match
+  anywhere in the book, and chapters are put back into audio order at the end.
+  Once a spine item is aligned, it claims its frames
+  (`alignedEmissionsStart`/`End`), and later items can't match there
+  (`excludedRanges` in `search.ts`, `narrowToAvailableBoundary` in
+  `Aligner.ts`). That's how text that's narrated twice, or quoted in two places,
+  ends up on the right copy. The cost is that one item that over-claims takes
+  audio from another, so when an item is `not-found` or starts late, check
+  whether an item aligned before it claimed too much.
+- **Only trustworthy matches anchor the alignment.** Anchors are 10-character
+  slug sequences that occur exactly once in the chapter text and exactly once in
+  the decoded emissions, and whose surroundings also agree. Repetitive text gets
+  few anchors. That's expected; it's not a bug on its own.
+- **Long spine items are aligned in chunks** of about 40,000 slug characters
+  (`MAX_SEARCH_LENGTH`), because one straight line can't fit hours of audio.
+- **Text that isn't narrated is left out, not forced in.** Footnotes, tables,
+  captions, epigraphs and other unread text sit inside chapters. The aligner
+  only claims audio for the stretch of the chapter backed by matches
+  (`computeEvidenceRange`). It drops sentences that the forced alignment had to
+  squeeze into almost no audio (`detectDroppedLabels`, report state `dropped`).
+  It skips sentences that fail its quality checks (mostly low-scoring
+  characters, or an implausible speaking pace). Skipped and missing sentences
+  get timings by interpolation, shared out by sentence length
+  (`interpolateSentenceRanges.ts`). A few interpolated sentences, especially at
+  the edges of a chapter, are a known cost. A long interpolated run where the
+  narration is clearly present in the decode is worth investigating.
+- **Narration that isn't in the text becomes holes.** Publisher intros, credits
+  and "end of part one" announcements match no sentence. Gaps over 5 s become
+  `holes`, and holes over 5 minutes become audio-only chapters (`holes.ts`,
+  `DEFAULT_RANGE_BEHAVIOUR`). Shorter gaps are absorbed into the neighbouring
+  sentences.
+- **Front and back matter are excluded by rules** (`exclusions.ts`): spine
+  position, nav and landmark types, titles and filenames. Users can override
+  this per chapter (`decisions`) or turn it off (`alignmentAutoExclude`).
+  Turning it off still skips the nav document and spine items that are
+  non-linear, aren't XHTML, or have no text; only a per-chapter decision
+  includes those. Spine items of one sentence under four words (a part title
+  page, say) are skipped as `too-short`.
+- **Chapters narrated out of spine order are expected and supported.** An
+  audiobook may read chapters, or whole spine items, in a different order from
+  the EPUB, and the aligner handles that (see above; jumps back of more than 30
+  s are kept as reorders by `enforceMonotonicAudioRanges`). Narration spliced
+  out of order _within_ one audio file is different: that's a production error
+  in the audiobook. Report it as book-specific.
+
 ## 3. Find the problem in the data
 
 Start from what the user saw, and trace backwards one stage at a time.
@@ -309,7 +380,8 @@ experiments: input → result. Include the key decode or snapshot excerpts.>
 ## Where to look in the code
 
 <Files and functions involved, with path:line, and possible fixes if obvious.
-Don't implement them.>
+Don't implement them. Check each fix against "Deliberate design decisions" in
+step 2, and say what it would cost other books.>
 
 ## Reproduction
 
