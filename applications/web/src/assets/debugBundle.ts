@@ -17,16 +17,109 @@ import {
 } from "@/assets/paths"
 import { addDirectory, addFile, createZip, endZip } from "@/assets/zip"
 import { isAudioFile } from "@/audio"
-import { createAlignmentReport } from "@/database/alignmentReports"
+import {
+  type AlignmentDecisions,
+  getAlignmentDecisions,
+} from "@/database/alignmentDecisions"
+import {
+  createAlignmentReport,
+  getAlignmentReportForBook,
+} from "@/database/alignmentReports"
 import { type BookWithRelations, getBook } from "@/database/books"
+import { getJob } from "@/database/jobs"
+import { getSettings } from "@/database/settings"
 import { type UUID } from "@/uuid"
+import { getCurrentVersion } from "@/versions"
+import { type RunConfig } from "@/work/runConfig"
 
 const BUNDLE_MANIFEST = "bundle.json"
+
+/**
+ * The settings that change what the CTC alignment pipeline produces.
+ */
+const ALIGNMENT_SETTING_KEYS = [
+  "language",
+  "maxTrackLength",
+  "codec",
+  "bitrate",
+  "aligner",
+  "ctcEngine",
+  "ctcDevice",
+  "ctcModel",
+  "ctcDtype",
+  "ctcBatchSize",
+  "alignmentGranularity",
+  "alignmentAutoExclude",
+] as const satisfies (keyof RunConfig)[]
+
+type AlignmentSettings = Partial<
+  Pick<RunConfig, (typeof ALIGNMENT_SETTING_KEYS)[number]>
+>
+
+function pickAlignmentSettings(
+  settings: Partial<RunConfig>,
+): AlignmentSettings {
+  return Object.fromEntries(
+    ALIGNMENT_SETTING_KEYS.filter((key) => key in settings).map((key) => [
+      key,
+      settings[key],
+    ]),
+  )
+}
+
+export type DebugBundleManifest = {
+  bookId: UUID
+  title: string
+  createdAt: string
+  /** The Storyteller version that created the bundle. */
+  storytellerVersion: string
+  bookLanguage: string | null
+  alignment: {
+    /** The Storyteller version that produced the bundled readaloud. */
+    alignedByStorytellerVersion: string | null
+    alignedAt: string | null
+    alignedWith: string | null
+    reportCreatedAt: string | null
+    /**
+     * The settings the job that produced the bundled alignment report ran
+     * with, or null if the report has no job (e.g. it was imported).
+     */
+    jobSettings: AlignmentSettings | null
+  }
+  /** The server's settings when the bundle was created. */
+  currentSettings: AlignmentSettings
+  /** The user's chapter and audio decisions when the bundle was created. */
+  decisions: AlignmentDecisions
+}
+
+export async function createDebugBundleManifest(
+  book: BookWithRelations,
+): Promise<DebugBundleManifest> {
+  const report = await getAlignmentReportForBook(book.uuid)
+  const job = report?.jobUuid ? await getJob(report.jobUuid) : null
+
+  return {
+    bookId: book.uuid,
+    title: book.title,
+    createdAt: new Date().toISOString(),
+    storytellerVersion: getCurrentVersion(),
+    bookLanguage: book.language,
+    alignment: {
+      alignedByStorytellerVersion: book.alignedByStorytellerVersion,
+      alignedAt: book.alignedAt,
+      alignedWith: book.alignedWith,
+      reportCreatedAt: report?.createdAt ?? null,
+      jobSettings: job?.config ? pickAlignmentSettings(job.config) : null,
+    },
+    currentSettings: pickAlignmentSettings(await getSettings()),
+    decisions: await getAlignmentDecisions(book.uuid),
+  }
+}
 
 export async function createDebugBundle(book: BookWithRelations) {
   const zipfile = createZip({
     name: BUNDLE_MANIFEST,
-    data: JSON.stringify({ bookId: book.uuid, title: book.title }, null, 2),
+    data: JSON.stringify(await createDebugBundleManifest(book), null, 2),
   })
 
   if (book.ebook?.filepath) {

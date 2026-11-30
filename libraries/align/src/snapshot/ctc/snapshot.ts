@@ -15,6 +15,7 @@ import {
   getXhtmlBody,
   parse,
 } from "@storyteller/epub"
+import { isHiddenFile } from "@storyteller/fs"
 import { type EmissionResult } from "@storyteller/ghost-story"
 import { transliterate as romanize } from "@storyteller/transliteration"
 
@@ -24,16 +25,23 @@ import { parseDom } from "../../markup/parseDom.ts"
 import { segmentChapter } from "../../markup/segmentation.ts"
 import { inlineFootnotes, liftText } from "../../markup/transform.ts"
 
+export async function listEmissionFilepaths(emissionsPath: string) {
+  const filenames = await readdir(emissionsPath)
+  return filenames
+    .filter(
+      (f) =>
+        !isHiddenFile(f) &&
+        (extname(f) === ".emissions" || extname(f) === ".json"),
+    )
+    .map((f) => join(emissionsPath, f))
+}
+
 export async function snapshotCtcAlignment(
   epubPath: string,
   emissionsPath: string,
   outputPath: string,
 ) {
-  const emissionFilepaths = await readdir(emissionsPath).then((filenames) =>
-    filenames
-      .filter((f) => f.endsWith(".json"))
-      .map((f) => join(emissionsPath, f)),
-  )
+  const emissionFilepaths = await listEmissionFilepaths(emissionsPath)
   using epub = await Epub.from(epubPath)
 
   const snapshot = await createAlignmentSnapshot(
