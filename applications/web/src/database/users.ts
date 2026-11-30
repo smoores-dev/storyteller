@@ -545,19 +545,3 @@ export async function updateUserPermissions(
       .execute()
   })
 }
-
-export async function getCurrentUserSession(usernameOrEmail: string) {
-  return await db
-    .selectFrom("session")
-    .selectAll("session")
-    .innerJoin("user", "user.id", "session.userId")
-    .where((eb) =>
-      eb.or([
-        eb("user.username", "=", usernameOrEmail.toLowerCase()),
-        eb("user.email", "=", usernameOrEmail.toLowerCase()),
-      ]),
-    )
-    .orderBy("session.createdAt", "desc")
-    .limit(1)
-    .executeTakeFirstOrThrow()
-}

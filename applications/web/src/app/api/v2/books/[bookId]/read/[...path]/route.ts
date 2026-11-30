@@ -148,9 +148,25 @@ export const GET = async (
   request: NextRequest,
   context: { params: Promise<Params> },
 ) => {
-  const extension = extname(request.nextUrl.pathname)
+  const { bookId, path: pathSegments } = await context.params
+
+  if (
+    pathSegments.some(
+      (segment) =>
+        segment === "" ||
+        segment === "." ||
+        segment === ".." ||
+        segment.includes("/") ||
+        segment.includes("\\") ||
+        segment.includes("?") ||
+        segment.includes("#"),
+    )
+  ) {
+    return Response.json({ message: "Invalid path" }, { status: 400 })
+  }
+
+  const extension = extname(pathSegments.at(-1) ?? "").toLowerCase()
   // in safari the iframe cannot easily access the cookies
-  // TODO: figure out how to do that using the storage access api
   const skipAuth = [
     ".jpeg",
     ".jpg",
@@ -166,9 +182,8 @@ export const GET = async (
     user = await assertHasPermission("bookRead")
   }
 
-  const { bookId, path: pathSegments } = await context.params
   const searchParams = request.nextUrl.searchParams
-  const path = pathSegments.join("/")
+  const path = pathSegments.map(encodeURIComponent).join("/")
 
   const cacheBust =
     searchParams.get("v") ||
@@ -312,6 +327,24 @@ export const GET = async (
       },
       {
         status: 500,
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+      },
+    )
+  }
+
+  const contentType = response.headers.get("content-type") ?? ""
+  if (
+    skipAuth &&
+    !contentType.startsWith("image/") &&
+    !contentType.startsWith("text/css")
+  ) {
+    await response.body?.cancel()
+    return Response.json(
+      { message: `Could not find ${path}` },
+      {
+        status: 404,
         headers: {
           "Cache-Control": "no-cache, no-store, must-revalidate",
         },

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
 
-import { Auth, createActionURL, raw, skipCSRFCheck } from "@auth/core"
 import { hash, verify as verifyPassword } from "argon2"
 import { type Insertable } from "kysely"
 import NextAuth, {
+  CredentialsSignin,
   type DefaultSession,
   type NextAuthConfig,
   type Session,
@@ -15,7 +15,7 @@ import type {
 } from "next-auth/providers"
 import Credentials from "next-auth/providers/credentials"
 import type { ReadonlyHeaders } from "next/dist/server/web/spec-extension/adapters/headers"
-import { cookies, headers, headers as nextHeaders } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 import { type NextRequest, NextResponse } from "next/server"
 
@@ -35,7 +35,6 @@ import {
   type UserPermissionSet,
   type UserWithPermissions,
   acceptInvite,
-  getCurrentUserSession,
   getInvite,
   getUserByUsernameOrEmail,
   updateUserByEmail,
@@ -295,32 +294,12 @@ export async function createUserToken(
   usernameOrEmail: string,
   password: string,
 ) {
-  const config = await createConfig(undefined)
-  const headers = new Headers(await nextHeaders())
-  const signInURL = createActionURL(
-    "callback",
-    // @ts-expect-error `x-forwarded-proto` is not nullable, next.js sets it by default
-    headers.get("x-forwarded-proto"),
-    headers,
-    process.env,
-    config,
-  )
-  const url = `${signInURL.toString()}/credentials`
-  headers.set("Content-Type", "application/x-www-form-urlencoded")
-  const params = new URLSearchParams({
-    usernameOrEmail,
-    password,
-    callbackUrl: "/",
-  })
-  const req = new Request(url, { method: "POST", headers, body: params })
-  await Auth(req, { ...config, raw, skipCSRFCheck })
-  const session = await getCurrentUserSession(usernameOrEmail)
-
-  return {
-    access_token: session.sessionToken,
-    expires_in: session.expires.valueOf() * 1000 - Date.now(),
-    token_type: "bearer",
+  const user = await authenticateUser(usernameOrEmail, password)
+  if (!user) {
+    throw new CredentialsSignin()
   }
+
+  return createSessionTokenForUserId(user.id)
 }
 
 export async function createSessionTokenForUserId(
