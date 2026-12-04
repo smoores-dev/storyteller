@@ -37,8 +37,10 @@ ENV ONNXRUNTIME_NODE_INSTALL=skip
 # link step names the offending package instead of freezing silently
 RUN yarn install --inline-builds
 
-# manualy reproducing that stupid onnxruntime install step
+# manualy reproducing that stupid onnxruntime install step, from Microsoft's
+# NuGet/Azure feeds since the GitHub releases are gone (see the script)
 ARG BASE_TAG
+COPY scripts/fetch-ort-cuda-providers.py ./scripts/fetch-ort-cuda-providers.py
 RUN case "$BASE_TAG" in \
       cuda-12*) ORT_CUDA=cuda12 ;; \
       cuda-13*) ORT_CUDA=cuda13 ;; \
@@ -46,12 +48,8 @@ RUN case "$BASE_TAG" in \
     esac && \
     if [ -n "$ORT_CUDA" ]; then \
       ORT_VERSION=$(node -p "require('./node_modules/onnxruntime-node/package.json').version") && \
-      ORT_DIST="onnxruntime-linux-x64-gpu_$ORT_CUDA-$ORT_VERSION" && \
-      curl -fL --retry 5 --retry-all-errors --retry-delay 15 --connect-timeout 30 --speed-limit 10000 --speed-time 60 \
-        -o /tmp/ort.tgz "https://github.com/microsoft/onnxruntime/releases/download/v$ORT_VERSION/$ORT_DIST.tgz" && \
-      tar -xzf /tmp/ort.tgz --strip-components=2 -C node_modules/onnxruntime-node/bin/napi-v6/linux/x64 \
-        "$ORT_DIST/lib/libonnxruntime_providers_cuda.so" "$ORT_DIST/lib/libonnxruntime_providers_shared.so" && \
-      rm /tmp/ort.tgz; \
+      python3 -I scripts/fetch-ort-cuda-providers.py "$ORT_CUDA" "$ORT_VERSION" \
+        node_modules/onnxruntime-node/bin/napi-v6/linux/x64; \
     fi
 
 COPY docker-scripts/ ./scripts/
