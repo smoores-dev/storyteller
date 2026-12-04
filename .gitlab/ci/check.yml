@@ -152,7 +152,7 @@ test-audiobook:
         ($CI_PIPELINE_SOURCE == "merge_request_event" || ($CI_COMMIT_BRANCH ==
         "main" && $CI_COMMIT_TAG == null))
       changes:
-        - libraries/audiobook/**/*
+        - libraries/audiobooks/**/*
   script:
     - npm i -g corepack
     - yarn

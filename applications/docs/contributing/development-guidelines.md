@@ -45,7 +45,7 @@ plugins are not supported — Tailwind class sorting is built in as
 
 :::warning[Keep generated API docs out of the formatter]
 
-`libraries/audiobook/README.md`, `libraries/nodekit/README.md`, and
+`libraries/audiobooks/README.md`, `libraries/nodekit/README.md`, and
 `libraries/opds/README.md` are listed in `ignorePatterns`. The bundled Prettier
 mangles escaped angle brackets inside blockquotes
 ([prettier#19528](https://github.com/prettier/prettier/issues/19528)), adding

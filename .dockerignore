@@ -34,11 +34,11 @@
 /libraries/mapping/index.cjs
 /libraries/mapping/index.d.ts
 !/libraries/audiobook
-/libraries/audiobook/src/__fixtures__/
-/libraries/audiobook/node_modules
-/libraries/audiobook/src/**/*.js
-/libraries/audiobook/src/**/*.cjs
-/libraries/audiobook/src/**/*.d.ts
+/libraries/audiobooks/src/__fixtures__/
+/libraries/audiobooks/node_modules
+/libraries/audiobooks/src/**/*.js
+/libraries/audiobooks/src/**/*.cjs
+/libraries/audiobooks/src/**/*.d.ts
 !/libraries/uri-fragment
 /libraries/uri-fragment/node_modules
 /libraries/uri-fragment/dist
