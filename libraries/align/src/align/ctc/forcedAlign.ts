@@ -235,7 +235,7 @@ type Segment = {
   emissionsStart: number
 }
 
-const STAR_SCORE = -3
+const STAR_SCORE = 0
 
 export function ctcForcedAlign(
   baseline: string,

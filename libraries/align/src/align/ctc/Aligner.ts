@@ -1222,22 +1222,41 @@ export class Aligner {
     locale: Intl.Locale,
   ) {
     const spine = await this.epub.getSpineItems()
-    const classifications = await classifySpine(this.epub, { locale })
+    const classifications = await classifySpine(this.epub)
 
-    for (let index = 0; index < spine.length; index++) {
-      this.abortSignal?.throwIfAborted()
-      onProgress?.(index / spine.length)
+    const details = (
+      await Promise.all(
+        spine.map(async (item, index) => {
+          // oxlint-disable-next-line typescript/no-non-null-assertion
+          const classification = classifications[index]!
+          const decision = this.exclusions.decisions.chapters[item.href] ?? null
 
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const spineItem = spine[index]!
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const classification = classifications[index]!
+          const size = chapterAligned(
+            classification,
+            decision,
+            this.exclusions.autoExclude,
+          )
+            ? (await this.epub.readXhtmlItemContents(item.id, "text")).length
+            : 0
 
-      this.logger?.info(
-        `Aligning epub item #${index} : ${basename(spineItem.href)}`,
+          return {
+            item,
+            index,
+            size,
+            classification,
+          }
+        }),
       )
+    ).toSorted((a, b) => b.size - a.size)
 
-      await this.processSpineItem(index, spineItem, classification, locale)
+    let i = 0
+    for (const { item, index, classification } of details) {
+      this.abortSignal?.throwIfAborted()
+      onProgress?.(i++ / spine.length)
+
+      this.logger?.info(`Aligning epub item #${index} : ${basename(item.href)}`)
+
+      await this.processSpineItem(index, item, classification, locale)
     }
 
     const stats = this.timing.getStats()

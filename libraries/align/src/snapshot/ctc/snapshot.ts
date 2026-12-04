@@ -151,7 +151,7 @@ export async function createAlignmentSnapshot(
     const lifted = liftText(inlined.root)
 
     const segmentation = await segmentChapter(lifted.result, {
-      primaryLocale: new Intl.Locale("en-US"),
+      primaryLocale: locale,
     })
 
     let lastChapterSentence = -1

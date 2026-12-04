@@ -274,6 +274,23 @@ describe("align", () => {
     )
   })
 
+  itLocally("should align Cat's Cradle", async (context) => {
+    await testAlignBook(
+      context,
+      "sentence",
+      join(
+        "src",
+        "align",
+        "__fixtures__",
+        "cats-cradle",
+        "text",
+        "Cat's Cradle.epub",
+      ),
+      join("src", "align", "__fixtures__", "cats-cradle", "audio"),
+      join("src", "align", "__fixtures__", "cats-cradle", "emissions"),
+    )
+  })
+
   itLocally("should align An Immense World", async (context) => {
     await testAlignBook(
       context,

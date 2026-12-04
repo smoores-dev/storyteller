@@ -5,17 +5,11 @@ import {
   findXmlChildByName,
   getXhtmlBody,
   type ManifestItem,
-  type NavigationList,
 } from "@storyteller/epub"
 
-import {
-  EXCLUSION_RULES,
-  FILENAME_TEMPLATES,
-  type ExclusionRule,
-} from "./exclusionRules.ts"
-import { TITLE_RULES, type TitleRule } from "./titleRules.ts"
+import { EXCLUSION_RULES, type ExclusionRule } from "./exclusionRules.ts"
 
-export { EXCLUSION_RULES, type ExclusionRule, TITLE_RULES, type TitleRule }
+export { EXCLUSION_RULES, type ExclusionRule }
 
 export const EXCLUSION_SOURCES = [
   "linear",
@@ -109,39 +103,6 @@ export function spineZone(index: number, length: number): SpineZone {
   return "body"
 }
 
-export function normalizeHref(href: string): string {
-  const path = href.split("#")[0] ?? href
-  try {
-    return decodeURIComponent(path)
-  } catch {
-    return path
-  }
-}
-
-export function filenameTokens(href: string): string[] {
-  const path = normalizeHref(href)
-  const name = path.split("/").pop() ?? path
-  const stem = name.replace(/\.[^.]+$/, "")
-  return stem
-    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z\d]+/)
-    .filter((token) => token.length > 0)
-}
-
-function isFilenameTemplate(href: string): boolean {
-  const path = normalizeHref(href)
-  const name = path.split("/").pop() ?? path
-  const stem = name.replace(/\.[^.]+$/, "")
-  return FILENAME_TEMPLATES.some((template) => template.test(stem))
-}
-
-function tokensInclude(tokens: string[], phrase: string): boolean {
-  const haystack = `-${tokens.join("-")}-`
-  const needle = `-${phrase.trim().toLowerCase().split(/\s+/).join("-")}-`
-  return haystack.includes(needle)
-}
-
 function textLength(element: Element): number {
   return (element.textContent ?? "").replace(/\s+/g, "").length
 }
@@ -190,103 +151,25 @@ function hasText(document: Document): boolean {
   }
 }
 
-const HEADINGS = new Set<string>(["h1", "h2", "h3"])
-
-function firstHeading(document: Document): string | null {
-  const search = (element: Element): string | null => {
-    for (const node of Array.from(element.children)) {
-      if (HEADINGS.has(node.nodeName)) {
-        const text = (node.textContent ?? "").trim()
-        if (text) {
-          return text
-        }
-      }
-      const found = search(node)
-      if (found) {
-        return found
-      }
-    }
-    return null
-  }
-
-  return document.documentElement ? search(document.documentElement) : null
-}
-
-export function normalizeTitle(title: string): string {
-  return title
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/['’ʼ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-}
-
-export function titleSignals(
-  title: string,
-  zone: SpineZone,
-  language: string,
-  rules: TitleRule[] = TITLE_RULES,
-): ExclusionSignal[] {
-  const normalized = normalizeTitle(title)
-  if (!normalized) return []
-  const languages = language === "en" ? ["en"] : [language, "en"]
-  const signals: ExclusionSignal[] = []
-  for (const rule of rules) {
-    if (!rule.zones.includes(zone)) {
-      continue
-    }
-    const patterns = languages.flatMap((code) => rule.patterns[code] ?? [])
-    if (!patterns.some((pattern) => pattern.test(normalized))) {
-      continue
-    }
-    signals.push({ source: "title", value: rule.match, verdict: rule.verdict })
-  }
-  return signals
-}
-
-function ruleSignal(
+function contentTypeSignal(
   rules: ExclusionRule[],
-  source: ExclusionRule["source"],
-  value: string,
+  type: string,
 ): ExclusionSignal | null {
-  for (const rule of rules) {
-    if (rule.source !== source) continue
-    if (source === "filename") continue
-    if (rule.match !== value) continue
-    return {
-      source,
-      value,
-      verdict: rule.verdict,
-      ...(rule.division && { division: true }),
-    }
+  const rule = rules.find((rule) => rule.match === type)
+  if (!rule) return null
+  return {
+    source: "content-type",
+    value: type,
+    verdict: rule.verdict,
+    ...(rule.division && { division: true }),
   }
-  return null
-}
-
-function filenameSignals(
-  rules: ExclusionRule[],
-  href: string,
-  zone: SpineZone,
-): ExclusionSignal[] {
-  if (isFilenameTemplate(href)) return []
-  const tokens = filenameTokens(href)
-  const signals: ExclusionSignal[] = []
-  for (const rule of rules) {
-    if (rule.source !== "filename") continue
-    if (rule.zones && !rule.zones.includes(zone)) continue
-    if (!tokensInclude(tokens, rule.match)) continue
-    signals.push({
-      source: "filename",
-      value: rule.match,
-      verdict: rule.verdict,
-    })
-  }
-  return signals
 }
 
 function sourceRank(signal: ExclusionSignal): number {
+  // A division type (frontmatter, bodymatter, backmatter) is the vaguest
+  // content type, so it decides only when nothing but no-text disagrees
   if (signal.source === "content-type" && signal.division) {
-    return EXCLUSION_SOURCES.indexOf("filename") + 0.5
+    return EXCLUSION_SOURCES.indexOf("no-text") - 0.5
   }
   return EXCLUSION_SOURCES.indexOf(signal.source)
 }
@@ -323,72 +206,15 @@ export function decide(signals: ExclusionSignal[]): ExclusionSignal | null {
 
 export async function classifySpine(
   epub: EpubReader,
-  {
-    locale = null,
-    rules = EXCLUSION_RULES,
-    titleRules = TITLE_RULES,
-  }: {
-    locale?: Intl.Locale | null
-    rules?: ExclusionRule[]
-    titleRules?: TitleRule[]
-  } = {},
+  { rules = EXCLUSION_RULES }: { rules?: ExclusionRule[] } = {},
 ): Promise<SpineClassification[]> {
   const spine: (ManifestItem & { linear: boolean })[] =
     await epub.getSpineItems()
-  const landmarks = await epub.getLandmarks()
-  const guide = await epub.getGuideEntries()
-  const toc = await epub.getTableOfContents()
-  const language = (locale ?? (await epub.getLanguage()))?.language ?? "en"
-
-  const tocTitles = new Map<string, string>()
-  const visitToc = (items: NavigationList) => {
-    for (const item of items) {
-      if (item.href) {
-        const key = normalizeHref(item.href)
-        if (!tocTitles.has(key)) {
-          tocTitles.set(key, item.title)
-        }
-      }
-      if (item.children) visitToc(item.children)
-    }
-  }
-  visitToc(toc?.children ?? [])
-
-  const landmarkTypes = new Map<string, string[]>()
-  const visit = (
-    items: { href?: string; role?: string; children?: unknown }[],
-  ) => {
-    for (const item of items) {
-      if (item.href && item.role) {
-        const key = normalizeHref(item.href)
-        const list = landmarkTypes.get(key) ?? []
-        list.push(...item.role.split(/\s+/).filter(Boolean))
-        landmarkTypes.set(key, list)
-      }
-
-      if (!Array.isArray(item.children)) {
-        continue
-      }
-
-      visit(item.children as typeof items)
-    }
-  }
-
-  visit(landmarks?.children ?? [])
-
-  const guideTypes = new Map<string, string[]>()
-  for (const entry of guide) {
-    const key = normalizeHref(entry.href)
-    const list = guideTypes.get(key) ?? []
-    list.push(entry.type)
-    guideTypes.set(key, list)
-  }
 
   const classifications: SpineClassification[] = []
   for (const [index, item] of spine.entries()) {
     const zone = spineZone(index, spine.length)
     const signals: ExclusionSignal[] = []
-    const key = normalizeHref(item.href)
 
     if (!item.linear) {
       signals.push({ source: "linear", value: "no", verdict: "exclude" })
@@ -407,13 +233,6 @@ export async function classifySpine(
       })
     }
 
-    for (const type of landmarkTypes.get(key) ?? []) {
-      const signal = ruleSignal(rules, "landmark", type)
-      if (signal) {
-        signals.push(signal)
-      }
-    }
-
     let xml: Document | null = null
     if (isDocument) {
       try {
@@ -425,26 +244,12 @@ export async function classifySpine(
 
     if (xml) {
       for (const type of contentTypes(xml)) {
-        const signal = ruleSignal(rules, "content-type", type)
+        const signal = contentTypeSignal(rules, type)
         if (signal) {
           signals.push(signal)
         }
       }
     }
-
-    for (const type of guideTypes.get(key) ?? []) {
-      const signal = ruleSignal(rules, "guide", type)
-      if (signal) {
-        signals.push(signal)
-      }
-    }
-
-    const title = tocTitles.get(key) ?? (xml ? firstHeading(xml) : null)
-    if (title) {
-      signals.push(...titleSignals(title, zone, language, titleRules))
-    }
-
-    signals.push(...filenameSignals(rules, item.href, zone))
 
     if (xml && !hasText(xml)) {
       signals.push({

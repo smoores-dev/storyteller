@@ -17,6 +17,10 @@ const MIN_CONFIDENCE = 0.5
 
 const MIN_COVERAGE = 0.3
 
+const SPARSE_INLIER_GRAM_SHARE = 0.02
+
+const SPARSE_MIN_CONFIDENCE = 0.8
+
 const REFINE_COUNT = 25
 
 const ANCHOR_SPACING = 2000
@@ -112,6 +116,7 @@ function collectMatches(
 
   const queryNgramOffsets = new Map<string, number[]>()
   const matches: Match[] = []
+  let allMatchesCount = 0
   for (const i of range(query.length - NGRAM_SIZE + 1)) {
     const queryNgram = query.slice(i, i + NGRAM_SIZE)
     const offsets = queryNgramOffsets.get(queryNgram)
@@ -120,6 +125,7 @@ function collectMatches(
 
     const positions = index.get(queryNgram)
     if (!positions) continue
+    allMatchesCount++
 
     for (const position of positions) {
       if (
@@ -133,7 +139,7 @@ function collectMatches(
     }
   }
 
-  return { matches, queryNgramOffsets }
+  return { matches, allMatchesCount, queryNgramOffsets }
 }
 
 function fitLine(
@@ -509,7 +515,7 @@ export function findBoundariesInDocument(
     MAX_PAIR_SEPARATION_REQUIREMENT,
   )
 
-  const { matches, queryNgramOffsets } = collectMatches(
+  const { matches, allMatchesCount, queryNgramOffsets } = collectMatches(
     query,
     document,
     options.excludedRanges,
@@ -562,10 +568,17 @@ export function findBoundariesInDocument(
 
   if (end <= start) return null
 
-  const matchedGrams = new Set(matches.map((m) => m.offset)).size
   const inlierGrams = inlierOffsets.length
-  const confidence = inlierGrams / matchedGrams
+  const confidence = inlierGrams / allMatchesCount
   if (confidence < MIN_CONFIDENCE) return null
+  // If there are very few inliers, relatively, AND confidence
+  // is low, don't count this as a match
+  if (
+    inlierGrams < SPARSE_INLIER_GRAM_SHARE * gramCount &&
+    confidence < SPARSE_MIN_CONFIDENCE
+  ) {
+    return null
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const first = byOffset[0]!
