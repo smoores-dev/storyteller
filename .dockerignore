@@ -33,7 +33,7 @@
 /libraries/mapping/index.js
 /libraries/mapping/index.cjs
 /libraries/mapping/index.d.ts
-!/libraries/audiobook
+!/libraries/audiobooks
 /libraries/audiobooks/src/__fixtures__/
 /libraries/audiobooks/node_modules
 /libraries/audiobooks/src/**/*.js
