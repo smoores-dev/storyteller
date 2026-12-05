@@ -1,0 +1,6 @@
+releases:
+  "@storyteller/epub": patch
+
+declined:
+  - "@storyteller/web"
+  - "@storyteller/align"

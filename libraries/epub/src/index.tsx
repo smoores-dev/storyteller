@@ -3780,23 +3780,28 @@ export class EpubFactory<A extends EpubStorageAdapterClass> {
         await Upgrade.removeNcx(epub)
       }
 
-      const navHref = await Upgrade.chooseNavHref(epub)
-      const navContent = await Upgrade.buildNavDocument(
-        epub,
-        tocEntries,
-        landmarks,
-      )
+      // sometimes epub 2 already have epub 3 nav reuse if present else add one
+      const hasNavDocument = await Upgrade.hasNavDocument(epub)
 
-      await epub.addManifestItem(
-        {
-          id: "nav",
-          href: navHref,
-          mediaType: MediaType.XHTML.mime,
-          properties: ["nav"],
-        },
-        navContent,
-        "utf-8",
-      )
+      if (!hasNavDocument) {
+        const navHref = await Upgrade.chooseNavHref(epub)
+        const navContent = await Upgrade.buildNavDocument(
+          epub,
+          tocEntries,
+          landmarks,
+        )
+
+        await epub.addManifestItem(
+          {
+            id: await Upgrade.chooseNavId(epub),
+            href: navHref,
+            mediaType: MediaType.XHTML.mime,
+            properties: ["nav"],
+          },
+          navContent,
+          "utf-8",
+        )
+      }
 
       // XHTML 1.x doctypes are not valid HTML5, so rewrite them to
       // <!DOCTYPE html> as part of the upgrade.

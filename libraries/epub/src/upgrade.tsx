@@ -581,6 +581,13 @@ export function setPackageVersion(pkg: Element, version: string): void {
   pkg.setAttribute("version", version)
 }
 
+export async function hasNavDocument(epub: Epub): Promise<boolean> {
+  const manifest = await epub.getManifest()
+  return Object.values(manifest).some((item) =>
+    item.properties?.includes("nav"),
+  )
+}
+
 export async function chooseNavHref(epub: Epub): Promise<string> {
   const manifest = await epub.getManifest()
   const existingHrefs = new Set(
@@ -592,6 +599,21 @@ export async function chooseNavHref(epub: Epub): Promise<string> {
 
   while (existingHrefs.has(candidate)) {
     candidate = `nav${i}.xhtml`
+    i++
+  }
+
+  return candidate
+}
+
+export async function chooseNavId(epub: Epub): Promise<string> {
+  const manifest = await epub.getManifest()
+  const existingIds = new Set(Object.keys(manifest))
+
+  let candidate = "nav"
+  let i = 1
+
+  while (existingIds.has(candidate)) {
+    candidate = `nav${i}`
     i++
   }
 
