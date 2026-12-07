@@ -4,7 +4,17 @@ import { usePathname } from "next/navigation"
 import { useEffect, useEffectEvent, useState } from "react"
 import { toast } from "sonner"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
+import { Button } from "@storyteller/web-ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@storyteller/web-ui/dialog"
 
 import { useImportBookPaths } from "@v3/_/components/AddBookButton"
 import {
@@ -13,18 +23,8 @@ import {
 } from "@v3/_/components/books/BookDetails/FormatPicker"
 import { UploadFileDialog } from "@v3/_/components/books/BookDetails/UploadFileDialog"
 import { useOpenBookUpload } from "@v3/_/components/books/UploadBookProvider"
-import { Button } from "@v3/_/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@v3/_/components/ui/dialog"
 import { useIsTauri } from "@v3/_/hooks/use-is-tauri"
 import { useBookInSidePanel } from "@v3/_/hooks/use-open-book"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 import { cn } from "@v3/_/lib/utils"
 

@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation"
 
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
@@ -8,7 +8,8 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

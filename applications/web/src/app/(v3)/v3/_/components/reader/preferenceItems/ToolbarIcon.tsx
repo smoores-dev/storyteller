@@ -2,7 +2,8 @@
 
 import { type ComponentProps } from "react"
 
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { type UUID } from "@/uuid"

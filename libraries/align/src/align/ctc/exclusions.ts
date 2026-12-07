@@ -1,4 +1,11 @@
 import {
+  EXCLUSION_SOURCES,
+  type ExclusionSignal,
+  type ExclusionVerdict,
+  type SpineClassification,
+  spineZone,
+} from "@storyteller/alignment-reports"
+import {
   type Document,
   type Element,
   type EpubReader,
@@ -9,76 +16,28 @@ import {
 
 import { EXCLUSION_RULES, type ExclusionRule } from "./exclusionRules.ts"
 
+export {
+  type AlignmentDecisions,
+  type AudioExclusion,
+  CHAPTER_DECISIONS,
+  type ChapterDecision,
+  EXCLUSION_SOURCES,
+  EXCLUSION_VERDICTS,
+  type ExclusionOptions,
+  type ExclusionSignal,
+  type ExclusionSource,
+  type ExclusionVerdict,
+  NO_DECISIONS,
+  NO_EXCLUSIONS,
+  SPINE_ZONES,
+  type SpineClassification,
+  type SpineZone,
+  chapterAligned,
+  excludedByRule,
+  isMechanical,
+  spineZone,
+} from "@storyteller/alignment-reports"
 export { EXCLUSION_RULES, type ExclusionRule }
-
-export const EXCLUSION_SOURCES = [
-  "linear",
-  "nav",
-  "media-type",
-  "landmark",
-  "content-type",
-  "guide",
-  "title",
-  "filename",
-  "no-text",
-] as const
-export type ExclusionSource = (typeof EXCLUSION_SOURCES)[number]
-
-export const EXCLUSION_VERDICTS = ["exclude", "review", "include"] as const
-export type ExclusionVerdict = (typeof EXCLUSION_VERDICTS)[number]
-
-export const SPINE_ZONES = ["front", "body", "back"] as const
-export type SpineZone = (typeof SPINE_ZONES)[number]
-
-export type ExclusionSignal = {
-  source: ExclusionSource
-  value: string
-  verdict: ExclusionVerdict
-  division?: boolean
-}
-
-export type SpineClassification = {
-  index: number
-  id: string
-  href: string
-  zone: SpineZone
-  verdict: ExclusionVerdict
-  decidedBy: ExclusionSignal | null
-  signals: ExclusionSignal[]
-}
-
-export const CHAPTER_DECISIONS = ["excluded", "included", "approved"] as const
-export type ChapterDecision = (typeof CHAPTER_DECISIONS)[number]
-
-export type AudioExclusion = {
-  track: string
-  start: number | null
-  end: number | null
-}
-
-export type AlignmentDecisions = {
-  chapters: Record<string, ChapterDecision>
-  audio: AudioExclusion[]
-}
-
-export const NO_DECISIONS: AlignmentDecisions = { chapters: {}, audio: [] }
-
-export type ExclusionOptions = {
-  decisions: AlignmentDecisions
-  autoExclude: boolean
-}
-
-export const NO_EXCLUSIONS: ExclusionOptions = {
-  decisions: NO_DECISIONS,
-  autoExclude: true,
-}
-
-const MECHANICAL_SOURCES = new Set<ExclusionSource>([
-  "linear",
-  "nav",
-  "media-type",
-  "no-text",
-])
 
 const VERDICT_SEVERITY: Record<ExclusionVerdict, number> = {
   exclude: 0,
@@ -86,22 +45,9 @@ const VERDICT_SEVERITY: Record<ExclusionVerdict, number> = {
   include: 2,
 }
 
-const ZONE_FRACTION = 0.15
-
-const ZONE_MIN_ITEMS = 6
-
 const CONTENT_TYPE_SHARE = 0.5
 
 const XHTML_TYPES = new Set(["application/xhtml+xml", "text/html"])
-
-export function spineZone(index: number, length: number): SpineZone {
-  if (length < 2) return "body"
-  const fraction = index / (length - 1)
-  const floor = Math.min(ZONE_MIN_ITEMS, Math.floor(length / 2))
-  if (fraction <= ZONE_FRACTION || index < floor) return "front"
-  if (fraction >= 1 - ZONE_FRACTION || index >= length - floor) return "back"
-  return "body"
-}
 
 function textLength(element: Element): number {
   return (element.textContent ?? "").replace(/\s+/g, "").length
@@ -272,38 +218,4 @@ export async function classifySpine(
   }
 
   return classifications
-}
-
-export function chapterAligned(
-  classification: Pick<SpineClassification, "verdict" | "decidedBy">,
-  decision: ChapterDecision | null | undefined,
-  autoExclude: boolean,
-): boolean {
-  if (decision === "excluded") {
-    return false
-  }
-  if (decision) {
-    return true
-  }
-  if (classification.verdict !== "exclude" || !classification.decidedBy) {
-    return true
-  }
-  if (autoExclude) {
-    return false
-  }
-  return !MECHANICAL_SOURCES.has(classification.decidedBy.source)
-}
-
-export function isMechanical(source: ExclusionSource): boolean {
-  return MECHANICAL_SOURCES.has(source)
-}
-
-export function excludedByRule(
-  classification: Pick<SpineClassification, "verdict" | "decidedBy"> | null,
-): boolean {
-  return (
-    !!classification?.decidedBy &&
-    classification.verdict === "exclude" &&
-    !MECHANICAL_SOURCES.has(classification.decidedBy.source)
-  )
 }

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useEffectEvent, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod/v4"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,17 +12,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
-import { Textarea } from "@v3/_/components/ui/textarea"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
+import { Textarea } from "@storyteller/web-ui/textarea"
 
 import { SeriesOrderEditor } from "@/app/(v3)/v3/_/components/books/SeriesOrderEditor"
 import {

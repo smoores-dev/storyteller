@@ -3,16 +3,16 @@
 import { useState } from "react"
 
 import { type Aligner } from "@storyteller/ghost-story/constants"
-
-import { AlignerPicker } from "@v3/_/components/settings-form/aligner-picker"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dialog"
+
+import { AlignerPicker } from "@v3/_/components/settings-form/aligner-picker"
 
 import { useUpdateSettingsMutation } from "@/store/api"
 

@@ -3,10 +3,8 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { ImportBookDialog } from "@v3/_/components/books/ImportBookDialog"
-import { useOpenBookUpload } from "@v3/_/components/books/UploadBookProvider"
-import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardAction,
@@ -14,9 +12,12 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
+
+import { ImportBookDialog } from "@v3/_/components/books/ImportBookDialog"
+import { useOpenBookUpload } from "@v3/_/components/books/UploadBookProvider"
+import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
 import { type HomeSectionWithDetails } from "@/database/shelves"

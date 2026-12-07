@@ -1,18 +1,18 @@
 "use client"
 
+import { type UIEvent, useState } from "react"
+
+import { useCommon, useTranslation } from "@storyteller/intl"
 import {
   COVER_PROVIDERS,
   type CoverCandidate,
   type CoverProvider,
-} from "@storyteller-platform/nodekit/types"
-import { type UIEvent, useState } from "react"
-
-import { Button } from "@v3/_/components/ui/button"
-import { DialogFooter } from "@v3/_/components/ui/dialog"
-import { Skeleton } from "@v3/_/components/ui/skeleton"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/nodekit/types"
+import { Button } from "@storyteller/web-ui/button"
+import { DialogFooter } from "@storyteller/web-ui/dialog"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+import { Spinner } from "@storyteller/web-ui/spinner"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { defaultSearchQuery } from "@/app/(v3)/v3/_/components/books/BookDetails/MetadataImportPanel"
 import {

@@ -5,22 +5,23 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod/v4"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Card, CardContent } from "@v3/_/components/ui/card"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { Card, CardContent } from "@storyteller/web-ui/card"
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 import {
   InputGroup,
   InputGroupButton,
   InputGroupInput,
-} from "@v3/_/components/ui/input-group"
+} from "@storyteller/web-ui/input-group"
+
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

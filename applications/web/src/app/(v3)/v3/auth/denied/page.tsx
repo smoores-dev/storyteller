@@ -1,7 +1,8 @@
 import { type Metadata } from "next"
 import { getTranslations } from "next-intl/server"
 
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
+
 import { V3Link } from "@v3/_/components/v3-link"
 
 export async function generateMetadata(): Promise<Metadata> {

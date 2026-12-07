@@ -1,6 +1,10 @@
 import { Popover } from "@base-ui/react/popover"
 import { Fragment, memo, useCallback } from "react"
 
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { Cover } from "@/app/(v3)/v3/_/components/books/Cover"
 import { useCoverScope } from "@/app/(v3)/v3/_/components/books/CoverScope"
 import {
@@ -18,13 +22,10 @@ import {
 } from "@/app/(v3)/v3/_/components/books/ProgressDisplayBar"
 import { SelectionCheckbox } from "@/app/(v3)/v3/_/components/books/SelectionCheckbox"
 import { bookItemDomId } from "@/app/(v3)/v3/_/components/books/keyboard-nav"
-import { Skeleton } from "@/app/(v3)/v3/_/components/ui/skeleton"
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
-import { useIsMobile } from "@/app/(v3)/v3/_/hooks/use-mobile"
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import { type DisplayField, type SortContext } from "@/sort"
 import { useAppSelector } from "@/store/appState"
 import {

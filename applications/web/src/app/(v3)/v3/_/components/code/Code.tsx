@@ -1,8 +1,9 @@
 import { highlightHTML } from "@speed-highlight/core"
 import { useEffect, useState } from "react"
 
+import { sanitizeHtml } from "@storyteller/web-ui/sanitize-html"
+
 import { cn } from "@/cn"
-import { sanitizeHtml } from "@/sanitizeHtml"
 
 import { CodeSkeleton } from "./CodeSkeleton"
 

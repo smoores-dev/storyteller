@@ -1,8 +1,9 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { AddBookButton } from "@v3/_/components/AddBookButton"
 import { BookListPage } from "@v3/_/components/books/BookListPage"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type UserPermissionSet } from "@/database/users"
 

@@ -11,7 +11,7 @@ import {
 import {
   MAX_PANEL_WIDTH,
   MIN_PANEL_WIDTH,
-} from "@v3/_/components/ui/page-layout"
+} from "@storyteller/web-ui/page-layout"
 
 const OPEN_CLOSE_DURATION = 240
 const easeOut = (p: number) => 1 - Math.pow(1 - p, 5)

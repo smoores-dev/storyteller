@@ -1,7 +1,8 @@
 "use client"
 
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useCommon } from "@v3/_/hooks/use-translation"
+import { useCommon } from "@storyteller/intl"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

@@ -2,8 +2,9 @@
 
 import { useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+
 import { ImportFromServerDialog } from "@v3/_/components/files/ImportFromServerDialog"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type ImportMode } from "@/database/settingsTypes"
 import { useCreateBookMutation } from "@/store/api"

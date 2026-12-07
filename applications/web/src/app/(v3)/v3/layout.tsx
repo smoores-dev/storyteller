@@ -6,27 +6,29 @@ import { cookies, headers } from "next/headers"
 import Script from "next/script"
 import { NuqsAdapter } from "nuqs/adapters/next/app"
 
+import { Toaster } from "@storyteller/web-ui/sonner"
+import {
+  BASE_TOOLTIP_DELAY,
+  TooltipProvider,
+} from "@storyteller/web-ui/tooltip"
+
 import { PiPProvider } from "@v3/_/components/reader/PipProvider"
 import { ReaderAudioProvider } from "@v3/_/components/reader/ReaderAudioProvider"
 import { TauriTitlebarSync } from "@v3/_/components/tauri-titlebar-sync"
 import { ThemeProvider } from "@v3/_/components/theme-provider"
-import { Toaster } from "@v3/_/components/ui/sonner"
-import {
-  BASE_TOOLTIP_DELAY,
-  TooltipProvider,
-} from "@v3/_/components/ui/tooltip"
 import { VersionProvider } from "@v3/_/components/version-context"
 import { DocumentTitleProvider } from "@v3/_/hooks/use-document-title"
 
 import { getSetting } from "@/database/settings"
 import { env } from "@/env"
+import { AppRichTagsProvider } from "@/i18n/rich-tags"
+
+import "./globals.css"
 import StoreProvider from "@/store/StoreProvider"
 import {
   type UISettings,
   UI_SETTINGS_COOKIE_NAME,
 } from "@/store/slices/uiSettingsSlice"
-
-import "./globals.css"
 
 const literata = localFont({
   src: [
@@ -130,30 +132,32 @@ export default async function RootLayout({
       <body suppressHydrationWarning>
         {/* <TweaksPanel /> */}
         <VersionProvider basePath={basePath}>
-          <NextIntlClientProvider>
-            <ReaderAudioProvider>
-              <StoreProvider initialUISettings={initialUISettings}>
-                <PiPProvider>
-                  <ThemeProvider
-                    attribute="class"
-                    defaultTheme="system"
-                    enableSystem
-                    themes={["light", "dark", "system"]}
-                  >
-                    <TooltipProvider delay={BASE_TOOLTIP_DELAY}>
-                      <NuqsAdapter>
-                        <DocumentTitleProvider template={titleTemplate}>
-                          {children}
-                        </DocumentTitleProvider>
-                        <Toaster />
-                        <TauriTitlebarSync />
-                      </NuqsAdapter>
-                    </TooltipProvider>
-                  </ThemeProvider>
-                </PiPProvider>
-              </StoreProvider>
-            </ReaderAudioProvider>
-          </NextIntlClientProvider>
+          <AppRichTagsProvider>
+            <NextIntlClientProvider>
+              <ReaderAudioProvider>
+                <StoreProvider initialUISettings={initialUISettings}>
+                  <PiPProvider>
+                    <ThemeProvider
+                      attribute="class"
+                      defaultTheme="system"
+                      enableSystem
+                      themes={["light", "dark", "system"]}
+                    >
+                      <TooltipProvider delay={BASE_TOOLTIP_DELAY}>
+                        <NuqsAdapter>
+                          <DocumentTitleProvider template={titleTemplate}>
+                            {children}
+                          </DocumentTitleProvider>
+                          <Toaster />
+                          <TauriTitlebarSync />
+                        </NuqsAdapter>
+                      </TooltipProvider>
+                    </ThemeProvider>
+                  </PiPProvider>
+                </StoreProvider>
+              </ReaderAudioProvider>
+            </NextIntlClientProvider>
+          </AppRichTagsProvider>
         </VersionProvider>
       </body>
     </html>

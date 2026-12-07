@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react"
 
-import { useMenuToggle } from "@v3/_/components/reader/hooks/useMenuToggle"
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
@@ -13,8 +13,9 @@ import {
   FilterableMenuSubTrigger,
   FilterableMenuSurface,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+
+import { useMenuToggle } from "@v3/_/components/reader/hooks/useMenuToggle"
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

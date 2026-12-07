@@ -6,12 +6,12 @@ import { type FieldErrors, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
 import { LANGUAGES } from "@storyteller/ghost-story/constants"
-
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ButtonGroup,
   ButtonGroupSeparator,
-} from "@v3/_/components/ui/button-group"
+} from "@storyteller/web-ui/button-group"
 import {
   Dialog,
   DialogContent,
@@ -19,23 +19,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { Field, FieldLabel } from "@v3/_/components/ui/field"
+} from "@storyteller/web-ui/dropdown-menu"
+import { Field, FieldLabel } from "@storyteller/web-ui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Spinner } from "@storyteller/web-ui/spinner"
 
 import { type Settings } from "@/apiModels"
 import {

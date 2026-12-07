@@ -3,24 +3,25 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
-import { SearchInput } from "@v3/_/components/books/SearchInput"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
-import { Input } from "@v3/_/components/ui/input"
-import { Label } from "@v3/_/components/ui/label"
+} from "@storyteller/web-ui/confirm-dialog"
+import { Input } from "@storyteller/web-ui/input"
+import { Label } from "@storyteller/web-ui/label"
+import { SearchInput } from "@storyteller/web-ui/search-input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/select"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { useTheme } from "@v3/_/hooks/use-theme"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import {

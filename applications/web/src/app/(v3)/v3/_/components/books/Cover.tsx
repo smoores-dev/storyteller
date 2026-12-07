@@ -1,6 +1,5 @@
 "use client"
 
-import { type JsColor } from "@storyteller-platform/okmain"
 import { type Variant } from "motion/react"
 import {
   createContext,
@@ -12,8 +11,10 @@ import {
   useState,
 } from "react"
 
+import { type JsColor } from "@storyteller/okmain"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { useUserPreferences } from "@/app/(v3)/v3/_/components/user-preferences-provider"
-import { useIsMobile } from "@/app/(v3)/v3/_/hooks/use-mobile"
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"
 import {

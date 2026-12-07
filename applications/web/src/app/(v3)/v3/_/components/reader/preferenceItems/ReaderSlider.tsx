@@ -2,7 +2,8 @@
 
 import { type ComponentProps } from "react"
 
-import { Slider } from "@v3/_/components/ui/slider"
+import { Slider } from "@storyteller/web-ui/slider"
+
 import { cn } from "@v3/_/lib/utils"
 
 type SliderProps = ComponentProps<typeof Slider>

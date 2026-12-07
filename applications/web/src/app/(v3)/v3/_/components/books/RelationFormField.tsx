@@ -3,12 +3,12 @@
 import { type ReactNode, useMemo, useState } from "react"
 import { useWatch } from "react-hook-form"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
 
 import {
   type RelationItem,

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useMemo, useRef } from "react"
 
-import { VirtualizedFilterableMenuItems } from "@v3/_/components/ui/filterable-menu"
+import { VirtualizedFilterableMenuItems } from "@storyteller/web-ui/filterable-menu"
 
 import { RelationGlyph } from "@/app/(v3)/v3/_/components/books/RelationChipEditor"
 import {

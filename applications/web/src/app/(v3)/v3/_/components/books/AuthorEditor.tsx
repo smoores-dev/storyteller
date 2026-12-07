@@ -1,4 +1,4 @@
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+import { useCommon, useTranslation } from "@storyteller/intl"
 
 import { RelationFormField } from "./RelationFormField"
 

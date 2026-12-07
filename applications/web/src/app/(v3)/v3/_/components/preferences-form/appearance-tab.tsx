@@ -2,16 +2,16 @@
 
 import { Controller, useWatch } from "react-hook-form"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { Field, FieldDescription } from "@v3/_/components/ui/field"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/card"
+import { Field, FieldDescription } from "@storyteller/web-ui/field"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+import { Switch } from "@storyteller/web-ui/switch"
 
 import { ColorModes, ShellThemes } from "@/database/userPreferencesTypes"
 

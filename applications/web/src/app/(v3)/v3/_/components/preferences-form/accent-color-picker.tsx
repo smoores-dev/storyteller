@@ -1,11 +1,12 @@
 "use client"
 
-import { cn } from "@v3/_/lib/utils"
-
 import {
   ACCENT_PRESETS as PRESETS,
   DEFAULT_ACCENT_COLOR as DEFAULT_SWATCH,
-} from "@/accent-presets"
+} from "@storyteller/web-ui/accent-presets"
+
+import { cn } from "@v3/_/lib/utils"
+
 import * as icon from "@/icons"
 
 function Swatch({

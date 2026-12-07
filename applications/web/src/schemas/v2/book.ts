@@ -1,10 +1,11 @@
 import z from "zod"
 
+import { ICON_IDS } from "@storyteller/web-ui/icon-registry"
+
 import { IDENTIFIER_KINDS } from "@/database/identifiers"
 import { COVER_ORIGINS } from "@/database/images"
 import { toIsoDateString } from "@/dates"
 import { ALIGNMENT_GRADES } from "@/fields"
-import { ICON_IDS } from "@/icons/icon-registry"
 import { JOB_STATUSES } from "@/jobStatuses"
 import { marcRelators } from "@/metadata/marcRelators"
 import { uuidv4 } from "@/schemas/uuid"

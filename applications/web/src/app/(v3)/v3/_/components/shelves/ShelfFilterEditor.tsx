@@ -4,7 +4,8 @@ import { Reorder, motion, useDragControls } from "motion/react"
 import { useEffect, useRef, useState } from "react"
 import { v4 as uuidv4 } from "uuid"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,17 +13,25 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/dropdown-menu"
+import {
+  FilterableMenu,
+  FilterableMenuContent,
+  FilterableMenuGroup,
+  FilterableMenuItem,
+  FilterableMenuLabel,
+  FilterableMenuTrigger,
+} from "@storyteller/web-ui/filterable-menu"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
+} from "@storyteller/web-ui/select"
+
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import {
@@ -39,14 +48,6 @@ import {
 import { RelationSelectList } from "@/app/(v3)/v3/_/components/books/relation-picker/RelationSelectList"
 import { FieldChip } from "@/app/(v3)/v3/_/components/field-chip"
 import { useFilterIssueText } from "@/app/(v3)/v3/_/components/shelves/filter-issues"
-import {
-  FilterableMenu,
-  FilterableMenuContent,
-  FilterableMenuGroup,
-  FilterableMenuItem,
-  FilterableMenuLabel,
-  FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
 import { useRelationItems } from "@/app/(v3)/v3/_/hooks/use-relation-items"
 import { type BookWithRelations } from "@/database/books"
 import { DEFAULT_RATING_DIMENSIONS } from "@/database/ratingDimensions"

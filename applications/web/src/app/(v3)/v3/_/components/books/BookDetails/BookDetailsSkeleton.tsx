@@ -1,5 +1,6 @@
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+
 import { SiteHeader } from "@v3/_/components/site-header"
-import { Skeleton } from "@v3/_/components/ui/skeleton"
 
 import { cn } from "@/cn"
 

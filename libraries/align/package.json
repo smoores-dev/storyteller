@@ -76,6 +76,7 @@
     "@optique/core": "^1.3.2",
     "@optique/run": "^1.3.2",
     "@readium/shared": "catalog:",
+    "@storyteller/alignment-reports": "workspace:^",
     "@storyteller/audiobooks": "workspace:^",
     "@storyteller/epub": "workspace:^",
     "@storyteller/fs": "workspace:^",

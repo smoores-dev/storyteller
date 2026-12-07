@@ -3,24 +3,24 @@
 import { useEffect, useState } from "react"
 import { Controller, useWatch } from "react-hook-form"
 
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { useTranslation } from "@storyteller/intl"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Switch } from "@storyteller/web-ui/switch"
 
 import {
   type OpdsFormat,

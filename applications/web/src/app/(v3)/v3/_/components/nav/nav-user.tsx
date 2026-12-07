@@ -4,7 +4,7 @@ import { useHotkey } from "@tanstack/react-hotkeys"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
-import { LocaleChanger } from "@v3/_/components/locale-changer"
+import { useTranslation } from "@storyteller/intl"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,18 +13,19 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@v3/_/components/ui/sidebar"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/sidebar"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
+import { LocaleChanger } from "@v3/_/components/locale-changer"
 import { V3Link } from "@v3/_/components/v3-link"
 import { useVersionBasePath } from "@v3/_/components/version-context"
 import { useTheme } from "@v3/_/hooks/use-theme"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { usePermission } from "@/hooks/usePermission"
 import * as icon from "@/icons"

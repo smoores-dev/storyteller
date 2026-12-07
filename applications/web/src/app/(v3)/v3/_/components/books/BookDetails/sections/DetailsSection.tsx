@@ -2,9 +2,11 @@
 
 import { useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { useBookForm } from "@v3/_/components/books/BookDetails/BookFormProvider"
 import { LanguageEdit } from "@v3/_/components/books/LanguageEdit"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { useFormatDate } from "@v3/_/lib/formatters"
 
 import { EditableText } from "@/app/(v3)/v3/_/components/books/BookDetails/EditableText"
@@ -12,7 +14,6 @@ import {
   ImportDialog,
   type ImportTab,
 } from "@/app/(v3)/v3/_/components/books/BookDetails/ImportDialog"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { cn } from "@/cn"
 import * as icon from "@/icons"
 

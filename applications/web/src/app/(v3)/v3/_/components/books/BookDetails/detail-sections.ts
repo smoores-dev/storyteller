@@ -1,6 +1,6 @@
 "use client"
 
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+import { useCommon, useTranslation } from "@storyteller/intl"
 
 import { useAppDispatch, useAppSelector } from "@/store/appState"
 import {

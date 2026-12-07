@@ -3,17 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { PolarGrid, PolarRadiusAxis, Radar, RadarChart } from "recharts"
 
-import { RatingInput } from "@v3/_/components/books/RatingInput"
-import { Button } from "@v3/_/components/ui/button"
-import { type ChartConfig, ChartContainer } from "@v3/_/components/ui/chart"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { type ChartConfig, ChartContainer } from "@storyteller/web-ui/chart"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@v3/_/components/ui/collapsible"
-import { Slider } from "@v3/_/components/ui/slider"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/collapsible"
+import { Slider } from "@storyteller/web-ui/slider"
+
+import { RatingInput } from "@v3/_/components/books/RatingInput"
 import { cn } from "@v3/_/lib/utils"
 
 import {

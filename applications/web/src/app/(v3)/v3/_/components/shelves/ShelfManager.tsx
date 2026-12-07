@@ -4,12 +4,17 @@ import { Reorder, motion, useDragControls } from "motion/react"
 import { type ReactElement, useState } from "react"
 import { v4 as uuidv4 } from "uuid"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@v3/_/components/ui/collapsible"
+} from "@storyteller/web-ui/collapsible"
+import {
+  ConfirmDialog,
+  useConfirmAction,
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -18,14 +23,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@v3/_/components/ui/dialog"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dialog"
+
 import { cn } from "@v3/_/lib/utils"
 
-import {
-  ConfirmDialog,
-  useConfirmAction,
-} from "@/app/(v3)/v3/_/components/ui/confirm-dialog"
 import { type HomeSectionKind, type ShelfWithBooks } from "@/database/shelves"
 import * as icon from "@/icons"
 import {

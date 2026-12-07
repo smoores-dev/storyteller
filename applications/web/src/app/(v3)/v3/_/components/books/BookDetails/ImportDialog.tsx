@@ -2,28 +2,28 @@
 
 import { type ReactNode, useEffect, useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { SwipePanels } from "@v3/_/components/ui/swipe-panels"
-import { Tabs, TabsList, TabsTrigger } from "@v3/_/components/ui/tabs"
+} from "@storyteller/web-ui/dialog"
+import { SearchInput } from "@storyteller/web-ui/search-input"
+import { SwipePanels } from "@storyteller/web-ui/swipe-panels"
+import { Tabs, TabsList, TabsTrigger } from "@storyteller/web-ui/tabs"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tooltip"
 
 import { CoverImportPanel } from "@/app/(v3)/v3/_/components/books/BookDetails/CoverImportPanel"
 import {
   MetadataImportPanel,
   defaultSearchQuery,
 } from "@/app/(v3)/v3/_/components/books/BookDetails/MetadataImportPanel"
-import { SearchInput } from "@/app/(v3)/v3/_/components/books/SearchInput"
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"

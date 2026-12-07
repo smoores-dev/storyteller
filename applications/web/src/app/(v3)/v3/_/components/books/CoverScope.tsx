@@ -1,7 +1,8 @@
 "use client"
 
-import { type JsColor } from "@storyteller-platform/okmain"
 import { useMemo } from "react"
+
+import { type JsColor } from "@storyteller/okmain"
 
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
 

@@ -1,7 +1,8 @@
 import { type Hotkey } from "@tanstack/react-hotkeys"
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
 export const HoldButton = ({

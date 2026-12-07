@@ -5,7 +5,8 @@ import { useCallback, useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod/v4"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -13,15 +14,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 
 import { isWellKnownStatus } from "@/database/statusKinds"
 import { useListStatusesQuery, useUpdateStatusLabelMutation } from "@/store/api"

@@ -1,3 +1,5 @@
+import { ALIGNMENT_GRADES } from "@storyteller/alignment-reports/schema"
+
 import { type AcceptedKeys } from "@/app/(v3)/v3/_/lib/mapping"
 
 import {
@@ -8,7 +10,7 @@ import {
   type RetiredFieldDef,
 } from "./types"
 
-export const ALIGNMENT_GRADES = ["S", "A", "B", "C", "D", "F"] as const
+export { ALIGNMENT_GRADES }
 
 export const RECENCY_DATE_PRESETS: DatePreset[] = [
   { label: "Last 24 hours", days: 1 },

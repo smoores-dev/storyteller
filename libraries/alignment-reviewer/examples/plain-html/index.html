@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="" />
+    <title>Alignment report</title>
+    <link rel="stylesheet" href="/alignment-reviewer/style.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+
+      #alignment-reviewer {
+        height: 100vh;
+        container-type: size;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="alignment-reviewer"></div>
+
+    <script type="application/json" id="alignment-reviewer-config">
+      {
+        "bookKey": "example-book",
+        "bookTitle": "Example Book",
+        "report": {
+          "id": "v1",
+          "createdAt": "2026-01-01T00:00:00Z",
+          "description": null,
+          "url": "/files/report.json"
+        },
+        "ebook": "/files/book.epub",
+        "gnp": "/files/book.gnp",
+        "audio": "/files/book.m4b",
+        "decisionsUrl": null
+      }
+    </script>
+
+    <script type="module">
+      import { createGnpHost, mount } from "/alignment-reviewer/standalone.js"
+
+      const config = JSON.parse(
+        document.getElementById("alignment-reviewer-config").textContent,
+      )
+      const csrfToken = document.querySelector(
+        'meta[name="csrf-token"]',
+      )?.content
+
+      async function requestJson(url, init) {
+        const response = await fetch(url, init)
+        if (!response.ok) {
+          throw new Error(`${url} failed with ${response.status}`)
+        }
+        return response.json()
+      }
+
+      const decisions = config.decisionsUrl && {
+        fetchDecisions: () => requestJson(config.decisionsUrl),
+        saveDecisions: (decisions) =>
+          requestJson(config.decisionsUrl, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken,
+            },
+            body: JSON.stringify(decisions),
+          }),
+      }
+
+      mount(document.getElementById("alignment-reviewer"), {
+        bookKey: config.bookKey,
+        bookTitle: config.bookTitle,
+        ...createGnpHost({
+          ebook: config.ebook,
+          gnp: config.gnp,
+          audio: () => config.audio,
+        }),
+        fetchReport: async () => ({
+          id: config.report.id,
+          createdAt: config.report.createdAt,
+          description: config.report.description,
+          latest: true,
+          previousId: null,
+          report: await requestJson(config.report.url),
+        }),
+        ...decisions,
+      })
+    </script>
+  </body>
+</html>

@@ -1,7 +1,8 @@
+import { useTranslation } from "@storyteller/intl"
+
 import { Tile } from "@v3/_/components/books/Cover"
 import { useFormattedProgress } from "@v3/_/components/reader/hooks/useFormattedProgress"
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { type BookWithRelations } from "@/database/books"

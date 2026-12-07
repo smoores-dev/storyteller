@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation"
 import { useEffect, useRef } from "react"
 import { toast } from "sonner"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { useGetJobsQuery } from "@/store/api"
 import { getCoverUrl } from "@/store/urls"

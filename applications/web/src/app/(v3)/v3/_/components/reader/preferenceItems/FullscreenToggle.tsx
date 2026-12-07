@@ -1,5 +1,6 @@
+import { useTranslation } from "@storyteller/intl"
+
 import { useReaderShortcuts } from "@v3/_/components/reader/hooks/useReaderKeyboard"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import * as icon from "@/icons"
 

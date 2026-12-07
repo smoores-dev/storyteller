@@ -36,6 +36,9 @@
   ],
   "references": [
     {
+      "path": "../alignment-reports"
+    },
+    {
       "path": "../epub"
     },
     {

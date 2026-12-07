@@ -2,10 +2,11 @@
 
 import { Fragment, type ReactNode } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import { useSidebarMaybe } from "@v3/_/components/ui/sidebar"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { useSidebarMaybe } from "@storyteller/web-ui/sidebar"
+
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { cn } from "@/cn"
 import * as icon from "@/icons"

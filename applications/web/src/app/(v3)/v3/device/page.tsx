@@ -3,10 +3,10 @@ import { getTranslations } from "next-intl/server"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Card, CardContent } from "@v3/_/components/ui/card"
-import { Field, FieldGroup, FieldLabel } from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+import { Button } from "@storyteller/web-ui/button"
+import { Card, CardContent } from "@storyteller/web-ui/card"
+import { Field, FieldGroup, FieldLabel } from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 
 import { assertAuthenticatedUser, nextAuth } from "@/auth/auth"
 import {

@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { type ForceDisplayMode } from "@v3/_/components/books/BookListPage"
 import { LibraryPage } from "@v3/_/components/library/LibraryPage"
 import {
@@ -7,7 +9,6 @@ import {
   librarySections,
 } from "@v3/_/components/library/library-sections"
 
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
 import { type DisplayField } from "@/sort"
 
 const ALIGNMENT_DISPLAY_FIELDS: DisplayField[] = [

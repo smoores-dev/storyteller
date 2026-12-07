@@ -1,4 +1,4 @@
-import { type BookMetadataProvider } from "@storyteller-platform/nodekit/types"
+import { type BookMetadataProvider } from "@storyteller/nodekit/types"
 
 import { cn } from "@/cn"
 import { KNOWN_SOURCES, PROVIDER_SOURCES } from "@/externalSource"

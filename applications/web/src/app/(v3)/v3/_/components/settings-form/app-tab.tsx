@@ -3,23 +3,23 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
 import {
   Field,
   FieldContent,
   FieldDescription,
   FieldLabel,
   FieldTitle,
-} from "@v3/_/components/ui/field"
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/field"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
 
 import { SettingsSection } from "./shared"
 

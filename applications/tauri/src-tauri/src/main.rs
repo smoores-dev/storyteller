@@ -1070,14 +1070,14 @@ fn spawn_server(
             "ERROR_ALIGN_NATIVE_BINDING",
             web_dir
                 .join("work-dist")
-                .join("@storyteller-platform")
+                .join("@storyteller")
                 .join("align"),
         )
         .env(
             "MLX_AUDIO_NATIVE_BINDING",
             web_dir
                 .join("work-dist")
-                .join("@storyteller-platform")
+                .join("@storyteller")
                 .join("mlx-audio"),
         )
         .stdin(Stdio::null())

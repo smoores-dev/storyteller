@@ -1,7 +1,7 @@
 import {
   type BookMetadataCandidate,
   type BookMetadataProvider,
-} from "@storyteller-platform/nodekit"
+} from "@storyteller/nodekit"
 
 import { type BookWithRelations } from "@/database/books"
 import { readHardcoverToken } from "@/database/providerTokens"

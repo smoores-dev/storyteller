@@ -1,9 +1,10 @@
 import { type ComponentType } from "react"
 
+import * as icon from "@storyteller/web-ui/icons"
+
 import { isRetiredField } from "@/fields"
 import { type ShelfFilterField } from "@/shelves"
 
-import * as icon from "./source"
 import { type StyledIconProps } from "./styled"
 
 type FieldIconKey = ShelfFilterField | "authors"

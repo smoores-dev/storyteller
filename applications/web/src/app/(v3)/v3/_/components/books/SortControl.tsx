@@ -1,6 +1,7 @@
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useMemo } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
@@ -11,13 +12,10 @@ import {
   FilterableMenuSubContent,
   FilterableMenuSubTrigger,
   FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { ResetButton } from "@/app/(v3)/v3/_/components/ui/reset-button"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
-import {
-  useCommon,
-  useTranslation,
-} from "@/app/(v3)/v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { ResetButton } from "@storyteller/web-ui/reset-button"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { FIELD_REGISTRY, type FieldGroupKey, getFieldDef } from "@/fields"
 import * as icon from "@/icons"
 import { FieldIcon } from "@/icons"

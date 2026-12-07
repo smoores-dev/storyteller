@@ -2,23 +2,21 @@
 
 import { Controller } from "react-hook-form"
 
+import { locales, useTranslation } from "@storyteller/intl"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { Field } from "@v3/_/components/ui/field"
+} from "@storyteller/web-ui/card"
+import { Field } from "@storyteller/web-ui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { useTranslation } from "@v3/_/hooks/use-translation"
-
-import { locales } from "@/i18n/locales"
+} from "@storyteller/web-ui/select"
 
 import { SettingLabel, useLibraryDefaultValue } from "./library-defaults"
 import { type PreferencesFormType, PreferencesSection } from "./shared"

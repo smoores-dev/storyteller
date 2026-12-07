@@ -3,7 +3,8 @@
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,10 +12,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Input } from "@v3/_/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dialog"
+import { Input } from "@storyteller/web-ui/input"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
 
 import { type BookWithRelations } from "@/database/books"
 import { useUpdateBookAssetDirMutation } from "@/store/api"

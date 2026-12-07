@@ -4,7 +4,8 @@ import { type ReactNode, createContext, useContext } from "react"
 import { type UseFormReturn } from "react-hook-form"
 import { type z } from "zod"
 
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { type UserPreferencesFormSchema } from "@/database/userPreferencesTypes"

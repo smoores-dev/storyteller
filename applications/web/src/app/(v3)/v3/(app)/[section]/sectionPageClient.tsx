@@ -1,8 +1,9 @@
 "use client"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+
 import { LibraryPage } from "@v3/_/components/library/LibraryPage"
 import { librarySections } from "@v3/_/components/library/library-sections"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { FACET_SECTION_REGISTRY, type FacetSection } from "@/facet-sections"
 import { FORMAT_VALUES } from "@/fields"

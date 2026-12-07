@@ -4,7 +4,9 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener"
 import { type ComponentType, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { Badge } from "@v3/_/components/ui/badge"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { ConfirmDialog } from "@storyteller/web-ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +18,9 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { EditAssetDirDialog } from "@/app/(v3)/v3/_/components/books/BookDetails/EditAssetDirDialog"
 import { EditIdentifiersDialog } from "@/app/(v3)/v3/_/components/books/BookDetails/EditIdentifiersDialog"
@@ -29,13 +33,7 @@ import {
   shareBookFile,
 } from "@/app/(v3)/v3/_/components/books/bookSharing"
 import { openTauriFileDialog } from "@/app/(v3)/v3/_/components/files/ServerFileBrowser"
-import { ConfirmDialog } from "@/app/(v3)/v3/_/components/ui/confirm-dialog"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
-import {
-  useCommon,
-  useTranslation,
-} from "@/app/(v3)/v3/_/hooks/use-translation"
 import { type BookWithRelations } from "@/database/books"
 import {
   getCoreIdentifier,
@@ -46,7 +44,6 @@ import { defaultMetadataFieldOverrides } from "@/database/settingsTypes"
 import { formatTimeHuman } from "@/formatTime"
 import { usePermission } from "@/hooks/usePermission"
 import * as icon from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import {
   useRemoveBookAssetMutation,
   useReplaceBookAssetMutation,

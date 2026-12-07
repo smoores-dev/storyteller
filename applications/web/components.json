@@ -14,7 +14,7 @@
   "aliases": {
     "components": "@v3/_/components",
     "utils": "@v3/_/lib/utils",
-    "ui": "@v3/_/components/ui",
+    "ui": "@storyteller/web-ui",
     "lib": "@v3/_/lib",
     "hooks": "@v3/_/hooks"
   },

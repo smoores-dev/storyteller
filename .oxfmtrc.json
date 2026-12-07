@@ -64,6 +64,7 @@
     "/libraries/fs/index.js",
     "/libraries/fs/index.cjs",
     "/libraries/fs/index.d.ts",
+    "/libraries/intl/messages/*.d.json.ts",
     "/libraries/path/index.js",
     "/libraries/path/index.cjs",
     "/libraries/path/index.d.ts",

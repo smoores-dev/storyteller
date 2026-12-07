@@ -1,10 +1,11 @@
 import { motion, useReducedMotion } from "motion/react"
 import { useRouter } from "next/navigation"
 
+import { useTranslation } from "@storyteller/intl"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { ResponsiveSettingsControls } from "@v3/_/components/reader/ResponsiveSettingsControls"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"

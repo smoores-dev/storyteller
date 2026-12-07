@@ -1,14 +1,14 @@
 "use client"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dropdown-menu"
 
 import { type BookWithRelations } from "@/database/books"
 import { readerPlayer } from "@/services/AudioPlayerService"

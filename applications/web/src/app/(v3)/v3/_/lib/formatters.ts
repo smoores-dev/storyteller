@@ -5,7 +5,7 @@ import {
 } from "next-intl"
 import { useCallback } from "react"
 
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
 
 export const DEFAULT_DATE_OPTIONS: DateTimeFormatOptions = {
   dateStyle: "medium",

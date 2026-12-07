@@ -1,7 +1,8 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { type LibraryEntityType } from "@v3/_/components/library/library-sections"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { CreateCollectionDialog } from "@/app/(v3)/v3/_/components/books/CreateCollectionDialog"
 import { CreateSeriesDialog } from "@/app/(v3)/v3/_/components/books/CreateSeriesDialog"

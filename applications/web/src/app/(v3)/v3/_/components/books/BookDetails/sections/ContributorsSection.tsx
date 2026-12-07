@@ -1,15 +1,16 @@
 "use client"
 
-import { useBookForm } from "@v3/_/components/books/BookDetails/BookFormProvider"
-import { RelationFormField } from "@v3/_/components/books/RelationFormField"
-import { RoleMenuItems, roleLabel } from "@v3/_/components/books/RolePicker"
-import { Badge } from "@v3/_/components/ui/badge"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+
+import { useBookForm } from "@v3/_/components/books/BookDetails/BookFormProvider"
+import { RelationFormField } from "@v3/_/components/books/RelationFormField"
+import { RoleMenuItems, roleLabel } from "@v3/_/components/books/RolePicker"
 
 import * as icon from "@/icons"
 import { DEFAULT_CREATOR_ROLE } from "@/metadata/marcRelators"

@@ -2,7 +2,7 @@
 
 import { type MouseEvent } from "react"
 
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 
 import { cn } from "@/cn"
 import * as icon from "@/icons"

@@ -3,22 +3,22 @@
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
-import { Input } from "@v3/_/components/ui/input"
-import { Label } from "@v3/_/components/ui/label"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/confirm-dialog"
+import { Input } from "@storyteller/web-ui/input"
+import { Label } from "@storyteller/web-ui/label"
+import { Switch } from "@storyteller/web-ui/switch"
 
 import {
   cronExpressionToMinutes,

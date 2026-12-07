@@ -1,0 +1,191 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@source "./";
+@source "../../web-ui/src/{badge,button,button-group,checkbox,dialog,kbd,scroll-area,select,tabs,tooltip,tooltip-button}.tsx";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-heading: Georgia, serif;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 2px);
+  --radius-3xl: calc(var(--radius) + 2px);
+  --radius-4xl: calc(var(--radius) + 2px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --color-positive: var(--positive);
+  --color-positive-bg: var(--positive-bg);
+  --color-positive-border: var(--positive-line);
+  --color-good: var(--good);
+  --color-good-bg: var(--good-bg);
+  --color-good-border: var(--good-line);
+  --color-moderate: var(--moderate);
+  --color-moderate-bg: var(--moderate-bg);
+  --color-moderate-border: var(--moderate-line);
+  --color-poor: var(--poor);
+  --color-poor-bg: var(--poor-bg);
+  --color-poor-border: var(--poor-line);
+  --color-highlight: var(--highlight-edge);
+  --color-highlight-bg: var(--highlight-wash);
+
+  --color-tint: var(--tint);
+  --color-tint-strong: var(--tint-strong);
+  --color-cover-accent: var(--cover-accent);
+  --color-cover-accent-foreground: var(--cover-accent-foreground);
+}
+
+.st-alignment-reviewer {
+  --background: oklch(0.992 0.005 67.78);
+  --foreground: oklch(0.215 0.014 52);
+  --card: oklch(0.9876 0.0085 67.73);
+  --card-foreground: oklch(0.215 0.014 52);
+  --popover: oklch(0.993 0.004 80);
+  --popover-foreground: oklch(0.215 0.014 52);
+  --primary: oklch(0.62 0.175 42);
+  --primary-foreground: oklch(0.982 0.014 74);
+  --secondary: oklch(0.945 0.015 72);
+  --secondary-foreground: oklch(0.3 0.02 50);
+  --muted: oklch(0.955 0.012 74);
+  --muted-foreground: oklch(0.49 0.024 56);
+  --accent: oklch(0.94 0.02 68);
+  --accent-foreground: oklch(0.28 0.03 48);
+  --destructive: oklch(0.56 0.2 28);
+  --border: oklch(0.89 0.012 72);
+  --input: lab(91.1038% 2.32714 3.78557);
+  --ring: oklch(0.7 0.06 46);
+  --radius: 0.75rem;
+  --good: oklch(0.6 0.13 205);
+  --good-bg: oklch(0.95 0.035 205);
+  --good-line: oklch(0.84 0.07 205);
+  --positive: oklch(0.6 0.16 145);
+  --positive-bg: oklch(0.95 0.04 145);
+  --positive-line: oklch(0.84 0.08 145);
+  --moderate: oklch(0.7 0.16 75);
+  --moderate-bg: oklch(0.955 0.05 80);
+  --moderate-line: oklch(0.86 0.1 80);
+  --poor: oklch(0.58 0.2 28);
+  --poor-bg: oklch(0.95 0.035 28);
+  --poor-line: oklch(0.85 0.08 28);
+  --grade-s: oklch(0.56 0.16 245);
+  --grade-s-bg: oklch(0.95 0.03 245);
+  --grade-s-line: oklch(0.84 0.07 245);
+  --grade-a: oklch(0.6 0.16 145);
+  --grade-a-bg: oklch(0.95 0.04 145);
+  --grade-a-line: oklch(0.84 0.08 145);
+  --grade-b: oklch(0.68 0.15 88);
+  --grade-b-bg: oklch(0.955 0.05 88);
+  --grade-b-line: oklch(0.86 0.1 88);
+  --grade-c: oklch(0.66 0.18 52);
+  --grade-c-bg: oklch(0.955 0.045 52);
+  --grade-c-line: oklch(0.86 0.1 52);
+  --grade-d: oklch(0.58 0.2 28);
+  --grade-d-bg: oklch(0.95 0.035 28);
+  --grade-d-line: oklch(0.85 0.08 28);
+  --grade-f: oklch(0.44 0.17 20);
+  --grade-f-bg: oklch(0.94 0.035 20);
+  --grade-f-line: oklch(0.8 0.09 20);
+  --highlight-wash: oklch(0.91 0.06 80);
+  --highlight-edge: oklch(0.78 0.11 72);
+  --tint: var(--accent);
+  --tint-strong: var(--accent);
+  --cover-accent: var(--primary);
+  --cover-accent-foreground: var(--primary-foreground);
+  --text-xs: 0.875rem;
+  --text-xs--line-height: calc(1.25 / 0.875);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-lg: 1.125rem;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+}
+
+.st-alignment-reviewer.dark,
+.dark .st-alignment-reviewer {
+  --background: oklch(0.19 0.004 48);
+  --foreground: oklch(0.985 0.005 60);
+  --card: oklch(0.205 0.005 50);
+  --card-foreground: oklch(0.985 0.005 60);
+  --popover: oklch(0.205 0.004 50);
+  --popover-foreground: oklch(0.985 0.005 60);
+  --primary: oklch(0.705 0.213 47.604);
+  --primary-foreground: oklch(0.98 0.016 73.684);
+  --secondary: oklch(0.274 0.01 50);
+  --secondary-foreground: oklch(0.985 0.005 60);
+  --muted: oklch(0.269 0.004 50);
+  --muted-foreground: oklch(0.708 0.004 55);
+  --accent: oklch(0.371 0.01 50);
+  --accent-foreground: oklch(0.985 0.005 60);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0.003 60 / 10%);
+  --input: oklch(1 0.004 60 / 15%);
+  --ring: oklch(0.556 0.008 50);
+  --good: oklch(0.74 0.12 205);
+  --good-bg: oklch(0.28 0.04 205);
+  --good-line: oklch(0.4 0.07 205);
+  --positive: oklch(0.74 0.15 145);
+  --positive-bg: oklch(0.28 0.045 145);
+  --positive-line: oklch(0.4 0.08 145);
+  --moderate: oklch(0.8 0.15 80);
+  --moderate-bg: oklch(0.3 0.05 80);
+  --moderate-line: oklch(0.42 0.09 80);
+  --poor: oklch(0.72 0.17 28);
+  --poor-bg: oklch(0.29 0.05 28);
+  --poor-line: oklch(0.42 0.09 28);
+  --grade-s: oklch(0.72 0.14 245);
+  --grade-s-bg: oklch(0.28 0.04 245);
+  --grade-s-line: oklch(0.4 0.07 245);
+  --grade-a: oklch(0.74 0.15 145);
+  --grade-a-bg: oklch(0.28 0.045 145);
+  --grade-a-line: oklch(0.4 0.08 145);
+  --grade-b: oklch(0.8 0.15 88);
+  --grade-b-bg: oklch(0.3 0.05 88);
+  --grade-b-line: oklch(0.42 0.09 88);
+  --grade-c: oklch(0.76 0.17 52);
+  --grade-c-bg: oklch(0.3 0.05 52);
+  --grade-c-line: oklch(0.42 0.09 52);
+  --grade-d: oklch(0.72 0.17 28);
+  --grade-d-bg: oklch(0.29 0.05 28);
+  --grade-d-line: oklch(0.42 0.09 28);
+  --grade-f: oklch(0.66 0.17 20);
+  --grade-f-bg: oklch(0.27 0.05 20);
+  --grade-f-line: oklch(0.4 0.09 20);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  :root {
+    @apply bg-background text-foreground font-sans;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}

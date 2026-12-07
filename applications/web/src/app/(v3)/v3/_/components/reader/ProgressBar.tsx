@@ -1,12 +1,13 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tooltip"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { type BookWithRelations } from "@/database/books"

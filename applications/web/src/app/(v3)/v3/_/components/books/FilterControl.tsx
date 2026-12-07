@@ -1,6 +1,7 @@
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useMemo } from "react"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
@@ -10,10 +11,10 @@ import {
   FilterableMenuSubContent,
   FilterableMenuSubTrigger,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/filterable-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { type BookFiltersController } from "@v3/_/hooks/use-book-filters"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import {
   type FieldGroupKey,

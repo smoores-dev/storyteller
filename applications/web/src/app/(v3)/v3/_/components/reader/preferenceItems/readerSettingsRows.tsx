@@ -2,6 +2,7 @@
 
 import { type KeyboardEvent, type ReactNode, useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenuGroup,
   FilterableMenuItem,
@@ -9,10 +10,10 @@ import {
   FilterableMenuSub,
   FilterableMenuSubContent,
   FilterableMenuSubTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { ResetButton } from "@v3/_/components/ui/reset-button"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { ResetButton } from "@storyteller/web-ui/reset-button"
+import { Switch } from "@storyteller/web-ui/switch"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

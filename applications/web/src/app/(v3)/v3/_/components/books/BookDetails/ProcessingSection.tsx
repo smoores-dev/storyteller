@@ -2,17 +2,19 @@
 
 import { type ReactNode } from "react"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+
 import { V3Link } from "@v3/_/components/v3-link"
 import { useReportPanel } from "@v3/_/hooks/use-report-panel"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { GRADE_TILE } from "@/app/(v3)/v3/_/components/books/grade-pill"
@@ -25,7 +27,6 @@ import {
 import { type BookWithRelations } from "@/database/books"
 import { usePermission } from "@/hooks/usePermission"
 import * as icon from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import {
   useCancelProcessingMutation,
   useGetAlignmentEstimateQuery,

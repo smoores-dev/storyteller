@@ -4,11 +4,11 @@ import { useRef } from "react"
 import { toast } from "sonner"
 import { v4 as uuidv4 } from "uuid"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
 
 import { UploadDialog } from "@v3/_/components/files/UploadDialog"
 import { type UppyFileType } from "@v3/_/components/files/useTusUpload"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { audioAccept, bookFileTypes, epubAccept } from "@/uploadFileTypes"
 import { type UUID } from "@/uuid"

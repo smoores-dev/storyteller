@@ -1,0 +1,82 @@
+{
+  "name": "@storyteller/intl",
+  "description": "Storyteller platform translations and i18n utilities",
+  "keywords": [
+    "storyteller",
+    "internationalization",
+    "translation"
+  ],
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/storyteller-platform/storyteller"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "author": "Thomas F. K. Jorna",
+  "exports": {
+    "./messages/en.json": {
+      "default": "./messages/en.json",
+      "types": "./messages/en.d.json.ts"
+    },
+    "./messages/nl.json": {
+      "default": "./messages/nl.json",
+      "types": "./messages/en.d.json.ts"
+    },
+    ".": {
+      "default": "./src/index.tsx",
+      "types": "./src/index.tsx"
+    },
+    "./locales": {
+      "default": "./src/locale-list.ts",
+      "types": "./src/locale-list.ts"
+    }
+  },
+  "files": [
+    "dist/",
+    "messages/"
+  ],
+  "scripts": {
+    "build": "rm -rf dist .tsbuild && tsc -b tsconfig.build.json",
+    "check:messages": "node scripts/gen-message-decl.ts --check",
+    "gen:messages": "node scripts/gen-message-decl.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepack": "yarn build"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "use-intl": "^4.13.0"
+  },
+  "devDependencies": {
+    "@tsconfig/strictest": "catalog:",
+    "@types/node": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "use-intl": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./messages/en.json": {
+        "types": "./messages/en.d.json.ts",
+        "default": "./messages/en.json"
+      },
+      "./messages/nl.json": {
+        "types": "./messages/en.d.json.ts",
+        "default": "./messages/nl.json"
+      },
+      ".": {
+        "default": "./dist/index.js",
+        "types": "./dist/index.d.ts"
+      },
+      "./locales": {
+        "default": "./dist/locale-list.js",
+        "types": "./dist/locale-list.d.ts"
+      }
+    }
+  }
+}

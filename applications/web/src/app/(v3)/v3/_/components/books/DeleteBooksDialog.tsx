@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { Button } from "@storyteller/web-ui/button"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Label } from "@v3/_/components/ui/label"
+} from "@storyteller/web-ui/dialog"
+import { Label } from "@storyteller/web-ui/label"
 
 import { getReferencePathsAction } from "@/actions/getReferencePathsAction"
 import { type BookWithRelations } from "@/database/books"

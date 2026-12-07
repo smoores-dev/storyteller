@@ -1,25 +1,26 @@
-import { ActionTray } from "@v3/_/components/ui/action-tray"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { ActionTray } from "@storyteller/web-ui/action-tray"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
+import {
+  FilterableMenu,
+  FilterableMenuContent,
+  FilterableMenuTrigger,
+} from "@storyteller/web-ui/filterable-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { useBookSelection } from "@v3/_/hooks/use-book-selection"
 import {
   ESCAPE_PRIORITY,
   useEscapeHandler,
 } from "@v3/_/hooks/use-escape-cascade"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
-import {
-  FilterableMenu,
-  FilterableMenuContent,
-  FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"
 

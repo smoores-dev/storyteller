@@ -5,12 +5,13 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { Spinner } from "@storyteller/web-ui/spinner"
+
 import { Tile } from "@v3/_/components/books/Cover"
-import { Button } from "@v3/_/components/ui/button"
-import { Spinner } from "@v3/_/components/ui/spinner"
 import { useDocumentVisibility } from "@v3/_/hooks/use-document-visibility"
 import { usePrevious } from "@v3/_/hooks/use-previous"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import type { BookWithRelations } from "@/database/books"

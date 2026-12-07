@@ -30,6 +30,10 @@ COPY libraries/nodekit/package.json ./libraries/nodekit/package.json
 COPY libraries/media-types/package.json ./libraries/media-types/package.json
 COPY libraries/mlx-audio/package.json ./libraries/mlx-audio/package.json
 COPY libraries/uri-fragment/package.json ./libraries/uri-fragment/package.json
+COPY libraries/intl/package.json ./libraries/intl/package.json
+COPY libraries/web-ui/package.json ./libraries/web-ui/package.json
+COPY libraries/alignment-reports/package.json ./libraries/alignment-reports/package.json
+COPY libraries/alignment-reviewer/package.json ./libraries/alignment-reviewer/package.json
 
 # prevent onnxruntime from installing shit, almost always hangs
 ENV ONNXRUNTIME_NODE_INSTALL=skip

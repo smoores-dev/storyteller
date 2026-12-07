@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { type Locale } from "next-intl"
+import { usePathname } from "next/navigation"
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs"
 import {
   useCallback,
@@ -15,9 +16,8 @@ import { type FieldErrors, useForm, useFormState } from "react-hook-form"
 import { toast } from "sonner"
 import { type z } from "zod"
 
-import { changeLocaleAction } from "@v3/_/actions/changeLocaleAction"
-import { SiteHeader } from "@v3/_/components/site-header"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   NavSidebar,
   NavSidebarBody,
@@ -28,24 +28,24 @@ import {
   NavSidebarSearch,
   NAV_SIDEBAR_WIDTH,
   type NavSidebarTab,
-} from "@v3/_/components/ui/nav-sidebar"
+} from "@storyteller/web-ui/nav-sidebar"
 import {
   PageContent,
   PageHeader,
   PageLayout,
   PageMain,
   PageSidebar,
-} from "@v3/_/components/ui/page-layout"
-import { Spinner } from "@v3/_/components/ui/spinner"
+} from "@storyteller/web-ui/page-layout"
+import { Spinner } from "@storyteller/web-ui/spinner"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
+import { changeLocaleAction } from "@v3/_/actions/changeLocaleAction"
+import { SiteHeader } from "@v3/_/components/site-header"
+import { V3Link } from "@v3/_/components/v3-link"
 import { DocumentTitle } from "@v3/_/hooks/use-document-title"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
 import { applyServerErrors } from "@v3/_/lib/form-errors"
 
 import { type User } from "@/apiModels"
-import {
-  useCommon,
-  useTranslation,
-} from "@/app/(v3)/v3/_/hooks/use-translation"
 import { type ApiTokenSummary } from "@/database/apiTokens"
 import {
   type PreferenceDefaults,
@@ -472,6 +472,7 @@ function PreferencesSidebar({
   onSearchChange: (query: string) => void
   canUpdateSettings: boolean
 }) {
+  const pathname = usePathname()
   const t = useTranslation("PreferencesPage")
   const userSidebarTabs = tabs.filter((tab) =>
     (accountTabs as readonly Tab[]).includes(tab.value),
@@ -484,6 +485,7 @@ function PreferencesSidebar({
     <NavSidebar>
       <NavSidebarHeader
         title={t("title")}
+        linkComponent={V3Link}
         link={
           canUpdateSettings
             ? {
@@ -505,6 +507,8 @@ function PreferencesSidebar({
         {userSidebarTabs.length > 0 && (
           <NavSidebarGroup label={t("sidebar.user")}>
             <NavSidebarList
+              pathname={pathname}
+              linkComponent={V3Link}
               tabs={userSidebarTabs}
               activeTab={activeTab}
               onTabChange={onTabChange}
@@ -515,6 +519,8 @@ function PreferencesSidebar({
         {prefSidebarTabs.length > 0 && (
           <NavSidebarGroup label={t("sidebar.preferences")}>
             <NavSidebarList
+              pathname={pathname}
+              linkComponent={V3Link}
               tabs={prefSidebarTabs}
               activeTab={activeTab}
               onTabChange={onTabChange}

@@ -1,12 +1,12 @@
 import { useState } from "react"
 
+import { Button } from "@storyteller/web-ui/button"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@v3/_/components/ui/collapsible"
+} from "@storyteller/web-ui/collapsible"
 
-import { Button } from "@/app/(v3)/v3/_/components/ui/button"
 import { cn } from "@/cn"
 import * as icons from "@/icons"
 import { useAppDispatch, useAppSelector } from "@/store/appState"

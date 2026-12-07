@@ -1,22 +1,22 @@
 "use client"
 
-import { type BookMetadataProvider } from "@storyteller-platform/nodekit/types"
 import { type ReactNode, useState } from "react"
 import { useWatch } from "react-hook-form"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Field, FieldDescription, FieldLabel } from "@v3/_/components/ui/field"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
-import { Input } from "@v3/_/components/ui/input"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { type BookMetadataProvider } from "@storyteller/nodekit/types"
+import { Button } from "@storyteller/web-ui/button"
+import { Field, FieldDescription, FieldLabel } from "@storyteller/web-ui/field"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Spinner } from "@storyteller/web-ui/spinner"
 
 import { SourceIcon } from "@/app/(v3)/v3/_/components/metadata/source-icon"
 import { type ProviderTokenStatus } from "@/database/providerTokens"

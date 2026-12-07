@@ -4,21 +4,22 @@ import { type ReactNode, createContext, useContext, useState } from "react"
 import { type UseFormReturn } from "react-hook-form"
 import { type z } from "zod"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@v3/_/components/ui/collapsible"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
+} from "@storyteller/web-ui/collapsible"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { cn } from "@/cn"
 import { type SettingsSchema } from "@/database/settingsTypes"

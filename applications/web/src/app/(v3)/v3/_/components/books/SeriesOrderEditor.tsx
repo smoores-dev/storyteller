@@ -13,14 +13,15 @@ import {
   useState,
 } from "react"
 
-import { Input } from "@v3/_/components/ui/input"
+import { useTranslation } from "@storyteller/intl"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tooltip"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
 import {

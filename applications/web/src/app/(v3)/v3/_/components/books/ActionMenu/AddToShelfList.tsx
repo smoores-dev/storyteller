@@ -3,7 +3,8 @@
 import { useMemo } from "react"
 import { toast } from "sonner"
 
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+import { useCommon, useTranslation } from "@storyteller/intl"
+
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 
 import { RelationSelectList } from "@/app/(v3)/v3/_/components/books/relation-picker/RelationSelectList"

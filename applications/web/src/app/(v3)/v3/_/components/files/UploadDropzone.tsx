@@ -4,13 +4,6 @@ import { type default as Uppy } from "@uppy/core"
 import useUppyState from "@uppy/react/lib/useUppyState"
 import { useRef, useState } from "react"
 
-import { useEpubPreview } from "@v3/_/components/files/useEpubPreview"
-import {
-  type UppyFileType,
-  addFilesToUppy,
-} from "@v3/_/components/files/useTusUpload"
-import { cn } from "@v3/_/lib/utils"
-
 import {
   Item,
   ItemActions,
@@ -18,7 +11,15 @@ import {
   ItemDescription,
   ItemMedia,
   ItemTitle,
-} from "@/app/(v3)/v3/_/components/ui/item"
+} from "@storyteller/web-ui/item"
+
+import { useEpubPreview } from "@v3/_/components/files/useEpubPreview"
+import {
+  type UppyFileType,
+  addFilesToUppy,
+} from "@v3/_/components/files/useTusUpload"
+import { cn } from "@v3/_/lib/utils"
+
 import * as icon from "@/icons"
 import { formatBytes } from "@/strings"
 

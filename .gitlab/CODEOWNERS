@@ -45,15 +45,19 @@
 /docker-scripts @smoores @tefkah
 
 [Libraries]
+/libraries/alignment-reviewer/ @smoores @tefkah
+/libraries/alignment-reports/ @smoores @tefkah
 /libraries/epub/ @smoores @tefkah
 /libraries/epubcfi/ @smoores @tefkah
 /libraries/ghost-story/ @smoores @tefkah
+/libraries/intl/ @smoores @tefkah
 /libraries/okmain/ @smoores @tefkah
 /libraries/opds/ @smoores @tefkah
 /libraries/media-types/ @smoores @tefkah
 /libraries/nodekit/ @smoores @tefkah @kyonifer
 /libraries/mlx-audio/ @smoores @tefkah @kyonifer
 /libraries/uri-fragment/ @smoores @tefkah
+/libraries/web-ui/ @smoores @tefkah
 /libraries/StorytellerKit/ @smoores @kyonifer
 /Package.swift @smoores @kyonifer
 /Package.resolved @smoores @kyonifer

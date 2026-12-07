@@ -1,11 +1,11 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenuGroup,
   FilterableMenuItem,
   FilterableMenuLabel,
-} from "@v3/_/components/ui/filterable-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
 
 import * as icon from "@/icons"
 import {

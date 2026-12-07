@@ -3,7 +3,8 @@
 import { Reorder, motion, useDragControls } from "motion/react"
 import { useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,8 +12,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dialog"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

@@ -1,4 +1,4 @@
-import { Skeleton } from "@v3/_/components/ui/skeleton"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
 
 export const CodeSkeleton = () => (
   <div className="flex h-full w-full flex-col items-start gap-2">

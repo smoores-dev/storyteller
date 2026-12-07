@@ -2,22 +2,22 @@
 
 import { Controller } from "react-hook-form"
 
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { useTranslation } from "@storyteller/intl"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
 
 import {
   LockTooltip,

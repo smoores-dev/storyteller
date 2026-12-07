@@ -2,10 +2,10 @@
 
 import { useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
 
 import { ImportFromServerDialog } from "@v3/_/components/files/ImportFromServerDialog"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import {

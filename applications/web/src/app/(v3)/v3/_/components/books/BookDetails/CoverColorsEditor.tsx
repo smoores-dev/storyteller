@@ -1,8 +1,16 @@
 "use client"
 
-import { type JsColor } from "@storyteller-platform/okmain"
 import { useState } from "react"
 import { useWatch } from "react-hook-form"
+
+import { useTranslation } from "@storyteller/intl"
+import { type JsColor } from "@storyteller/okmain"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@storyteller/web-ui/popover"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { Cover } from "@v3/_/components/books/Cover"
 import {
@@ -18,13 +26,6 @@ import {
   coverSwatches,
   resolveCoverColors,
 } from "@v3/_/components/books/coverSwatches"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@v3/_/components/ui/popover"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"

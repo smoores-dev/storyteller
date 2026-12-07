@@ -4,6 +4,9 @@ import { useEffect, useState } from "react"
 import { useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import {
   Book3D,
   type Book3DFormat,
@@ -17,9 +20,7 @@ import {
   aspectOvershoot,
 } from "@v3/_/components/books/coverFit"
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { cn } from "@/cn"
 import * as icon from "@/icons"
 import { useSetUserSettingMutation } from "@/store/api"

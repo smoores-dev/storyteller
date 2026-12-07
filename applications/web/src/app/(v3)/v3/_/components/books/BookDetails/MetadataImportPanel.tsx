@@ -1,11 +1,5 @@
 "use client"
 
-import {
-  type BookMetadataCandidate,
-  type BookMetadataProvider,
-  type BookMetadataSearchResult,
-  type MetadataEdition,
-} from "@storyteller-platform/nodekit/types"
 import { useLocale } from "next-intl"
 import {
   type CSSProperties,
@@ -18,24 +12,30 @@ import {
   useState,
 } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import { DialogFooter } from "@v3/_/components/ui/dialog"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
-import { Input } from "@v3/_/components/ui/input"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import {
+  type BookMetadataCandidate,
+  type BookMetadataProvider,
+  type BookMetadataSearchResult,
+  type MetadataEdition,
+} from "@storyteller/nodekit/types"
+import { Button } from "@storyteller/web-ui/button"
+import { DialogFooter } from "@storyteller/web-ui/dialog"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Skeleton } from "@v3/_/components/ui/skeleton"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { SwipePanels } from "@v3/_/components/ui/swipe-panels"
-import { Tabs, TabsList, TabsTrigger } from "@v3/_/components/ui/tabs"
-import { Textarea } from "@v3/_/components/ui/textarea"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+import { Spinner } from "@storyteller/web-ui/spinner"
+import { SwipePanels } from "@storyteller/web-ui/swipe-panels"
+import { Tabs, TabsList, TabsTrigger } from "@storyteller/web-ui/tabs"
+import { Textarea } from "@storyteller/web-ui/textarea"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { RatingValue } from "@/app/(v3)/v3/_/components/books/BookDetails/ExternalRating"
 import { ContributorRolePicker } from "@/app/(v3)/v3/_/components/books/BookDetails/sections/ContributorsSection"

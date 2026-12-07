@@ -5,19 +5,20 @@ import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
+} from "@storyteller/web-ui/card"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -25,7 +26,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   Field,
   FieldContent,
@@ -34,18 +35,18 @@ import {
   FieldGroup,
   FieldLabel,
   FieldTitle,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Spinner } from "@storyteller/web-ui/spinner"
+
 import { useFormatRelativeTime } from "@v3/_/lib/formatters"
 import { cn } from "@v3/_/lib/utils"
 

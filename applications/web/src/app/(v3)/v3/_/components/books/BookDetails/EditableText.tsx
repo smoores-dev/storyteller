@@ -3,7 +3,8 @@
 import { useRef } from "react"
 import { Controller, type FieldPath, useWatch } from "react-hook-form"
 
-import { Field, FieldError } from "@v3/_/components/ui/field"
+import { Field, FieldError } from "@storyteller/web-ui/field"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { toDateInputValue } from "@/dates"

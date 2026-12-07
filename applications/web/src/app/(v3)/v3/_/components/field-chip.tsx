@@ -1,6 +1,7 @@
 "use client"
 
-import { useCommon } from "@v3/_/hooks/use-translation"
+import { useCommon } from "@storyteller/intl"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { isField, isRetiredField } from "@/fields"

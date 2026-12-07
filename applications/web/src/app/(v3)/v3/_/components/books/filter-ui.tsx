@@ -2,7 +2,8 @@
 
 import { type ComponentProps, useMemo, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Combobox,
   ComboboxChip,
@@ -13,15 +14,14 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxValue,
-} from "@v3/_/components/ui/combobox"
+} from "@storyteller/web-ui/combobox"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { Input } from "@v3/_/components/ui/input"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { Input } from "@storyteller/web-ui/input"
 
 import { cn } from "@/cn"
 import { type FieldDefNumeric } from "@/fields"

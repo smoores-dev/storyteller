@@ -1,11 +1,12 @@
 "use client"
 
-import { SiteHeader } from "@/app/(v3)/v3/_/components/site-header"
 import {
   PageContent,
   PageLayout,
   PageMain,
-} from "@/app/(v3)/v3/_/components/ui/page-layout"
+} from "@storyteller/web-ui/page-layout"
+
+import { SiteHeader } from "@/app/(v3)/v3/_/components/site-header"
 import { type HomeSectionWithDetails } from "@/database/shelves"
 
 import { HomeSections, HomeSectionsActions } from "./HomeSections"

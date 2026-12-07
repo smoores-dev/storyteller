@@ -2,19 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { Field, FieldLabel } from "@storyteller/web-ui/field"
+import { Textarea } from "@storyteller/web-ui/textarea"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { useBookForm } from "@v3/_/components/books/BookDetails/BookFormProvider"
 import { MultidimensionalRating } from "@v3/_/components/books/BookDetails/sections/MultidimensionalRatingLazy"
 import { RatingInput } from "@v3/_/components/books/RatingInput"
-import { Button } from "@v3/_/components/ui/button"
-import { Field, FieldLabel } from "@v3/_/components/ui/field"
-import { Textarea } from "@v3/_/components/ui/textarea"
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { SEAMLESS_BOX } from "@/app/(v3)/v3/_/components/books/BookDetails/EditableText"
 import { ExternalRating } from "@/app/(v3)/v3/_/components/books/BookDetails/ExternalRating"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import {
   type RatingDimensionScores,
   computeRatingAverage,

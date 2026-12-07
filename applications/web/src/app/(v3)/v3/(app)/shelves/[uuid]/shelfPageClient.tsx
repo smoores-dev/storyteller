@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+
 import { BookListPage } from "@v3/_/components/books/BookListPage"
 import { ShelfActionsMenu } from "@v3/_/components/shelves/ShelfActionsMenu"
 import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 import { FilterIssuesBanner } from "@v3/_/components/shelves/filter-issues"
-import { Button } from "@v3/_/components/ui/button"
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type SortDirection } from "@/sort"
 import { useListUserShelvesQuery } from "@/store/api"

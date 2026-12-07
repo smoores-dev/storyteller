@@ -2,12 +2,12 @@
 
 import { type ReactNode, useCallback, useRef, useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
-import { type ActivationModifiers } from "@v3/_/components/ui/filterable-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/confirm-dialog"
+import { type ActivationModifiers } from "@storyteller/web-ui/filterable-menu"
 
 import { type BookWithRelations } from "@/database/books"
 import { usePermission } from "@/hooks/usePermission"

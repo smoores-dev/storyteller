@@ -3,6 +3,17 @@
 import { skipToken } from "@reduxjs/toolkit/query"
 import { motion } from "motion/react"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@storyteller/web-ui/dropdown-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { Cover } from "@v3/_/components/books/Cover"
 import { useCoverScope } from "@v3/_/components/books/CoverScope"
 import {
@@ -14,17 +25,7 @@ import {
   FloatingCardMedia,
   FloatingCardTitle,
 } from "@v3/_/components/floating/FloatingCard"
-import { Button } from "@v3/_/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { useFormatDuration } from "@v3/_/lib/formatters"
 import { cn } from "@v3/_/lib/utils"
 

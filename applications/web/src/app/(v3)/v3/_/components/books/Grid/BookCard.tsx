@@ -3,8 +3,10 @@ import { useFormatter, useLocale } from "next-intl"
 import { useQueryState } from "nuqs"
 import { Fragment, memo, useCallback, useMemo } from "react"
 
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
-import { useCommon } from "@v3/_/hooks/use-translation"
+import { useCommon } from "@storyteller/intl"
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { useFormatDuration } from "@v3/_/lib/formatters"
 import { cn } from "@v3/_/lib/utils"
 
@@ -34,7 +36,6 @@ import { type BookWithRelations } from "@/database/books"
 import { statusDisplayLabel } from "@/database/statusKinds"
 import type { GridCardSize } from "@/database/userPreferencesTypes"
 import * as icon from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import {
   type CreatorDisplayField,
   type DisplayField,

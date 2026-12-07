@@ -1,0 +1,54 @@
+{
+  "name": "@storyteller/alignment-reports",
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/storyteller-platform/storyteller"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./view": "./src/view.ts",
+    "./chapter-audio": "./src/chapterAudio.ts"
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "build": "rm -rf dist .tsbuild && tsc -b tsconfig.build.json",
+    "prepack": "yarn build",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/strictest": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./schema": {
+        "types": "./dist/schema.d.ts",
+        "default": "./dist/schema.js"
+      },
+      "./view": {
+        "types": "./dist/view.d.ts",
+        "default": "./dist/view.js"
+      },
+      "./chapter-audio": {
+        "types": "./dist/chapterAudio.d.ts",
+        "default": "./dist/chapterAudio.js"
+      }
+    }
+  }
+}

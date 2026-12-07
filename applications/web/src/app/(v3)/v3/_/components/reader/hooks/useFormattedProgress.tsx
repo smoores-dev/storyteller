@@ -1,7 +1,8 @@
 import { type Locator } from "@readium/shared"
 import { useEffect, useMemo, useState } from "react"
 
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+
 import { useFormatDuration } from "@v3/_/lib/formatters"
 
 import { type BookWithRelations } from "@/database/books"

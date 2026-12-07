@@ -11,6 +11,12 @@
       "path": "applications/mobile"
     },
     {
+      "path": "libraries/alignment-reports"
+    },
+    {
+      "path": "libraries/alignment-reviewer"
+    },
+    {
       "path": "libraries/fs"
     },
     {
@@ -24,6 +30,9 @@
     },
     {
       "path": "libraries/crengine-xpointer"
+    },
+    {
+      "path": "libraries/intl"
     },
     {
       "path": "libraries/path"
@@ -54,6 +63,9 @@
     },
     {
       "path": "libraries/uri-fragment"
+    },
+    {
+      "path": "libraries/web-ui"
     }
   ]
 }

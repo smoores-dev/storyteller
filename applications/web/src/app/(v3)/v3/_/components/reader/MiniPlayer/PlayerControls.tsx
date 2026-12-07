@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

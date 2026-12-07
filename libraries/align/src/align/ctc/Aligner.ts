@@ -7,6 +7,12 @@ import memoize from "memoize"
 import { type Logger } from "pino"
 
 import {
+  type ReportChunkDebug,
+  type ReportClassification,
+  type ReportV4,
+  emptyReport,
+} from "@storyteller/alignment-reports"
+import {
   addLinkToXhtmlHead,
   Epub,
   getXhtmlBody,
@@ -54,12 +60,6 @@ import {
   interpolateSentenceRanges,
   slotKey,
 } from "../interpolateSentenceRanges.ts"
-import {
-  type ReportChunkDebug,
-  type ReportClassification,
-  type ReportV4,
-  emptyReport,
-} from "../report-v4.ts"
 import { type PendingSpineItem, buildAlignerReport } from "../reportBuilder.ts"
 import { slugify, slugifiedWordRanges } from "../slugify.ts"
 

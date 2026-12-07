@@ -1,8 +1,5 @@
 import { basename } from "node:path"
 
-import { type WrittenAudioChapter } from "./audioChapters.tsx"
-import { type SentenceRange } from "./getSentenceRanges.ts"
-import { type Hole } from "./holes.ts"
 import {
   type ExcludedRange,
   type ReportChunkDebug,
@@ -14,7 +11,11 @@ import {
   assembleReport,
   buildChapterSpans,
   roundSeconds,
-} from "./report-v4.ts"
+} from "@storyteller/alignment-reports"
+
+import { type WrittenAudioChapter } from "./audioChapters.tsx"
+import { type SentenceRange } from "./getSentenceRanges.ts"
+import { type Hole } from "./holes.ts"
 
 export type PendingSpineItem = Pick<
   ReportSpineItem,

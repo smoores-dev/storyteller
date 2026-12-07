@@ -15,15 +15,8 @@ import {
 } from "react"
 import { Drawer } from "vaul-base"
 
-import { BookFilters } from "@v3/_/components/books"
-import { BooksView } from "@v3/_/components/books/BooksView"
-import { useClaimBookPanel } from "@v3/_/components/books/FloatingBookPanel"
-import { SelectionToolbar } from "@v3/_/components/books/SelectionToolbar"
-import {
-  BOOK_COLLECTION_ID,
-  BOOK_DETAIL_PANEL_ID,
-} from "@v3/_/components/books/keyboard-nav"
-import { CollapsibleText } from "@v3/_/components/ui/collapsible-text"
+import { useTranslation } from "@storyteller/intl"
+import { CollapsibleText } from "@storyteller/web-ui/collapsible-text"
 import {
   MAX_PANEL_WIDTH,
   MIN_PANEL_WIDTH,
@@ -33,7 +26,18 @@ import {
   PageMain,
   PagePanel,
   PageSidebar,
-} from "@v3/_/components/ui/page-layout"
+} from "@storyteller/web-ui/page-layout"
+import { useSidebar } from "@storyteller/web-ui/sidebar"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
+import { BookFilters } from "@v3/_/components/books"
+import { BooksView } from "@v3/_/components/books/BooksView"
+import { useClaimBookPanel } from "@v3/_/components/books/FloatingBookPanel"
+import { SelectionToolbar } from "@v3/_/components/books/SelectionToolbar"
+import {
+  BOOK_COLLECTION_ID,
+  BOOK_DETAIL_PANEL_ID,
+} from "@v3/_/components/books/keyboard-nav"
 import {
   type BookFiltersController,
   useBookFilters,
@@ -48,16 +52,13 @@ import {
 } from "@v3/_/hooks/use-escape-cascade"
 import { useBookInSidePanel } from "@v3/_/hooks/use-open-book"
 import { useReportPanel } from "@v3/_/hooks/use-report-panel"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import {
   type Breadcrumb,
   SiteHeader,
 } from "@/app/(v3)/v3/_/components/site-header"
-import { useSidebar } from "@/app/(v3)/v3/_/components/ui/sidebar"
 import { useUserPreferences } from "@/app/(v3)/v3/_/components/user-preferences-provider"
 import { useLayoutAnimations } from "@/app/(v3)/v3/_/hooks/use-layout-animations"
-import { useIsMobile } from "@/app/(v3)/v3/_/hooks/use-mobile"
 import { usePanelWidthDriver } from "@/app/(v3)/v3/_/hooks/use-panel-width-driver"
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"

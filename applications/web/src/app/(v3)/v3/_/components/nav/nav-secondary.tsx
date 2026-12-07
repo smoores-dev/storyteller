@@ -10,7 +10,8 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@v3/_/components/ui/sidebar"
+} from "@storyteller/web-ui/sidebar"
+
 import { V3Link } from "@v3/_/components/v3-link"
 import { useVersionBasePath } from "@v3/_/components/version-context"
 

@@ -11,7 +11,7 @@ import {
   type MetadataBookQuery,
   type MetadataSearchQuery,
   StorytellerNodeKit,
-} from "@storyteller-platform/nodekit"
+} from "@storyteller/nodekit"
 
 import { readHardcoverToken } from "@/database/providerTokens"
 import { logger } from "@/logging"

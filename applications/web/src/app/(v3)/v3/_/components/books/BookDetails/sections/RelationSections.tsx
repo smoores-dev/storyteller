@@ -1,9 +1,10 @@
 "use client"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+
 import { CollectionEditor } from "@v3/_/components/books/CollectionEditor"
 import { RelationDisplay } from "@v3/_/components/books/RelationDisplay"
 import { TagEditor } from "@v3/_/components/books/TagEditor"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { useBookForm } from "@/app/(v3)/v3/_/components/books/BookDetails/BookFormProvider"
 

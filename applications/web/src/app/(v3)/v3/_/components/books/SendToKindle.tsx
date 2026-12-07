@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation"
 import { useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -14,12 +15,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Field, FieldLabel } from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/dialog"
+import { Field, FieldLabel } from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
+
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import {

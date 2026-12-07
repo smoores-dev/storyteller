@@ -1,13 +1,14 @@
 import { useCallback, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@v3/_/components/ui/popover"
+} from "@storyteller/web-ui/popover"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

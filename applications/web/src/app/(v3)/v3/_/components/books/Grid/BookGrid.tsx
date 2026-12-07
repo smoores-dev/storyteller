@@ -2,16 +2,18 @@
 
 import { useCallback, useMemo } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuSeparator,
-} from "@v3/_/components/ui/filterable-menu"
+} from "@storyteller/web-ui/filterable-menu"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { useGridNavigation } from "@v3/_/hooks/use-grid-navigation"
 import { useLayoutAnimations } from "@v3/_/hooks/use-layout-animations"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
 import { PANEL_SLIDE_DURATION } from "@v3/_/hooks/use-panel-width-driver"
 import { cn } from "@v3/_/lib/utils"
 
@@ -29,10 +31,6 @@ import {
 } from "@/app/(v3)/v3/_/components/books/keyboard-nav"
 import { usePanelResize } from "@/app/(v3)/v3/_/components/books/panel-resize-context"
 import { useBookInSidePanel } from "@/app/(v3)/v3/_/hooks/use-open-book"
-import {
-  useCommon,
-  useTranslation,
-} from "@/app/(v3)/v3/_/hooks/use-translation"
 import {
   type VirtualGridGeometry,
   useVirtualGrid,

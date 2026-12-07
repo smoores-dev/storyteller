@@ -3,7 +3,8 @@ import { resolve } from "node:path"
 
 import createNextIntlPlugin from "next-intl/plugin"
 
-import { locales } from "./src/i18n/locales"
+import { locales } from "@storyteller/intl/locales"
+
 import { V3_ROOTS } from "./src/v3Routes"
 
 const pkg = JSON.parse(
@@ -43,7 +44,7 @@ const untracedRuntimePackages = packageClosure([
   "@huggingface/transformers",
   "@parcel/watcher",
   "kuromoji",
-  "@storyteller-platform/nodekit",
+  "@storyteller/nodekit",
 ])
 
 function packageGlobs(name: string) {
@@ -61,10 +62,8 @@ function packageGlobs(name: string) {
 
 const withNextIntl = createNextIntlPlugin({
   experimental: {
-    createMessagesDeclaration: ["./messages/en.json", "./messages/nl.json"],
-
     messages: {
-      path: "./messages",
+      path: "../../libraries/intl/messages",
       format: "json",
       precompile: true,
       locales: Object.keys(locales),
@@ -98,10 +97,14 @@ const nextConfig: import("next").NextConfig = {
     ignoreBuildErrors: true,
   },
   transpilePackages: [
+    "@storyteller/alignment-reports",
+    "@storyteller/alignment-reviewer",
     "@storyteller/epub",
     "@storyteller/epubcfi",
     "@storyteller/fs",
     "@storyteller/path",
+    "@storyteller/intl",
+    "@storyteller/web-ui",
     "@storyteller/audiobooks",
     "@storyteller/media-types",
     "@storyteller/uri-fragment",
@@ -119,8 +122,8 @@ const nextConfig: import("next").NextConfig = {
     "@node-rs/xxhash",
     "@parcel/watcher",
     "@reflink/reflink",
-    "@storyteller-platform/okmain",
-    "@storyteller-platform/nodekit",
+    "@storyteller/okmain",
+    "@storyteller/nodekit",
   ],
   output: "standalone",
   outputFileTracingRoot: repoRoot,

@@ -4,15 +4,15 @@ import { parseAsString, useQueryState } from "nuqs"
 import { type MouseEvent, type ReactNode, useCallback, useState } from "react"
 import { toast } from "sonner"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
-import { Input } from "@v3/_/components/ui/input"
-import { Label } from "@v3/_/components/ui/label"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/confirm-dialog"
+import { Input } from "@storyteller/web-ui/input"
+import { Label } from "@storyteller/web-ui/label"
 
 import { cn } from "@/cn"
 import { type RewritePreview } from "@/database/pathRewrite"

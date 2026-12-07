@@ -5,10 +5,10 @@ import { matchSorter } from "match-sorter"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { MediaType } from "@storyteller/media-types"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
+import { Input } from "@storyteller/web-ui/input"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
-import { Input } from "@v3/_/components/ui/input"
 import { cn } from "@v3/_/lib/utils"
 
 import { getSuggestedImportPathAction } from "@/actions/getSuggestedImportPathAction"

@@ -10,19 +10,19 @@ import {
 } from "react-hook-form"
 import type z from "zod"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
+} from "@storyteller/web-ui/field"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tooltip"
 
 import { type ServerCapabilities, type Settings } from "@/apiModels"
 import { type SettingsSchema } from "@/database/settingsTypes"

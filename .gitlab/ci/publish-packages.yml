@@ -547,6 +547,250 @@ release-ghost-story:
         - name: "NPM package for @storyteller/ghost-story"
           url: "https://npmjs.com/package/@storyteller/ghost-story"
 
+publish-intl:
+  extends: .yarn_cache
+  image: node:26.12.1
+  stage: publish
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^intl-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: "npm:registry.npmjs.org"
+  variables:
+    GITLAB: "true"
+  script:
+    - TAG=${CI_COMMIT_TAG##*-}
+    - |
+      case "$TAG" in
+        alpha*) TAG="alpha" ;;
+        beta*) TAG="beta" ;;
+        rc*) TAG="rc" ;;
+        experimental*) TAG="experimental" ;;
+        dev*) TAG="dev" ;;
+        test*) TAG="test" ;;
+        preview*) TAG="preview" ;;
+        *) TAG="latest" ;;
+      esac
+    - npm i -g corepack
+    - yarn workspaces focus @storyteller/intl
+    - yarn workspace @storyteller/intl npm publish --tag="$TAG"
+
+prerelease-intl:
+  extends: .prerelease-base
+  variables:
+    PACKAGE: intl
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^intl-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+release-intl:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: prerelease-intl
+      artifacts: true
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^intl-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: release_notes.md
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+    assets:
+      links:
+        - name: "NPM package for @storyteller/intl"
+          url: "https://npmjs.com/package/@storyteller/intl"
+
+publish-web-ui:
+  extends: .yarn_cache
+  image: node:26.12.1
+  stage: publish
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^web-ui-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: "npm:registry.npmjs.org"
+  variables:
+    GITLAB: "true"
+  script:
+    - TAG=${CI_COMMIT_TAG##*-}
+    - |
+      case "$TAG" in
+        alpha*) TAG="alpha" ;;
+        beta*) TAG="beta" ;;
+        rc*) TAG="rc" ;;
+        experimental*) TAG="experimental" ;;
+        dev*) TAG="dev" ;;
+        test*) TAG="test" ;;
+        preview*) TAG="preview" ;;
+        *) TAG="latest" ;;
+      esac
+    - npm i -g corepack
+    - yarn workspaces focus @storyteller/web-ui
+    - yarn workspace @storyteller/web-ui npm publish --tag="$TAG"
+
+prerelease-web-ui:
+  extends: .prerelease-base
+  variables:
+    PACKAGE: web-ui
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^web-ui-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+release-web-ui:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: prerelease-web-ui
+      artifacts: true
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^web-ui-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: release_notes.md
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+    assets:
+      links:
+        - name: "NPM package for @storyteller/web-ui"
+          url: "https://npmjs.com/package/@storyteller/web-ui"
+
+publish-alignment-reports:
+  extends: .yarn_cache
+  image: node:26.12.1
+  stage: publish
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reports-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: "npm:registry.npmjs.org"
+  variables:
+    GITLAB: "true"
+  script:
+    - TAG=${CI_COMMIT_TAG##*-}
+    - |
+      case "$TAG" in
+        alpha*) TAG="alpha" ;;
+        beta*) TAG="beta" ;;
+        rc*) TAG="rc" ;;
+        experimental*) TAG="experimental" ;;
+        dev*) TAG="dev" ;;
+        test*) TAG="test" ;;
+        preview*) TAG="preview" ;;
+        *) TAG="latest" ;;
+      esac
+    - npm i -g corepack
+    - yarn workspaces focus @storyteller/alignment-reports
+    - yarn workspace @storyteller/alignment-reports npm publish --tag="$TAG"
+
+prerelease-alignment-reports:
+  extends: .prerelease-base
+  variables:
+    PACKAGE: alignment-reports
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reports-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+release-alignment-reports:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: prerelease-alignment-reports
+      artifacts: true
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reports-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: release_notes.md
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+    assets:
+      links:
+        - name: "NPM package for @storyteller/alignment-reports"
+          url: "https://npmjs.com/package/@storyteller/alignment-reports"
+
+publish-alignment-reviewer:
+  extends: .yarn_cache
+  image: node:26.12.1
+  stage: publish
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reviewer-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: "npm:registry.npmjs.org"
+  variables:
+    GITLAB: "true"
+  script:
+    - TAG=${CI_COMMIT_TAG##*-}
+    - |
+      case "$TAG" in
+        alpha*) TAG="alpha" ;;
+        beta*) TAG="beta" ;;
+        rc*) TAG="rc" ;;
+        experimental*) TAG="experimental" ;;
+        dev*) TAG="dev" ;;
+        test*) TAG="test" ;;
+        preview*) TAG="preview" ;;
+        *) TAG="latest" ;;
+      esac
+    - npm i -g corepack
+    - yarn workspaces focus @storyteller/alignment-reviewer
+    - yarn workspace @storyteller/alignment-reviewer npm publish --tag="$TAG"
+
+prerelease-alignment-reviewer:
+  extends: .prerelease-base
+  variables:
+    PACKAGE: alignment-reviewer
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reviewer-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+release-alignment-reviewer:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: prerelease-alignment-reviewer
+      artifacts: true
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reviewer-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: release_notes.md
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+    assets:
+      links:
+        - name: "NPM package for @storyteller/alignment-reviewer"
+          url: "https://npmjs.com/package/@storyteller/alignment-reviewer"
+
 .publish-align-sea-base:
   extends: .yarn_cache
   stage: publish

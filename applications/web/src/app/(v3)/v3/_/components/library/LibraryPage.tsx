@@ -3,6 +3,11 @@
 import { parseAsString, useQueryState } from "nuqs"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Dialog, DialogContent } from "@storyteller/web-ui/dialog"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import {
   BookListPage,
   type BookListSource,
@@ -21,13 +26,9 @@ import {
   NONE_KEY,
   sectionSeedQueryArg,
 } from "@v3/_/components/library/library-sections"
-import { Dialog, DialogContent } from "@v3/_/components/ui/dialog"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
 import { type BookFiltersController } from "@v3/_/hooks/use-book-filters"
 import { DocumentTitle } from "@v3/_/hooks/use-document-title"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
 import { useBookInSidePanel } from "@v3/_/hooks/use-open-book"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import * as icon from "@/icons"
 import { type DisplayField } from "@/sort"

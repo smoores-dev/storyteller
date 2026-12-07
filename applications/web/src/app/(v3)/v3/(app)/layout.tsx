@@ -1,5 +1,7 @@
 import { cookies } from "next/headers"
 
+import { SidebarInset, SidebarProvider } from "@storyteller/web-ui/sidebar"
+
 import { AnnouncementModal } from "@v3/_/components/announcements/announcement-modal"
 import { AppSidebar } from "@v3/_/components/app-sidebar"
 import { FloatingBookPanelProvider } from "@v3/_/components/books/FloatingBookPanel"
@@ -9,7 +11,6 @@ import { FloatingDock } from "@v3/_/components/floating/FloatingDock"
 import { PathMismatchBanner } from "@v3/_/components/path-mismatch-banner"
 import { ProcessingWidget } from "@v3/_/components/processing/ProcessingWidget"
 import { MiniPlayer } from "@v3/_/components/reader/MiniPlayer/MiniPlayer"
-import { SidebarInset, SidebarProvider } from "@v3/_/components/ui/sidebar"
 import { UserPreferencesProvider } from "@v3/_/components/user-preferences-provider"
 import { EscapeCascadeProvider } from "@v3/_/hooks/use-escape-cascade"
 import { accentStyle } from "@v3/_/lib/accent-tokens"

@@ -1,61 +1,45 @@
 { pkgs, ... }:
 
 let
-  patched-whisper = (pkgs.whisper-cpp.override {
-    vulkanSupport = true; # you cant compile for both cuda&rocm at once, but vulkan supports both and is only ~10-20% slower
-  }).overrideAttrs (finalAttrs: oldAttrs: {
-    version = "1.8.3";
-    src = pkgs.fetchFromGitHub {
-      owner = "ggml-org";
-      repo = "whisper.cpp";
-      tag = "v${finalAttrs.version}";
-      hash = "sha256-TeS1lGKEzkHOoBemy/tMGtIsy0iouj9DTYIgTjUNcQk=";
-    };
-    patches = (oldAttrs.patches or []) ++ [
-      ./scripts/whisper-server-config.patch
-      ./scripts/whisper-sycl-compat-fix.patch
-      ./scripts/whisper-utf8-json-fix.patch
-    ];
-    doInstallCheck = false;
-  });
 in
 {
-  packages = with pkgs; [
-    cmake
-    dejavu_fonts
-    ffmpeg
-    freetype
-    # Order is important here — we need sqlite-interactive's
-    # sqlite3 executable to come first in the path,
-    # but we also want the development headers, which are
-    # in the sqlite package.
-    sqlite-interactive
-    sqlite
-    git
-    git-lfs
-    vtsls
-    google-cloud-sdk
-    gcc
-    xxhash
-    zlib
-  ] ++ [
-    # https://github.com/NixOS/nixpkgs/pull/546525
-    (pkgs.buildGoModule (finalAttrs: {
-      pname = "readium";
-      version = "0.6.5";
-      __structuredAttrs = true;
-      src = pkgs.fetchFromGitHub {
-        owner = "readium";
-        repo = "cli";
-        tag = "v${finalAttrs.version}";
-        hash = "sha256-z6z4CYM/zlm0mmMRSDgCmr1Kq7XSz228vuwvgquFnVk=";
-      };
-      vendorHash = "sha256-o4vUwITfdxsHEDgd6uGOkMZ96r51pdG8KO97Kge7K1w=";
-      postInstall = "mv $out/bin/cmd $out/bin/readium";
-    }))
-    patched-whisper
-  ];
-  env.WHISPER_CPP_PATH = "${patched-whisper}";
+  packages =
+    with pkgs;
+    [
+      cmake
+      dejavu_fonts
+      ffmpeg
+      freetype
+      # Order is important here — we need sqlite-interactive's
+      # sqlite3 executable to come first in the path,
+      # but we also want the development headers, which are
+      # in the sqlite package.
+      sqlite-interactive
+      sqlite
+      git
+      git-lfs
+      vtsls
+      google-cloud-sdk
+      gcc
+      xxhash
+      zlib
+    ]
+    ++ [
+      # https://github.com/NixOS/nixpkgs/pull/546525
+      (pkgs.buildGoModule (finalAttrs: {
+        pname = "readium";
+        version = "0.6.5";
+        __structuredAttrs = true;
+        src = pkgs.fetchFromGitHub {
+          owner = "readium";
+          repo = "cli";
+          tag = "v${finalAttrs.version}";
+          hash = "sha256-z6z4CYM/zlm0mmMRSDgCmr1Kq7XSz228vuwvgquFnVk=";
+        };
+        vendorHash = "sha256-o4vUwITfdxsHEDgd6uGOkMZ96r51pdG8KO97Kge7K1w=";
+        postInstall = "mv $out/bin/cmd $out/bin/readium";
+      }))
+    ];
   env.ORACLE_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
 
   languages.javascript = {

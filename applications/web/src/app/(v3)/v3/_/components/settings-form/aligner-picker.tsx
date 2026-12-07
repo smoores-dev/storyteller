@@ -5,9 +5,8 @@ import dynamic from "next/dynamic"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
 import { type Aligner } from "@storyteller/ghost-story/constants"
-
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
 
 import { cn } from "@/cn"
 

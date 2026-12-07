@@ -23,6 +23,7 @@ import memoize from "memoize"
 import { type Logger } from "pino"
 import { ZipFile } from "yazl"
 
+import { type ReportV4, emptyReport } from "@storyteller/alignment-reports"
 import {
   addLinkToXhtmlHead,
   type Document,
@@ -80,7 +81,6 @@ import {
   interpolateSentenceRanges,
   slotKey,
 } from "./interpolateSentenceRanges.ts"
-import { type ReportV4, emptyReport } from "./report-v4.ts"
 import { type PendingSpineItem, buildAlignerReport } from "./reportBuilder.ts"
 import { findBoundaries } from "./search.ts"
 import { slugify } from "./slugify.ts"

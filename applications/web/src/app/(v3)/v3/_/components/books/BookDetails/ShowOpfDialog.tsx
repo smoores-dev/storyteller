@@ -2,8 +2,7 @@
 
 import { useState } from "react"
 
-import { DynamicCode } from "@v3/_/components/code/DynamicCode"
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,7 +10,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
+
+import { DynamicCode } from "@v3/_/components/code/DynamicCode"
 
 import * as icon from "@/icons"
 import { useGetBookOpfQuery } from "@/store/api"

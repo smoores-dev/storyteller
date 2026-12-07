@@ -3,13 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { v4 as uuidv4 } from "uuid"
 
-import { UploadDropzone } from "@v3/_/components/files/UploadDropzone"
-import {
-  type UppyFileType,
-  addFilesToUppy,
-  useTusUpload,
-} from "@v3/_/components/files/useTusUpload"
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -17,15 +11,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Label } from "@v3/_/components/ui/label"
+} from "@storyteller/web-ui/dialog"
+import { Label } from "@storyteller/web-ui/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
+} from "@storyteller/web-ui/select"
+
+import { UploadDropzone } from "@v3/_/components/files/UploadDropzone"
+import {
+  type UppyFileType,
+  addFilesToUppy,
+  useTusUpload,
+} from "@v3/_/components/files/useTusUpload"
 
 import { type MetadataFieldMode } from "@/database/settingsTypes"
 import * as icon from "@/icons"

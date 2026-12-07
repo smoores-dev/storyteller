@@ -1,14 +1,14 @@
 import { useMemo } from "react"
 
-import { useTranslation } from "@v3/_/hooks/use-translation"
-
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/filterable-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@/cn"
 import * as icon from "@/icons"
 import { type DisplayField, GENERAL_SORT_FIELDS } from "@/sort"

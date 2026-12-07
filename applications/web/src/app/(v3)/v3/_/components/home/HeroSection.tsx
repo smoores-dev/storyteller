@@ -1,12 +1,13 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+
 import { Book3D } from "@v3/_/components/books/Book3D"
 import { useCoverScope } from "@v3/_/components/books/CoverScope"
-import { Button } from "@v3/_/components/ui/button"
-import { Skeleton } from "@v3/_/components/ui/skeleton"
 import { useUserPreferences } from "@v3/_/components/user-preferences-provider"
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import { STATUS_READING } from "@/database/statusKinds"

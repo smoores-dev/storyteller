@@ -7,14 +7,15 @@ import {
   useWatch,
 } from "react-hook-form"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+} from "@storyteller/web-ui/card"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Field,
   FieldDescription,
@@ -22,17 +23,16 @@ import {
   FieldGroup,
   FieldLabel,
   FieldSet,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
+import { Switch } from "@storyteller/web-ui/switch"
 
 import { Providers } from "@/auth/providers"
 import { cn } from "@/cn"

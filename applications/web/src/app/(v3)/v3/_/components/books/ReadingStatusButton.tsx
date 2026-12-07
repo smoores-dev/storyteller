@@ -1,13 +1,13 @@
 import { useCallback } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
 
 import { type BookWithRelations } from "@/database/books"
 import { statusDisplayLabel } from "@/database/statusKinds"

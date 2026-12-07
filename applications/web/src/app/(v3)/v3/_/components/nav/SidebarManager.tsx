@@ -14,21 +14,22 @@ import { useSortable } from "@dnd-kit/react/sortable"
 import { useRef, useState } from "react"
 import { v4 as uuidv4 } from "uuid"
 
-import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/dropdown-menu"
+import { Input } from "@storyteller/web-ui/input"
 import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-} from "@v3/_/components/ui/sidebar"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/sidebar"
+
+import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 import { cn } from "@v3/_/lib/utils"
 
 import { type ShelfWithBooks } from "@/database/shelves"

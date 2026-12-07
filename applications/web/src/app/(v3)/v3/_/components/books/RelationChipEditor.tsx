@@ -2,12 +2,13 @@
 
 import { type CSSProperties, type ReactNode } from "react"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { DynamicIcon } from "@v3/_/components/ui/dynamic-icon"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { DynamicIcon } from "@storyteller/web-ui/dynamic-icon"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import * as icon from "@/icons"
 

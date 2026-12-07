@@ -88,6 +88,23 @@ __tests__
 /libraries/mlx-audio/.build-xcode
 /libraries/mlx-audio/_models
 
+!/libraries/intl
+/libraries/intl/node_modules
+/libraries/intl/dist
+
+!/libraries/web-ui
+/libraries/web-ui/node_modules
+/libraries/web-ui/dist
+
+!/libraries/alignment-reports
+/libraries/alignment-reports/node_modules
+/libraries/alignment-reports/dist
+
+!/libraries/alignment-reviewer
+/libraries/alignment-reviewer/node_modules
+/libraries/alignment-reviewer/dist
+/libraries/alignment-reviewer/examples
+
 
 !/types
 

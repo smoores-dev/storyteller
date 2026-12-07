@@ -6,7 +6,7 @@ import {
   type ReportSpan,
   type ReportV4,
   assembleReport,
-} from "@storyteller/align/report"
+} from "@storyteller/alignment-reports"
 
 import {
   type AlignmentDecisions,

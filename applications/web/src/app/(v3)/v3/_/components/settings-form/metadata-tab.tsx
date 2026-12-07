@@ -3,15 +3,15 @@
 import { useState } from "react"
 import { useWatch } from "react-hook-form"
 
-import { Field, FieldLabel } from "@v3/_/components/ui/field"
+import { useTranslation } from "@storyteller/intl"
+import { Field, FieldLabel } from "@storyteller/web-ui/field"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
 
 import {
   METADATA_FIELDS,

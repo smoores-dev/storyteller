@@ -1,9 +1,9 @@
 "use client"
 
-import { type JsColor } from "@storyteller-platform/okmain"
 import { useEffect, useState } from "react"
 
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+import { type JsColor } from "@storyteller/okmain"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"

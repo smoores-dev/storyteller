@@ -1,23 +1,24 @@
 "use client"
 
-import { type JsColor } from "@storyteller-platform/okmain"
 import { type PanInfo, motion, useSpring } from "motion/react"
 import { type Author } from "next/dist/lib/metadata/types/metadata-types"
 import { type ReactNode, useMemo, useRef, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
+import { type JsColor } from "@storyteller/okmain"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
+} from "@storyteller/web-ui/dialog"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { bookDuration, bookPageCount } from "@v3/_/lib/bookMetrics"
 import { useFormatDuration } from "@v3/_/lib/formatters"
 import { fitSpine } from "@v3/_/lib/spineFit"
 
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import {
   type Audiobook,
   type BookWithRelations,

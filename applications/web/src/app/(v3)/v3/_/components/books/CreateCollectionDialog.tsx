@@ -4,8 +4,8 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod/v4"
 
-import { Button } from "@v3/_/components/ui/button"
-import { ColorPicker } from "@v3/_/components/ui/color-picker"
+import { Button } from "@storyteller/web-ui/button"
+import { ColorPicker } from "@storyteller/web-ui/color-picker"
 import {
   Combobox,
   ComboboxChip,
@@ -16,7 +16,7 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxValue,
-} from "@v3/_/components/ui/combobox"
+} from "@storyteller/web-ui/combobox"
 import {
   Dialog,
   DialogContent,
@@ -24,18 +24,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { IconPicker } from "@v3/_/components/ui/icon-picker"
-import { Input } from "@v3/_/components/ui/input"
-import { Switch } from "@v3/_/components/ui/switch"
-import { Textarea } from "@v3/_/components/ui/textarea"
+} from "@storyteller/web-ui/field"
+import { IconPicker } from "@storyteller/web-ui/icon-picker"
+import { Input } from "@storyteller/web-ui/input"
+import { Switch } from "@storyteller/web-ui/switch"
+import { Textarea } from "@storyteller/web-ui/textarea"
+
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 
 import { BookSelector } from "@/app/(v3)/v3/_/components/shelves/ShelfEditor"

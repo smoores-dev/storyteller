@@ -4,24 +4,24 @@ import Link from "next/link"
 import { useCallback, useLayoutEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+} from "@storyteller/web-ui/card"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Field,
   FieldGroup,
   FieldLabel,
   FieldSet,
-} from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
+import { Spinner } from "@storyteller/web-ui/spinner"
 
 import { type Invite, type User } from "@/apiModels"
 import { type UserPermissionSet } from "@/database/users"

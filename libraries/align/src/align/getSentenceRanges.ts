@@ -3,6 +3,10 @@ import { distance } from "fastest-levenshtein"
 import { enumerate } from "itertools"
 import { runes } from "runes2"
 
+import {
+  type AudioRange,
+  type RangeState,
+} from "@storyteller/alignment-reports"
 import { type TimelineEntry } from "@storyteller/ghost-story"
 import { type Mapping } from "@storyteller/mapping"
 
@@ -12,6 +16,8 @@ import { Alignment, type Slice, reversed } from "../errorAlign/utils.ts"
 
 import { slugify } from "./slugify.ts"
 
+export type { AudioRange, RangeState }
+
 export type StorytellerTimelineEntry = TimelineEntry & {
   audiofile: string
 }
@@ -19,14 +25,6 @@ export type StorytellerTimelineEntry = TimelineEntry & {
 export type StorytellerTranscription = {
   transcript: string
   timeline: StorytellerTimelineEntry[]
-}
-
-export type RangeState = "matched" | "interpolated" | "unmatched" | "dropped"
-
-export type AudioRange = {
-  start: number
-  end: number
-  audiofile: string
 }
 
 export class SentenceRange {

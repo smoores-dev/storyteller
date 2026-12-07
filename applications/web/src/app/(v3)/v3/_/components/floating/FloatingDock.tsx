@@ -2,7 +2,8 @@
 
 import { type RefObject, createContext, useContext, useRef } from "react"
 
-import { useSidebarMaybe } from "@v3/_/components/ui/sidebar"
+import { useSidebarMaybe } from "@storyteller/web-ui/sidebar"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { useAppSelector } from "@/store/appState"

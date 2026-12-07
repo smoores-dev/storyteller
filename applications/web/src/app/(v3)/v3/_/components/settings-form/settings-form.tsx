@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { type SingleParser, parseAsString, useQueryState } from "nuqs"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { type FieldErrors, useForm, useFormState } from "react-hook-form"
@@ -9,9 +10,8 @@ import { toast } from "sonner"
 import { type z } from "zod"
 
 import { isCtcModelFamily } from "@storyteller/ghost-story/constants"
-
-import { SiteHeader } from "@v3/_/components/site-header"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   NavSidebar,
   NavSidebarBody,
@@ -22,19 +22,21 @@ import {
   NavSidebarSearch,
   NAV_SIDEBAR_WIDTH,
   type NavSidebarTab,
-} from "@v3/_/components/ui/nav-sidebar"
+} from "@storyteller/web-ui/nav-sidebar"
 import {
   PageContent,
   PageHeader,
   PageLayout,
   PageMain,
   PageSidebar,
-} from "@v3/_/components/ui/page-layout"
-import { Spinner } from "@v3/_/components/ui/spinner"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/page-layout"
+import { Spinner } from "@storyteller/web-ui/spinner"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
+import { SiteHeader } from "@v3/_/components/site-header"
+import { V3Link } from "@v3/_/components/v3-link"
 import { DocumentTitle } from "@v3/_/hooks/use-document-title"
-import { useIsMobile } from "@v3/_/hooks/use-mobile"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { applyServerErrors } from "@v3/_/lib/form-errors"
 
 import {
@@ -740,6 +742,7 @@ function SettingsSidebar({
   searchQuery: string
   onSearchChange: (query: string) => void
 }) {
+  const pathname = usePathname()
   const t = useTranslation("SettingsPage")
 
   const settingsTabs = tabs.filter((tab) =>
@@ -753,6 +756,7 @@ function SettingsSidebar({
     <NavSidebar>
       <NavSidebarHeader
         title={t("title")}
+        linkComponent={V3Link}
         link={{
           href: "/preferences?tab=general",
           icon: icon.Settings2,
@@ -770,6 +774,8 @@ function SettingsSidebar({
         {settingsTabs.length > 0 && (
           <NavSidebarGroup label={t("sidebar.settings")}>
             <NavSidebarList
+              pathname={pathname}
+              linkComponent={V3Link}
               tabs={settingsTabs}
               activeTab={activeTab}
               onTabChange={onTabChange}
@@ -780,6 +786,8 @@ function SettingsSidebar({
         {administrationTabs.length > 0 && (
           <NavSidebarGroup label={t("sidebar.administration")}>
             <NavSidebarList
+              pathname={pathname}
+              linkComponent={V3Link}
               tabs={administrationTabs}
               activeTab={activeTab}
               onTabChange={onTabChange}

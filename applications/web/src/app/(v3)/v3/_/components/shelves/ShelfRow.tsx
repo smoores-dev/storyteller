@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation"
 import { type ReactNode, useCallback, useRef } from "react"
 
-import { Button, buttonVariants } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button, buttonVariants } from "@storyteller/web-ui/button"
+
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { BookCard } from "@/app/(v3)/v3/_/components/books/Grid/BookCard"

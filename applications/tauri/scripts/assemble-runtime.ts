@@ -121,7 +121,7 @@ function stagePrebuild(library: string, prebuild: string, what: string) {
     join(
       webStaging,
       "work-dist",
-      "@storyteller-platform",
+      "@storyteller",
       library,
       "prebuilds",
       prebuild,

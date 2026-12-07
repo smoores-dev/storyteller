@@ -10,16 +10,17 @@ import {
 import { useWatch } from "react-hook-form"
 import { toast } from "sonner"
 
-import { FieldLabel } from "@v3/_/components/ui/field"
+import { useTranslation } from "@storyteller/intl"
+import { FieldLabel } from "@storyteller/web-ui/field"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tooltip"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { cn } from "@v3/_/lib/utils"
 
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import {
   type LibraryDefaultKey as LibraryDefaultKey,
   type PreferenceDefaults,

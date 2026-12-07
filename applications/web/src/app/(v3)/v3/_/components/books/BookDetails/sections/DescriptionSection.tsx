@@ -3,11 +3,12 @@
 import { useRef } from "react"
 import { Controller, useWatch } from "react-hook-form"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { CollapsibleText } from "@storyteller/web-ui/collapsible-text"
+import { Field, FieldError } from "@storyteller/web-ui/field"
+
 import { InlineFieldChrome } from "@v3/_/components/books/BookDetails/InlineEditChrome"
 import { useInlineField } from "@v3/_/components/books/BookDetails/use-inline-field"
-import { CollapsibleText } from "@v3/_/components/ui/collapsible-text"
-import { Field, FieldError } from "@v3/_/components/ui/field"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { cn } from "@/cn"
 

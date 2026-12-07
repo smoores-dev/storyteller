@@ -2,20 +2,21 @@
 
 import { useState } from "react"
 
-import { useAddBook } from "@v3/_/components/AddBookButton"
-import { CreateCollectionDialog } from "@v3/_/components/books/CreateCollectionDialog"
-import { EntityCreateDialog } from "@v3/_/components/library/EntityCreateDialog"
-import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuSeparator,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { SidebarMenuButton } from "@v3/_/components/ui/sidebar"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { SidebarMenuButton } from "@storyteller/web-ui/sidebar"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
+import { useAddBook } from "@v3/_/components/AddBookButton"
+import { CreateCollectionDialog } from "@v3/_/components/books/CreateCollectionDialog"
+import { EntityCreateDialog } from "@v3/_/components/library/EntityCreateDialog"
+import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 
 import { usePermissions } from "@/hooks/usePermissions"
 import * as icon from "@/icons"

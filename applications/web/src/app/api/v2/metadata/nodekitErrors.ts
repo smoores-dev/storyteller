@@ -1,5 +1,6 @@
-import { NodeKitLoadError } from "@storyteller-platform/nodekit"
 import { NextResponse } from "next/server"
+
+import { NodeKitLoadError } from "@storyteller/nodekit"
 
 import { logger } from "@/logging"
 

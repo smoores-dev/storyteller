@@ -2,20 +2,21 @@
 
 import { useState } from "react"
 
-import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dropdown-menu"
+
+import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 import { cn } from "@v3/_/lib/utils"
 
 import {

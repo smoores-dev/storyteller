@@ -20,21 +20,36 @@ import {
 } from "nuqs"
 import { Fragment, useEffect, useEffectEvent, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemMedia,
-} from "@v3/_/components/ui/item"
-
 import {
   audioPercentTone,
   percentTone,
   TONE_BADGE,
   TONE_TEXT,
-} from "@/app/(v3)/v3/_/components/books/AlignmentReport/shared"
-import { SearchInput } from "@/app/(v3)/v3/_/components/books/SearchInput"
+} from "@storyteller/alignment-reviewer"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { ButtonGroupSeparator } from "@storyteller/web-ui/button-group"
+import {
+  FilterableMenu,
+  FilterableMenuContent,
+  FilterableMenuItem,
+  FilterableMenuTrigger,
+} from "@storyteller/web-ui/filterable-menu"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemMedia,
+} from "@storyteller/web-ui/item"
+import { SearchInput } from "@storyteller/web-ui/search-input"
+import { Spinner } from "@storyteller/web-ui/spinner"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@storyteller/web-ui/tooltip"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { GradePill } from "@/app/(v3)/v3/_/components/books/grade-pill"
 import { StaticProgressBar } from "@/app/(v3)/v3/_/components/processing/ProgressVisualization"
 import {
@@ -43,26 +58,8 @@ import {
 } from "@/app/(v3)/v3/_/components/processing/shared"
 import { useEstimatedRemaining } from "@/app/(v3)/v3/_/components/processing/useEstimatedRemaining"
 import { useStageLabels } from "@/app/(v3)/v3/_/components/processing/useStageLabels"
-import { ButtonGroupSeparator } from "@/app/(v3)/v3/_/components/ui/button-group"
-import {
-  FilterableMenu,
-  FilterableMenuContent,
-  FilterableMenuItem,
-  FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { Spinner } from "@/app/(v3)/v3/_/components/ui/spinner"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/app/(v3)/v3/_/components/ui/tooltip"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { createSortParser } from "@/app/(v3)/v3/_/hooks/use-book-filters"
-import {
-  useCommon,
-  useTranslation,
-} from "@/app/(v3)/v3/_/hooks/use-translation"
 import {
   useFormatDate,
   useFormatDuration,

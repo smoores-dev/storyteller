@@ -2,14 +2,13 @@
 
 import { useRef } from "react"
 
+import { useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
-
-import { Button } from "@v3/_/components/ui/button"
-import { FieldDescription } from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
+import { Button } from "@storyteller/web-ui/button"
+import { FieldDescription } from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
 
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
 import * as icon from "@/icons"
 import { useUploadImageMutation } from "@/store/api"
 import { getImageUrl } from "@/store/urls"

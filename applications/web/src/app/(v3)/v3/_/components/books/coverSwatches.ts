@@ -1,4 +1,4 @@
-import { type JsColor } from "@storyteller-platform/okmain"
+import { type JsColor } from "@storyteller/okmain"
 
 import { type Audiobook, type Ebook, type Readaloud } from "@/database/books"
 

@@ -2,20 +2,20 @@
 
 import { useEffect, useState } from "react"
 
-import { Badge } from "@v3/_/components/ui/badge"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Badge } from "@storyteller/web-ui/badge"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/card"
+import { useSanitizedHtml } from "@storyteller/web-ui/sanitize-html"
 
 import { type ChangelogEntry } from "@/database/changelog"
 import * as icon from "@/icons"
-import { useSanitizedHtml } from "@/sanitizeHtml"
 import { api, useGetLatestChangelogQuery } from "@/store/api"
 import { BETA_TAGS, compareVersions } from "@/versions"
 

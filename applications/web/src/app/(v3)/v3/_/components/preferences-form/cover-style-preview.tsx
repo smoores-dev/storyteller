@@ -1,5 +1,7 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { Book3D, VIEWS } from "@/app/(v3)/v3/_/components/books/Book3D"
@@ -9,7 +11,6 @@ import {
   coverBoxStyle,
   coverObjectFitClass,
 } from "@/app/(v3)/v3/_/components/books/coverFit"
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
 import {
   type CoverFit,
   type DoubleCoverAlignment,

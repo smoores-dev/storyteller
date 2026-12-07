@@ -1,7 +1,7 @@
 import {
   type BookMetadataProvider,
   type CoverProvider,
-} from "@storyteller-platform/nodekit/types"
+} from "@storyteller/nodekit/types"
 
 import { type BookWithRelations } from "@/database/books"
 

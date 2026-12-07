@@ -1,18 +1,19 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@v3/_/components/ui/sidebar"
+} from "@storyteller/web-ui/sidebar"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@v3/_/components/ui/tooltip"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/tooltip"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { V3Link } from "@v3/_/components/v3-link"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import * as icon from "@/icons"
 import { useAppDispatch } from "@/store/appState"

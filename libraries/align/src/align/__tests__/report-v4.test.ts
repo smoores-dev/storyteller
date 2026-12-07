@@ -2,8 +2,12 @@ import assert from "node:assert"
 
 import { describe, it } from "vitest"
 
+import {
+  assembleReport,
+  buildChapterSpans,
+} from "@storyteller/alignment-reports"
+
 import { type RangeState, SentenceRange } from "../getSentenceRanges.ts"
-import { assembleReport, buildChapterSpans } from "../report-v4.ts"
 
 function range(
   id: number,

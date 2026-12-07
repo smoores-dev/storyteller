@@ -2,18 +2,19 @@
 
 import { useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuTrigger,
-} from "@v3/_/components/ui/filterable-menu"
-import { Input } from "@v3/_/components/ui/input"
-import { Slider } from "@v3/_/components/ui/slider"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { Input } from "@storyteller/web-ui/input"
+import { Slider } from "@storyteller/web-ui/slider"
+
 import { cn } from "@v3/_/lib/utils"
 
-import { Button } from "@/app/(v3)/v3/_/components/ui/button"
 import {
   type RelationItem,
   useRelationItems,

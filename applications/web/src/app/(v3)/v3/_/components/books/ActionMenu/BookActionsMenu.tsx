@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation"
 
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
-
+import { useCommon, useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/filterable-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { type BookWithRelations } from "@/database/books"
 import { usePermission } from "@/hooks/usePermission"
 import * as icon from "@/icons"

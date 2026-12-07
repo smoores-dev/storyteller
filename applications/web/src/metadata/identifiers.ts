@@ -1,7 +1,7 @@
 import {
   type BookMetadataCandidate,
   type BookMetadataProvider,
-} from "@storyteller-platform/nodekit/types"
+} from "@storyteller/nodekit/types"
 
 import { type IdentifierKind } from "@/database/identifiers"
 import { type ImportSource } from "@/metadataImportTypes"

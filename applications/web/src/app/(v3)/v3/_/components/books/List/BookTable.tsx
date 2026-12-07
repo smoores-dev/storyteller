@@ -30,14 +30,23 @@ import {
 } from "react"
 import { shallowEqual } from "react-redux"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuSeparator,
-} from "@v3/_/components/ui/filterable-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/filterable-menu"
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@storyteller/web-ui/table"
+
 import { cn } from "@v3/_/lib/utils"
 
 import { ActionEntryList } from "@/app/(v3)/v3/_/components/books/ActionMenu/BookActionMenuItems"
@@ -58,18 +67,10 @@ import {
 } from "@/app/(v3)/v3/_/components/books/SelectionCheckbox"
 import { BOOK_COLLECTION_ID } from "@/app/(v3)/v3/_/components/books/keyboard-nav"
 import { SearchHighlight } from "@/app/(v3)/v3/_/components/books/search-highlight"
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/app/(v3)/v3/_/components/ui/table"
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { type BookWithRelations } from "@/database/books"
 import { getFieldDef } from "@/fields"
 import * as icon from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import {
   type DisplayField,
   type SortContext,

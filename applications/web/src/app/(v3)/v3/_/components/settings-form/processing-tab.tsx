@@ -8,8 +8,8 @@ import {
   CTC_DTYPES,
   ctcModelLanguages,
 } from "@storyteller/ghost-story/constants"
-
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Field,
   FieldContent,
@@ -17,10 +17,10 @@ import {
   FieldError,
   FieldLabel,
   FieldTitle,
-} from "@v3/_/components/ui/field"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
-import { Input } from "@v3/_/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
+} from "@storyteller/web-ui/field"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+import { Input } from "@storyteller/web-ui/input"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -29,15 +29,14 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { Switch } from "@v3/_/components/ui/switch"
+} from "@storyteller/web-ui/select"
+import { Switch } from "@storyteller/web-ui/switch"
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@v3/_/components/ui/tabs"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/tabs"
 
 import { type ProcessRestart } from "@/app/(v3)/v3/_/components/books/BookDetails/useProcessingRun"
 import { MP3_CBR_BITRATE_OPTIONS } from "@/assets/audio/mp3Bitrates"

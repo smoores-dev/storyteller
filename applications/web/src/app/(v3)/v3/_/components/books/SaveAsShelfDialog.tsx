@@ -3,15 +3,16 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/dialog"
+import { Input } from "@storyteller/web-ui/input"
+
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 
 import { type ShelfFilterNode } from "@/shelves"

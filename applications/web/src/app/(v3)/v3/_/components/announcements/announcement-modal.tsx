@@ -3,16 +3,17 @@
 import { useMessages } from "next-intl"
 import { useState } from "react"
 
-import { CtcAlignerAnnouncement } from "@v3/_/components/announcements/ctc-aligner-announcement"
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dialog"
+
+import { CtcAlignerAnnouncement } from "@v3/_/components/announcements/ctc-aligner-announcement"
 
 import { type Announcement } from "@/announcement-builtins"
 import { useDismissAnnouncementMutation } from "@/store/api"

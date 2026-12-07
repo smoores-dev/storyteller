@@ -36,12 +36,14 @@
       "ignoreDependencies": ["@storyteller/web"]
     },
     "applications/web": {
-      "entry": ["src/app/(v3)/v3/global.ts"],
       "ignoreDependencies": ["shadcn"]
     },
     "libraries/align": {
       "entry": ["src/cli/bin.ts", "scripts/**/*.{js,mjs,mts,ts}"],
       "ignoreDependencies": ["kuromoji", "node-gyp", "node-addon-api"]
+    },
+    "libraries/alignment-reviewer": {
+      "ignoreDependencies": ["tailwindcss", "tw-animate-css"]
     },
     "libraries/audiobooks": {
       "ignoreDependencies": ["remark-toc"]

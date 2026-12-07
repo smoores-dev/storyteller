@@ -3,9 +3,9 @@ import { getTranslations } from "next-intl/server"
 import { headers } from "next/headers"
 
 import { MediaType } from "@storyteller/media-types"
+import { Button } from "@storyteller/web-ui/button"
+import { Card, CardContent } from "@storyteller/web-ui/card"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Card, CardContent } from "@v3/_/components/ui/card"
 import { V3Link } from "@v3/_/components/v3-link"
 
 import { assertAuthenticatedUser } from "@/auth/auth"

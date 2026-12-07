@@ -2,26 +2,27 @@
 
 import { useState } from "react"
 
-import { EntityEditDialog } from "@v3/_/components/library/EntityEditDialog"
-import {
-  type FacetValue,
-  type LibraryEntityType,
-} from "@v3/_/components/library/library-sections"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
+
+import { EntityEditDialog } from "@v3/_/components/library/EntityEditDialog"
+import {
+  type FacetValue,
+  type LibraryEntityType,
+} from "@v3/_/components/library/library-sections"
 import { useDeleteEntity } from "@v3/_/hooks/use-delete-entity"
 import { usePinShelf } from "@v3/_/hooks/use-pin-shelf"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { isWellKnownStatus } from "@/database/statusKinds"

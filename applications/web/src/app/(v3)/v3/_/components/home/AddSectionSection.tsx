@@ -1,8 +1,9 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+
 import { ShelfManager } from "@v3/_/components/shelves"
-import { Button } from "@v3/_/components/ui/button"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import * as icon from "@/icons"
 

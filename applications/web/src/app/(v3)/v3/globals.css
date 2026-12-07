@@ -1,4 +1,6 @@
 @import "tailwindcss" source("../v3/");
+@source "../../../../../../libraries/web-ui/src";
+@source "../../../../../../libraries/alignment-reviewer/src";
 @plugin "@tailwindcss/typography";
 @import "tw-animate-css";
 /* @import "shadcn/tailwind.css"; */

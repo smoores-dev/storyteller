@@ -6,8 +6,9 @@ import { useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
-import { Button } from "@v3/_/components/ui/button"
-import { ColorPicker } from "@v3/_/components/ui/color-picker"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { ColorPicker } from "@storyteller/web-ui/color-picker"
 import {
   Dialog,
   DialogContent,
@@ -15,23 +16,23 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { IconPicker } from "@v3/_/components/ui/icon-picker"
-import { Input } from "@v3/_/components/ui/input"
-import { Label } from "@v3/_/components/ui/label"
-import { Textarea } from "@v3/_/components/ui/textarea"
-import { useDebounce } from "@v3/_/hooks/use-debounce"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
-import { apiErrorMessage } from "@v3/_/lib/api-error"
-import { cn } from "@v3/_/lib/utils"
-
+} from "@storyteller/web-ui/dialog"
 import {
   FilterableMenu,
   FilterableMenuContent,
   FilterableMenuItem,
   FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { Tabs, TabsList, TabsTrigger } from "@/app/(v3)/v3/_/components/ui/tabs"
+} from "@storyteller/web-ui/filterable-menu"
+import { IconPicker } from "@storyteller/web-ui/icon-picker"
+import { Input } from "@storyteller/web-ui/input"
+import { Label } from "@storyteller/web-ui/label"
+import { Tabs, TabsList, TabsTrigger } from "@storyteller/web-ui/tabs"
+import { Textarea } from "@storyteller/web-ui/textarea"
+
+import { useDebounce } from "@v3/_/hooks/use-debounce"
+import { apiErrorMessage } from "@v3/_/lib/api-error"
+import { cn } from "@v3/_/lib/utils"
+
 import { type BookWithRelations } from "@/database/books"
 import { type ShelfWithBooks } from "@/database/shelves"
 import * as icon from "@/icons"

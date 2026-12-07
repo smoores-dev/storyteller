@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
 
 import {
@@ -10,7 +11,6 @@ import {
 } from "@v3/_/components/books/BookDetails/FormatPicker"
 import { UploadDialog } from "@v3/_/components/files/UploadDialog"
 import { type UppyFileType } from "@v3/_/components/files/useTusUpload"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { type BookWithRelations } from "@/database/books"
 import {

@@ -14,7 +14,9 @@ import {
   MAX_PANEL_WIDTH,
   MIN_PANEL_WIDTH,
   ResizeHandle,
-} from "@v3/_/components/ui/page-layout"
+} from "@storyteller/web-ui/page-layout"
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import {
   ESCAPE_PRIORITY,
   useEscapeHandler,
@@ -27,7 +29,6 @@ import {
 } from "@v3/_/hooks/use-panel-width-driver"
 
 import { DynamicBookDetailsContent } from "@/app/(v3)/v3/_/components/books/BookDetails/DynamicBookDetailsContent"
-import { useIsMobile } from "@/app/(v3)/v3/_/hooks/use-mobile"
 import { cn } from "@/cn"
 import { useAppDispatch, useAppSelector } from "@/store/appState"
 import { uiSettingsSlice } from "@/store/slices/uiSettingsSlice"

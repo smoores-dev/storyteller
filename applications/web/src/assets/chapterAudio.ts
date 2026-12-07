@@ -3,6 +3,10 @@ import { basename, extname, join } from "node:path/posix"
 
 import { framesToSeconds, secondsToFrames } from "@storyteller/align/emissions"
 import {
+  type ChapterAudio,
+  type ChapterAudioClip,
+} from "@storyteller/alignment-reports/chapter-audio"
+import {
   type Epub,
   findXmlChildByName,
   isElement,
@@ -11,8 +15,6 @@ import {
   parse,
 } from "@storyteller/epub"
 import { decodeEmissions } from "@storyteller/ghost-story/emission-encoding"
-
-import { type ChapterAudio, type ChapterAudioClip } from "@/chapterAudio"
 
 const AUDIO_ONLY_TYPE = "storyteller:audio-only"
 

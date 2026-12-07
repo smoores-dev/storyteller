@@ -1,13 +1,14 @@
 import { motion, useReducedMotion } from "motion/react"
 import { useEffect, useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { ProgressBar } from "@v3/_/components/reader/ProgressBar"
 import { useReaderShortcuts } from "@v3/_/components/reader/hooks/useReaderKeyboard"
 import { BookInfo } from "@v3/_/components/reader/preferenceItems/BookInfo"
 import { HoldButton } from "@v3/_/components/reader/preferenceItems/HoldButton"
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
 import { useMediaQuery } from "@v3/_/hooks/use-media-query"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { type BookWithRelations } from "@/database/books"

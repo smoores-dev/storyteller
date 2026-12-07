@@ -2,17 +2,13 @@
 
 import { type MouseEvent, useCallback, useMemo, useState } from "react"
 
-import {
-  type FacetValue,
-  type LibraryEntityType,
-} from "@v3/_/components/library/library-sections"
-import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
-import { ActionTray } from "@v3/_/components/ui/action-tray"
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { ActionTray } from "@storyteller/web-ui/action-tray"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +18,13 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dropdown-menu"
+
+import {
+  type FacetValue,
+  type LibraryEntityType,
+} from "@v3/_/components/library/library-sections"
+import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 
 import * as icon from "@/icons"
 import { type ShelfFilterNode } from "@/shelves"

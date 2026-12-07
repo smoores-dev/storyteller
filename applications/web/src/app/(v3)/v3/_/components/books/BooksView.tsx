@@ -1,9 +1,10 @@
 "use client"
 
+import { useIsMobile } from "@storyteller/web-ui/use-mobile"
+
 import { BookGrid } from "@/app/(v3)/v3/_/components/books/Grid/BookGrid"
 import { BookList } from "@/app/(v3)/v3/_/components/books/List/BookList"
 import { BookTable } from "@/app/(v3)/v3/_/components/books/List/BookTable"
-import { useIsMobile } from "@/app/(v3)/v3/_/hooks/use-mobile"
 import { type BookWithRelations } from "@/database/books"
 import {
   type DisplayField,

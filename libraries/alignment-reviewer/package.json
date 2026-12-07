@@ -1,0 +1,95 @@
+{
+  "name": "@storyteller/alignment-reviewer",
+  "description": "A drop-in React component for analyzing Storyteller alignment reports",
+  "keywords": [
+    "storyteller",
+    "epub",
+    "audiobook",
+    "media overlays",
+    "alignment"
+  ],
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/storyteller-platform/storyteller"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "author": "Thomas F. K. Jorna",
+  "exports": {
+    ".": {
+      "types": "./src/index.tsx",
+      "default": "./src/index.tsx"
+    },
+    "./standalone": {
+      "types": "./src/standalone.tsx",
+      "default": "./src/standalone.tsx"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "build": "vp pack && node scripts/build-css.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepack": "yarn build",
+    "check:publish": "publint --pack yarn"
+  },
+  "dependencies": {
+    "@readium/shared": "catalog:",
+    "@storyteller/alignment-reports": "workspace:^",
+    "@storyteller/intl": "workspace:^",
+    "@storyteller/web-ui": "workspace:^",
+    "@tanstack/react-query": "^5.107.1",
+    "@zip.js/zip.js": "catalog:",
+    "clsx": "catalog:",
+    "tailwind-merge": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "use-intl": "^4.13.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@rolldown/plugin-babel": "^0.3.1",
+    "@tailwindcss/postcss": "catalog:",
+    "@tsconfig/strictest": "catalog:",
+    "@types/node": "catalog:",
+    "@xmldom/xmldom": "catalog:",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "postcss": "^8.5.6",
+    "postcss-selector-parser": "^7.1.0",
+    "publint": "^0.3.25",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "^1.4.0",
+    "typescript": "catalog:",
+    "use-intl": "catalog:",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./standalone": {
+        "types": "./dist/standalone.d.ts",
+        "default": "./dist/standalone.js"
+      },
+      "./style.css": "./dist/style.css"
+    }
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

@@ -2,8 +2,7 @@
 
 import { type ReactNode, useState } from "react"
 
-import { ServerFileBrowser } from "@v3/_/components/files/ServerFileBrowser"
-import { Button } from "@v3/_/components/ui/button"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,15 +10,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Label } from "@v3/_/components/ui/label"
+} from "@storyteller/web-ui/dialog"
+import { Label } from "@storyteller/web-ui/label"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
+} from "@storyteller/web-ui/select"
+
+import { ServerFileBrowser } from "@v3/_/components/files/ServerFileBrowser"
 
 import { type DirectoryFileEntry } from "@/actions/listDirectoryAction"
 import {

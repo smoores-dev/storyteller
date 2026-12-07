@@ -3,7 +3,7 @@ import {
   type BookMetadataProvider,
   type BookMetadataSearchResult,
   type MetadataEdition,
-} from "@storyteller-platform/nodekit/types"
+} from "@storyteller/nodekit/types"
 
 export type MatchSubject = {
   title: string

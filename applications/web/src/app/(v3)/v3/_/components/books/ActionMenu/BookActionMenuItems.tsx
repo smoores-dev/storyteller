@@ -3,11 +3,12 @@
 import { Fragment, type ReactNode, useCallback, useMemo, useState } from "react"
 import { toast } from "sonner"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   ConfirmDialog,
   useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
+} from "@storyteller/web-ui/confirm-dialog"
 import {
   Dialog,
   DialogContent,
@@ -15,11 +16,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { RadioGroup, RadioGroupItem } from "@v3/_/components/ui/radio-group"
+} from "@storyteller/web-ui/dialog"
+import {
+  type ActivationModifiers,
+  FilterableMenuItem,
+  FilterableMenuSeparator,
+  FilterableMenuSub,
+  FilterableMenuSubContent,
+  FilterableMenuSubTrigger,
+} from "@storyteller/web-ui/filterable-menu"
+import { RadioGroup, RadioGroupItem } from "@storyteller/web-ui/radio-group"
+
 import { useVersionBasePath } from "@v3/_/components/version-context"
 import { usePostDownload } from "@v3/_/hooks/use-post-download"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 
 import { AddToShelfList } from "@/app/(v3)/v3/_/components/books/ActionMenu/AddToShelfList"
 import { SetStatusList } from "@/app/(v3)/v3/_/components/books/ActionMenu/SetStatusList"
@@ -51,14 +60,6 @@ import {
   membershipFromBooks,
 } from "@/app/(v3)/v3/_/components/books/relation-picker/RelationEditList"
 import { ShelfEditor } from "@/app/(v3)/v3/_/components/shelves/ShelfEditor"
-import {
-  type ActivationModifiers,
-  FilterableMenuItem,
-  FilterableMenuSeparator,
-  FilterableMenuSub,
-  FilterableMenuSubContent,
-  FilterableMenuSubTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
 import {
   DOWNLOAD_FORMATS,
   DOWNLOAD_SELECTIONS,

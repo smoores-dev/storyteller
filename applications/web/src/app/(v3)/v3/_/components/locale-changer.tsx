@@ -3,7 +3,7 @@
 import { useLocale } from "next-intl"
 import { useRouter } from "next/navigation"
 
-import { changeLocaleAction } from "@v3/_/actions/changeLocaleAction"
+import { type LocaleCode, locales, useTranslation } from "@storyteller/intl"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,11 +12,11 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
+} from "@storyteller/web-ui/dropdown-menu"
 
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
+import { changeLocaleAction } from "@v3/_/actions/changeLocaleAction"
+
 import { cn } from "@/cn"
-import { locales } from "@/i18n/locales"
 
 export const LocaleChanger = ({ nested = false }: { nested?: boolean }) => {
   const t = useTranslation("AppSidebar")
@@ -40,7 +40,7 @@ export const LocaleChanger = ({ nested = false }: { nested?: boolean }) => {
 
       <Content>
         {Object.entries(locales).map(([key, locale]) => {
-          const keyLocale = key as keyof typeof locales
+          const keyLocale = key as LocaleCode
           return (
             <DropdownMenuItem
               key={keyLocale}

@@ -4,7 +4,14 @@ import { type ButtonProps } from "@base-ui/react"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { useState } from "react"
 
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+import {
+  FilterableMenu,
+  FilterableMenuContent,
+  FilterableMenuItem,
+  FilterableMenuTrigger,
+} from "@storyteller/web-ui/filterable-menu"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { useBookInSidePanel } from "@/app/(v3)/v3/_/hooks/use-open-book"
 import * as icon from "@/icons"
@@ -16,13 +23,6 @@ import { type UUID } from "@/uuid"
 import { ImportBookDialog } from "./books/ImportBookDialog"
 import { useOpenBookUpload } from "./books/UploadBookProvider"
 import { openTauriFileDialog } from "./files/ServerFileBrowser"
-import {
-  FilterableMenu,
-  FilterableMenuContent,
-  FilterableMenuItem,
-  FilterableMenuTrigger,
-} from "./ui/filterable-menu"
-import { TooltipButton } from "./ui/tooltip-button"
 
 const BOOK_FILTERS = [{ name: "Books", extensions: bookDialogExtensions }]
 

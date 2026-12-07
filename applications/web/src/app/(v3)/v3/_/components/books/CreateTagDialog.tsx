@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod/v4"
 
-import { Button } from "@v3/_/components/ui/button"
-import { ColorPicker } from "@v3/_/components/ui/color-picker"
+import { Button } from "@storyteller/web-ui/button"
+import { ColorPicker } from "@storyteller/web-ui/color-picker"
 import {
   Dialog,
   DialogContent,
@@ -12,15 +12,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
+} from "@storyteller/web-ui/dialog"
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@v3/_/components/ui/field"
-import { IconPicker } from "@v3/_/components/ui/icon-picker"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/field"
+import { IconPicker } from "@storyteller/web-ui/icon-picker"
+import { Input } from "@storyteller/web-ui/input"
 
 import { useAddTagsToBooksMutation, useCreateTagMutation } from "@/store/api"
 import { type UUID } from "@/uuid"

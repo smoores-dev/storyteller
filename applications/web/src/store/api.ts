@@ -1,4 +1,3 @@
-import { type GuidedNavigationDocument } from "@readium/shared"
 /* eslint-disable @typescript-eslint/no-invalid-void-type */
 import {
   type BaseQueryFn,
@@ -6,6 +5,9 @@ import {
   createApi,
   fetchBaseQuery,
 } from "@reduxjs/toolkit/query/react"
+import { v4 as uuidv4 } from "uuid"
+
+import { type EmissionCapabilities } from "@storyteller/ghost-story/emission-client"
 import {
   type BookMetadataCandidate,
   type BookMetadataProvider,
@@ -13,11 +15,8 @@ import {
   type CoverCandidate,
   type CoverSearchQuery,
   type MetadataSearchQuery,
-} from "@storyteller-platform/nodekit/types"
-import { type JsColor } from "@storyteller-platform/okmain"
-import { v4 as uuidv4 } from "uuid"
-
-import { type EmissionCapabilities } from "@storyteller/ghost-story/emission-client"
+} from "@storyteller/nodekit/types"
+import { type JsColor } from "@storyteller/okmain"
 
 import {
   type AlignmentDecisions,
@@ -34,7 +33,6 @@ import {
 } from "@/apiModels"
 import { type UpgradeResult } from "@/app/api/v2/books/[bookId]/upgrade-epub/route"
 import { type BackupInfo } from "@/backups"
-import { type ChapterAudio } from "@/chapterAudio"
 import { type ApiTokenCreate } from "@/database/apiTokenTypes"
 import { type ApiTokenSummary } from "@/database/apiTokens"
 import {
@@ -2083,12 +2081,6 @@ export const api = createApi({
         responseHandler: "text",
       }),
     }),
-    getBookMediaOverlay: build.query<string, { bookUuid: UUID; href: string }>({
-      query: ({ bookUuid, href }) => ({
-        url: `/books/${bookUuid}/debug/media-overlay?href=${encodeURIComponent(href)}`,
-        responseHandler: "text",
-      }),
-    }),
 
     getInfiniteChangelog: build.infiniteQuery<
       ChangelogEntry[],
@@ -2637,36 +2629,6 @@ export const api = createApi({
         { type: "BookAlignmentReport", id: uuid },
       ],
     }),
-    getBookChapterText: build.query<
-      string,
-      { uuid: UUID; updatedAt: string; href: string }
-    >({
-      query: ({ uuid, updatedAt, href }) => ({
-        url: `/books/${uuid}/read/${href
-          .split("/")
-          .map(encodeURIComponent)
-          .join("/")}?v=${new Date(updatedAt).getTime()}`,
-        responseHandler: "text",
-      }),
-    }),
-    getBookChapterGuidedNavigation: build.query<
-      GuidedNavigationDocument,
-      { uuid: UUID; updatedAt: string; href: string }
-    >({
-      query: ({ uuid, updatedAt, href }) => ({
-        url: `/books/${uuid}/read/~readium/guided-navigation.json?ref=${href
-          .split("/")
-          .map(encodeURIComponent)
-          .join("/")}&v=${new Date(updatedAt).getTime()}`,
-      }),
-    }),
-    getBookChapterAudio: build.query<
-      ChapterAudio,
-      { bookUuid: UUID; version: string; href: string }
-    >({
-      query: ({ bookUuid, version, href }) =>
-        `/books/${bookUuid}/debug/chapter-audio?href=${encodeURIComponent(href)}&v=${encodeURIComponent(version)}`,
-    }),
     getTranscodedAudio: build.query<TranscodedAudioFile[], { uuid: UUID }>({
       query: ({ uuid }) => `/books/${uuid}/transcoded-audio`,
       providesTags: (_result, _error, { uuid }) => [
@@ -2677,20 +2639,6 @@ export const api = createApi({
       query: ({ uuid }) => `/books/${uuid}/alignment-decisions`,
       providesTags: (_result, _error, { uuid }) => [
         { type: "BookAlignmentReport", id: uuid },
-      ],
-    }),
-    updateBookAlignmentDecisions: build.mutation<
-      AlignmentDecisions,
-      { uuid: UUID; decisions: AlignmentDecisions }
-    >({
-      query: ({ uuid, decisions }) => ({
-        url: `/books/${uuid}/alignment-decisions`,
-        method: "PUT",
-        body: decisions,
-      }),
-      invalidatesTags: (_result, _error, { uuid }) => [
-        { type: "BookAlignmentReport", id: uuid },
-        "Books",
       ],
     }),
     updateBookAlignmentOverrides: build.mutation<
@@ -2895,12 +2843,8 @@ export const {
   useGetJobsQuery,
   useGetAlignmentEstimateQuery,
   useGetBookAlignmentReportQuery,
-  useGetBookChapterTextQuery,
-  useGetBookChapterGuidedNavigationQuery,
-  useGetBookChapterAudioQuery,
   useGetTranscodedAudioQuery,
   useGetBookAlignmentDecisionsQuery,
-  useUpdateBookAlignmentDecisionsMutation,
   useUpdateBookAlignmentOverridesMutation,
   useCancelJobMutation,
   useReorderJobsMutation,
@@ -2999,7 +2943,6 @@ export const {
   useDeleteExternalRatingMutation,
   useImportBookCoverMutation,
   useGetBookOpfQuery,
-  useGetBookMediaOverlayQuery,
   useSendToKindleMutation,
   useLogoutMutation,
 } = api

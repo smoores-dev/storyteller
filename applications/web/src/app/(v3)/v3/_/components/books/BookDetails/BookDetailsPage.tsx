@@ -6,9 +6,10 @@ import { motion } from "motion/react"
 import dynamic from "next/dynamic"
 import { Fragment, useCallback, useRef, useState } from "react"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { SiteHeader } from "@v3/_/components/site-header"
 import { useReportPanel } from "@v3/_/hooks/use-report-panel"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { BookDetailsSkeleton } from "@/app/(v3)/v3/_/components/books/BookDetails/BookDetailsSkeleton"
 import { useCoverScope } from "@/app/(v3)/v3/_/components/books/CoverScope"

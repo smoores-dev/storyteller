@@ -1,5 +1,6 @@
 import { useHotkeys } from "@tanstack/react-hotkeys"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   FilterableMenu,
   FilterableMenuContent,
@@ -11,11 +12,11 @@ import {
   FilterableMenuSubContent,
   FilterableMenuSubTrigger,
   FilterableMenuTrigger,
-} from "@/app/(v3)/v3/_/components/ui/filterable-menu"
-import { ResetButton } from "@/app/(v3)/v3/_/components/ui/reset-button"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
+} from "@storyteller/web-ui/filterable-menu"
+import { ResetButton } from "@storyteller/web-ui/reset-button"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { useUserPreferences } from "@/app/(v3)/v3/_/components/user-preferences-provider"
-import { useTranslation } from "@/app/(v3)/v3/_/hooks/use-translation"
 import {
   type ColorMode,
   ColorModes,

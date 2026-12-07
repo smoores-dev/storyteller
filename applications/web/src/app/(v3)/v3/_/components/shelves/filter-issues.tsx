@@ -2,7 +2,8 @@
 
 import { type ReactNode } from "react"
 
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

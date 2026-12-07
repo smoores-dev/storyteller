@@ -1,7 +1,8 @@
 import { defineRouting } from "next-intl/routing"
 
+import { locales } from "@storyteller/intl/locales"
+
 import { LOCALE_COOKIE_NAME } from "./constants"
-import { locales } from "./locales"
 
 export const routing = defineRouting({
   defaultLocale: "en",

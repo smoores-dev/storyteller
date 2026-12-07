@@ -1,5 +1,6 @@
 "use client"
 
+import { useTranslation } from "@storyteller/intl"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -7,8 +8,8 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dropdown-menu"
+
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

@@ -1,0 +1,514 @@
+{
+  "name": "@storyteller/web-ui",
+  "description": "A React component library for building Storyteller web interfaces",
+  "keywords": [
+    "storyteller",
+    "epub",
+    "audiobook",
+    "react"
+  ],
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/storyteller-platform/storyteller"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "author": "Thomas F. K. Jorna",
+  "exports": {
+    "./action-tray": {
+      "default": "./src/action-tray.tsx",
+      "types": "./src/action-tray.tsx"
+    },
+    "./accent-presets": {
+      "default": "./src/accent-presets.ts",
+      "types": "./src/accent-presets.ts"
+    },
+    "./color-picker": {
+      "default": "./src/color-picker.tsx",
+      "types": "./src/color-picker.tsx"
+    },
+    "./info-tip": {
+      "default": "./src/info-tip.tsx",
+      "types": "./src/info-tip.tsx"
+    },
+    "./reset-button": {
+      "default": "./src/reset-button.tsx",
+      "types": "./src/reset-button.tsx"
+    },
+    "./swipe-panels": {
+      "default": "./src/swipe-panels.tsx",
+      "types": "./src/swipe-panels.tsx"
+    },
+    "./badge": {
+      "default": "./src/badge.tsx",
+      "types": "./src/badge.tsx"
+    },
+    "./combobox": {
+      "default": "./src/combobox.tsx",
+      "types": "./src/combobox.tsx"
+    },
+    "./input-group": {
+      "default": "./src/input-group.tsx",
+      "types": "./src/input-group.tsx"
+    },
+    "./scroll-area": {
+      "default": "./src/scroll-area.tsx",
+      "types": "./src/scroll-area.tsx"
+    },
+    "./switch": {
+      "default": "./src/switch.tsx",
+      "types": "./src/switch.tsx"
+    },
+    "./breadcrumb": {
+      "default": "./src/breadcrumb.tsx",
+      "types": "./src/breadcrumb.tsx"
+    },
+    "./confirm-dialog": {
+      "default": "./src/confirm-dialog.tsx",
+      "types": "./src/confirm-dialog.tsx"
+    },
+    "./input": {
+      "default": "./src/input.tsx",
+      "types": "./src/input.tsx"
+    },
+    "./select": {
+      "default": "./src/select.tsx",
+      "types": "./src/select.tsx"
+    },
+    "./table": {
+      "default": "./src/table.tsx",
+      "types": "./src/table.tsx"
+    },
+    "./button-group": {
+      "default": "./src/button-group.tsx",
+      "types": "./src/button-group.tsx"
+    },
+    "./dialog": {
+      "default": "./src/dialog.tsx",
+      "types": "./src/dialog.tsx"
+    },
+    "./item": {
+      "default": "./src/item.tsx",
+      "types": "./src/item.tsx"
+    },
+    "./separator": {
+      "default": "./src/separator.tsx",
+      "types": "./src/separator.tsx"
+    },
+    "./tabs": {
+      "default": "./src/tabs.tsx",
+      "types": "./src/tabs.tsx"
+    },
+    "./button": {
+      "default": "./src/button.tsx",
+      "types": "./src/button.tsx"
+    },
+    "./dropdown-menu": {
+      "default": "./src/dropdown-menu.tsx",
+      "types": "./src/dropdown-menu.tsx"
+    },
+    "./kbd": {
+      "default": "./src/kbd.tsx",
+      "types": "./src/kbd.tsx"
+    },
+    "./sheet": {
+      "default": "./src/sheet.tsx",
+      "types": "./src/sheet.tsx"
+    },
+    "./textarea": {
+      "default": "./src/textarea.tsx",
+      "types": "./src/textarea.tsx"
+    },
+    "./card": {
+      "default": "./src/card.tsx",
+      "types": "./src/card.tsx"
+    },
+    "./dynamic-icon": {
+      "default": "./src/dynamic-icon.tsx",
+      "types": "./src/dynamic-icon.tsx"
+    },
+    "./label": {
+      "default": "./src/label.tsx",
+      "types": "./src/label.tsx"
+    },
+    "./sidebar": {
+      "default": "./src/sidebar.tsx",
+      "types": "./src/sidebar.tsx"
+    },
+    "./toggle-group": {
+      "default": "./src/toggle-group.tsx",
+      "types": "./src/toggle-group.tsx"
+    },
+    "./chart": {
+      "default": "./src/chart.tsx",
+      "types": "./src/chart.tsx"
+    },
+    "./field": {
+      "default": "./src/field.tsx",
+      "types": "./src/field.tsx"
+    },
+    "./nav-sidebar": {
+      "default": "./src/nav-sidebar.tsx",
+      "types": "./src/nav-sidebar.tsx"
+    },
+    "./skeleton": {
+      "default": "./src/skeleton.tsx",
+      "types": "./src/skeleton.tsx"
+    },
+    "./toggle": {
+      "default": "./src/toggle.tsx",
+      "types": "./src/toggle.tsx"
+    },
+    "./checkbox": {
+      "default": "./src/checkbox.tsx",
+      "types": "./src/checkbox.tsx"
+    },
+    "./filterable-menu": {
+      "default": "./src/filterable-menu.tsx",
+      "types": "./src/filterable-menu.tsx"
+    },
+    "./page-layout": {
+      "default": "./src/page-layout.tsx",
+      "types": "./src/page-layout.tsx"
+    },
+    "./slider": {
+      "default": "./src/slider.tsx",
+      "types": "./src/slider.tsx"
+    },
+    "./tooltip-button": {
+      "default": "./src/tooltip-button.tsx",
+      "types": "./src/tooltip-button.tsx"
+    },
+    "./collapsible-text": {
+      "default": "./src/collapsible-text.tsx",
+      "types": "./src/collapsible-text.tsx"
+    },
+    "./icon-picker-grid": {
+      "default": "./src/icon-picker-grid.tsx",
+      "types": "./src/icon-picker-grid.tsx"
+    },
+    "./popover": {
+      "default": "./src/popover.tsx",
+      "types": "./src/popover.tsx"
+    },
+    "./sonner": {
+      "default": "./src/sonner.tsx",
+      "types": "./src/sonner.tsx"
+    },
+    "./search-input": {
+      "default": "./src/search-input.tsx",
+      "types": "./src/search-input.tsx"
+    },
+    "./tooltip": {
+      "default": "./src/tooltip.tsx",
+      "types": "./src/tooltip.tsx"
+    },
+    "./collapsible": {
+      "default": "./src/collapsible.tsx",
+      "types": "./src/collapsible.tsx"
+    },
+    "./icon-picker": {
+      "default": "./src/icon-picker.tsx",
+      "types": "./src/icon-picker.tsx"
+    },
+    "./radio-group": {
+      "default": "./src/radio-group.tsx",
+      "types": "./src/radio-group.tsx"
+    },
+    "./spinner": {
+      "default": "./src/spinner.tsx",
+      "types": "./src/spinner.tsx"
+    },
+    "./icons": {
+      "default": "./src/icons/index.ts",
+      "types": "./src/icons/index.ts"
+    },
+    "./icon-registry": {
+      "default": "./src/icons/icon-registry.ts",
+      "types": "./src/icons/icon-registry.ts"
+    },
+    "./sanitize-html": {
+      "default": "./src/lib/sanitizeHtml.ts",
+      "types": "./src/lib/sanitizeHtml.ts"
+    },
+    "./use-mobile": {
+      "default": "./src/hooks/use-mobile.ts",
+      "types": "./src/hooks/use-mobile.ts"
+    },
+    "./portal-container": {
+      "default": "./src/portal-container.tsx",
+      "types": "./src/portal-container.tsx"
+    }
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "build": "rm -rf dist .tsbuild && tsc -b tsconfig.build.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepack": "yarn build"
+  },
+  "dependencies": {
+    "@base-ui/react": "catalog:",
+    "@storyteller/intl": "workspace:*",
+    "@tabler/icons-react": "^3.35.0",
+    "@tanstack/react-hotkeys": "^0.10.0",
+    "@tanstack/react-virtual": "^3.14.5",
+    "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
+    "dompurify": "^3.4.15",
+    "motion": "^12.40.0",
+    "next-themes": "^0.4.6",
+    "recharts": "catalog:",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "catalog:",
+    "vaul-base": "^1.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "use-intl": "^4.13.0"
+  },
+  "devDependencies": {
+    "@tsconfig/strictest": "catalog:",
+    "@types/node": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "use-intl": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./action-tray": {
+        "default": "./dist/action-tray.js",
+        "types": "./dist/action-tray.d.ts"
+      },
+      "./accent-presets": {
+        "default": "./dist/accent-presets.js",
+        "types": "./dist/accent-presets.d.ts"
+      },
+      "./color-picker": {
+        "default": "./dist/color-picker.js",
+        "types": "./dist/color-picker.d.ts"
+      },
+      "./info-tip": {
+        "default": "./dist/info-tip.js",
+        "types": "./dist/info-tip.d.ts"
+      },
+      "./reset-button": {
+        "default": "./dist/reset-button.js",
+        "types": "./dist/reset-button.d.ts"
+      },
+      "./swipe-panels": {
+        "default": "./dist/swipe-panels.js",
+        "types": "./dist/swipe-panels.d.ts"
+      },
+      "./badge": {
+        "default": "./dist/badge.js",
+        "types": "./dist/badge.d.ts"
+      },
+      "./combobox": {
+        "default": "./dist/combobox.js",
+        "types": "./dist/combobox.d.ts"
+      },
+      "./input-group": {
+        "default": "./dist/input-group.js",
+        "types": "./dist/input-group.d.ts"
+      },
+      "./scroll-area": {
+        "default": "./dist/scroll-area.js",
+        "types": "./dist/scroll-area.d.ts"
+      },
+      "./switch": {
+        "default": "./dist/switch.js",
+        "types": "./dist/switch.d.ts"
+      },
+      "./breadcrumb": {
+        "default": "./dist/breadcrumb.js",
+        "types": "./dist/breadcrumb.d.ts"
+      },
+      "./confirm-dialog": {
+        "default": "./dist/confirm-dialog.js",
+        "types": "./dist/confirm-dialog.d.ts"
+      },
+      "./input": {
+        "default": "./dist/input.js",
+        "types": "./dist/input.d.ts"
+      },
+      "./select": {
+        "default": "./dist/select.js",
+        "types": "./dist/select.d.ts"
+      },
+      "./table": {
+        "default": "./dist/table.js",
+        "types": "./dist/table.d.ts"
+      },
+      "./button-group": {
+        "default": "./dist/button-group.js",
+        "types": "./dist/button-group.d.ts"
+      },
+      "./dialog": {
+        "default": "./dist/dialog.js",
+        "types": "./dist/dialog.d.ts"
+      },
+      "./item": {
+        "default": "./dist/item.js",
+        "types": "./dist/item.d.ts"
+      },
+      "./separator": {
+        "default": "./dist/separator.js",
+        "types": "./dist/separator.d.ts"
+      },
+      "./tabs": {
+        "default": "./dist/tabs.js",
+        "types": "./dist/tabs.d.ts"
+      },
+      "./button": {
+        "default": "./dist/button.js",
+        "types": "./dist/button.d.ts"
+      },
+      "./dropdown-menu": {
+        "default": "./dist/dropdown-menu.js",
+        "types": "./dist/dropdown-menu.d.ts"
+      },
+      "./kbd": {
+        "default": "./dist/kbd.js",
+        "types": "./dist/kbd.d.ts"
+      },
+      "./sheet": {
+        "default": "./dist/sheet.js",
+        "types": "./dist/sheet.d.ts"
+      },
+      "./textarea": {
+        "default": "./dist/textarea.js",
+        "types": "./dist/textarea.d.ts"
+      },
+      "./card": {
+        "default": "./dist/card.js",
+        "types": "./dist/card.d.ts"
+      },
+      "./dynamic-icon": {
+        "default": "./dist/dynamic-icon.js",
+        "types": "./dist/dynamic-icon.d.ts"
+      },
+      "./label": {
+        "default": "./dist/label.js",
+        "types": "./dist/label.d.ts"
+      },
+      "./sidebar": {
+        "default": "./dist/sidebar.js",
+        "types": "./dist/sidebar.d.ts"
+      },
+      "./toggle-group": {
+        "default": "./dist/toggle-group.js",
+        "types": "./dist/toggle-group.d.ts"
+      },
+      "./chart": {
+        "default": "./dist/chart.js",
+        "types": "./dist/chart.d.ts"
+      },
+      "./field": {
+        "default": "./dist/field.js",
+        "types": "./dist/field.d.ts"
+      },
+      "./nav-sidebar": {
+        "default": "./dist/nav-sidebar.js",
+        "types": "./dist/nav-sidebar.d.ts"
+      },
+      "./skeleton": {
+        "default": "./dist/skeleton.js",
+        "types": "./dist/skeleton.d.ts"
+      },
+      "./toggle": {
+        "default": "./dist/toggle.js",
+        "types": "./dist/toggle.d.ts"
+      },
+      "./checkbox": {
+        "default": "./dist/checkbox.js",
+        "types": "./dist/checkbox.d.ts"
+      },
+      "./filterable-menu": {
+        "default": "./dist/filterable-menu.js",
+        "types": "./dist/filterable-menu.d.ts"
+      },
+      "./page-layout": {
+        "default": "./dist/page-layout.js",
+        "types": "./dist/page-layout.d.ts"
+      },
+      "./slider": {
+        "default": "./dist/slider.js",
+        "types": "./dist/slider.d.ts"
+      },
+      "./tooltip-button": {
+        "default": "./dist/tooltip-button.js",
+        "types": "./dist/tooltip-button.d.ts"
+      },
+      "./collapsible-text": {
+        "default": "./dist/collapsible-text.js",
+        "types": "./dist/collapsible-text.d.ts"
+      },
+      "./icon-picker-grid": {
+        "default": "./dist/icon-picker-grid.js",
+        "types": "./dist/icon-picker-grid.d.ts"
+      },
+      "./popover": {
+        "default": "./dist/popover.js",
+        "types": "./dist/popover.d.ts"
+      },
+      "./sonner": {
+        "default": "./dist/sonner.js",
+        "types": "./dist/sonner.d.ts"
+      },
+      "./search-input": {
+        "default": "./dist/search-input.js",
+        "types": "./dist/search-input.d.ts"
+      },
+      "./tooltip": {
+        "default": "./dist/tooltip.js",
+        "types": "./dist/tooltip.d.ts"
+      },
+      "./collapsible": {
+        "default": "./dist/collapsible.js",
+        "types": "./dist/collapsible.d.ts"
+      },
+      "./icon-picker": {
+        "default": "./dist/icon-picker.js",
+        "types": "./dist/icon-picker.d.ts"
+      },
+      "./radio-group": {
+        "default": "./dist/radio-group.js",
+        "types": "./dist/radio-group.d.ts"
+      },
+      "./spinner": {
+        "default": "./dist/spinner.js",
+        "types": "./dist/spinner.d.ts"
+      },
+      "./icons": {
+        "default": "./dist/icons/index.js",
+        "types": "./dist/icons/index.d.ts"
+      },
+      "./icon-registry": {
+        "default": "./dist/icons/icon-registry.js",
+        "types": "./dist/icons/icon-registry.d.ts"
+      },
+      "./sanitize-html": {
+        "default": "./dist/lib/sanitizeHtml.js",
+        "types": "./dist/lib/sanitizeHtml.d.ts"
+      },
+      "./use-mobile": {
+        "default": "./dist/hooks/use-mobile.js",
+        "types": "./dist/hooks/use-mobile.d.ts"
+      },
+      "./portal-container": {
+        "default": "./dist/portal-container.js",
+        "types": "./dist/portal-container.d.ts"
+      }
+    }
+  }
+}

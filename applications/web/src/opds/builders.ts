@@ -13,6 +13,7 @@ import he from "he"
 import { createTranslator } from "next-intl"
 import { z } from "zod"
 
+import messages from "@storyteller/intl/messages/en.json"
 import { MediaType } from "@storyteller/media-types"
 import {
   ATOM_ACQ,
@@ -62,8 +63,6 @@ import { type ShelfFilterNode } from "@/shelves"
 import { GENERAL_SORT_FIELDS, type SortDirection, type SortField } from "@/sort"
 import { getCoverUrl } from "@/store/urls"
 import type { UUID } from "@/uuid"
-
-import messages from "../../messages/en.json"
 
 const t = createTranslator({ locale: "en", messages })
 

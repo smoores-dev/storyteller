@@ -5,16 +5,17 @@ import { AnimatePresence, motion } from "motion/react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { ButtonGroup } from "@storyteller/web-ui/button-group"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { BookActionsMenu } from "@v3/_/components/books/ActionMenu/BookActionsMenu"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
 import { useOptionalBookSelection } from "@v3/_/hooks/use-book-selection"
 import {
   ESCAPE_PRIORITY,
   useEscapeHandler,
 } from "@v3/_/hooks/use-escape-cascade"
 
-import { ButtonGroup } from "@/app/(v3)/v3/_/components/ui/button-group"
-import { TooltipButton } from "@/app/(v3)/v3/_/components/ui/tooltip-button"
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { cn } from "@/cn"
 import * as icon from "@/icons"

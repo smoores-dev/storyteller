@@ -4,7 +4,22 @@ import { parseHotkey, useHotkey } from "@tanstack/react-hotkeys"
 import { useRouter } from "next/navigation"
 import { type ReactNode, useCallback, useMemo, useState } from "react"
 
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
+import { useCommon, useTranslation } from "@storyteller/intl"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@storyteller/web-ui/dialog"
+import {
+  type ActivationModifiers,
+  FilterableMenuGroup,
+  FilterableMenuItem,
+  FilterableMenuLabel,
+  FilterableMenuSurface,
+} from "@storyteller/web-ui/filterable-menu"
+import { IconReadaloud } from "@storyteller/web-ui/icons"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
 
 import {
   SearchHighlight,
@@ -23,7 +38,6 @@ import { type BookWithRelations } from "@/database/books"
 import { usePermissions } from "@/hooks/usePermissions"
 import * as icon from "@/icons"
 import { type StyledIcon } from "@/icons"
-import { IconReadaloud } from "@/icons/IconReadaloud"
 import { type DisplayField } from "@/sort"
 import { api } from "@/store/api"
 
@@ -45,20 +59,6 @@ import {
   tabs as settingsTabs,
 } from "./settings-form/tabs"
 import { ShelfEditor } from "./shelves/ShelfEditor"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "./ui/dialog"
-import {
-  type ActivationModifiers,
-  FilterableMenuGroup,
-  FilterableMenuItem,
-  FilterableMenuLabel,
-  FilterableMenuSurface,
-} from "./ui/filterable-menu"
-import { Skeleton } from "./ui/skeleton"
 
 type NavCommand = {
   key: string

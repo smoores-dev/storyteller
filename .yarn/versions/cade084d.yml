@@ -1,0 +1,12 @@
+releases:
+  "@storyteller/align": patch
+  "@storyteller/alignment-reports": minor
+  "@storyteller/alignment-reviewer": minor
+  "@storyteller/intl": minor
+  "@storyteller/web-ui": minor
+
+declined:
+  - "@storyteller/mobile"
+  - "@storyteller/tauri"
+  - "@storyteller/web"
+  - "@storyteller/mlx-audio"

@@ -9,13 +9,21 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { useTranslation } from "@storyteller/intl"
 import {
-  NavSecondary,
-  type NavSecondaryItem,
-} from "@v3/_/components/nav/nav-secondary"
-import { NavUser } from "@v3/_/components/nav/nav-user"
-import { FilterIssueList } from "@v3/_/components/shelves/filter-issues"
-import { KeyboardShortcut } from "@v3/_/components/ui/kbd"
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@storyteller/web-ui/collapsible"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@storyteller/web-ui/dropdown-menu"
+import { DynamicIcon } from "@storyteller/web-ui/dynamic-icon"
+import { KeyboardShortcut } from "@storyteller/web-ui/kbd"
+import { sanitizeHtml } from "@storyteller/web-ui/sanitize-html"
 import {
   Sidebar,
   SidebarContent,
@@ -32,8 +40,21 @@ import {
   SidebarMenuItem,
   SidebarPinButton,
   useSidebar,
-} from "@v3/_/components/ui/sidebar"
-import { Skeleton } from "@v3/_/components/ui/skeleton"
+} from "@storyteller/web-ui/sidebar"
+import { Skeleton } from "@storyteller/web-ui/skeleton"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@storyteller/web-ui/tooltip"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
+import {
+  NavSecondary,
+  type NavSecondaryItem,
+} from "@v3/_/components/nav/nav-secondary"
+import { NavUser } from "@v3/_/components/nav/nav-user"
+import { FilterIssueList } from "@v3/_/components/shelves/filter-issues"
 import { V3Link } from "@v3/_/components/v3-link"
 import { useVersionBasePath } from "@v3/_/components/version-context"
 import {
@@ -41,7 +62,6 @@ import {
   useLibraryCounts,
 } from "@v3/_/hooks/use-library-counts"
 import { useSidebarPrefetch } from "@v3/_/hooks/use-sidebar-prefetch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import type { User } from "@/apiModels"
 import { cn } from "@/cn"
@@ -52,7 +72,6 @@ import {
 import { usePermission } from "@/hooks/usePermission"
 import { usePermissions } from "@/hooks/usePermissions"
 import * as icon from "@/icons"
-import { sanitizeHtml } from "@/sanitizeHtml"
 import {
   useGetLatestChangelogQuery,
   useListCollectionsQuery,
@@ -85,20 +104,6 @@ import {
   formatChangelogDescription,
 } from "./settings-form/changelog-tab"
 import { ShelfEditor } from "./shelves/ShelfEditor"
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "./ui/collapsible"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu"
-import { DynamicIcon } from "./ui/dynamic-icon"
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip"
-import { TooltipButton } from "./ui/tooltip-button"
 
 const THIRTY_MINUTES = 30 * 60 * 1000
 

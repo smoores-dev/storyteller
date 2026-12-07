@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation"
 
+import { useTranslation } from "@storyteller/intl"
+
 import { BookListPage } from "@v3/_/components/books/BookListPage"
 import { EntityActionsMenu } from "@v3/_/components/library/EntityActionsMenu"
 import { librarySections } from "@v3/_/components/library/library-sections"
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { useListCollectionsQuery } from "@/store/api"
 import { extractEmojiIcon } from "@/strings"

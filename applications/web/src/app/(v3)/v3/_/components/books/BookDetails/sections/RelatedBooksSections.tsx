@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation"
 import { useRef } from "react"
 
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+
 import { BookCard } from "@v3/_/components/books/Grid/BookCard"
-import { Button } from "@v3/_/components/ui/button"
 import { useBookInSidePanel } from "@v3/_/hooks/use-open-book"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { useBookForm } from "@/app/(v3)/v3/_/components/books/BookDetails/BookFormProvider"
 import { useUserPreferences } from "@/app/(v3)/v3/_/components/user-preferences-provider"

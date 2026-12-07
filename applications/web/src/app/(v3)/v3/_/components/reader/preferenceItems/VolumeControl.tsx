@@ -2,13 +2,14 @@
 
 import { useState } from "react"
 
-import { useMenuToggle } from "@v3/_/components/reader/hooks/useMenuToggle"
+import { useTranslation } from "@storyteller/intl"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/dropdown-menu"
+
+import { useMenuToggle } from "@v3/_/components/reader/hooks/useMenuToggle"
 import { cn } from "@v3/_/lib/utils"
 
 import * as icon from "@/icons"

@@ -7,8 +7,30 @@ import { usePathname } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import {
+  ConfirmDialog,
+  useConfirmAction,
+} from "@storyteller/web-ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@storyteller/web-ui/dropdown-menu"
+import { DynamicIcon } from "@storyteller/web-ui/dynamic-icon"
+import { SearchInput } from "@storyteller/web-ui/search-input"
+import {
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@storyteller/web-ui/sidebar"
+
 import { useOptionalBookListPageState } from "@v3/_/components/books/BookListPage"
-import { SearchInput } from "@v3/_/components/books/SearchInput"
 import { SelectionCheckbox } from "@v3/_/components/books/SelectionCheckbox"
 import {
   EntityCreateDialog,
@@ -21,26 +43,6 @@ import {
   type LibraryEntityType,
   NONE_KEY,
 } from "@v3/_/components/library/library-sections"
-import { Button } from "@v3/_/components/ui/button"
-import {
-  ConfirmDialog,
-  useConfirmAction,
-} from "@v3/_/components/ui/confirm-dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@v3/_/components/ui/dropdown-menu"
-import { DynamicIcon } from "@v3/_/components/ui/dynamic-icon"
-import {
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@v3/_/components/ui/sidebar"
 import { V3Link } from "@v3/_/components/v3-link"
 import { type BookFiltersController } from "@v3/_/hooks/use-book-filters"
 import { useDeleteEntity } from "@v3/_/hooks/use-delete-entity"
@@ -52,7 +54,6 @@ import { useItemSelection } from "@v3/_/hooks/use-item-selection"
 import { useBookInSidePanel } from "@v3/_/hooks/use-open-book"
 import { usePinShelf } from "@v3/_/hooks/use-pin-shelf"
 import { useSidebarVisibility } from "@v3/_/hooks/use-sidebar-visibility"
-import { useCommon, useTranslation } from "@v3/_/hooks/use-translation"
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 import { cn } from "@v3/_/lib/utils"
 

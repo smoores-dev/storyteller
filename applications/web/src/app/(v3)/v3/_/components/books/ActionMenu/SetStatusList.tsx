@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 
-import { useCommon } from "@v3/_/hooks/use-translation"
+import { useCommon } from "@storyteller/intl"
 
 import { RelationSelectList } from "@/app/(v3)/v3/_/components/books/relation-picker/RelationSelectList"
 import { type BookWithRelations } from "@/database/books"

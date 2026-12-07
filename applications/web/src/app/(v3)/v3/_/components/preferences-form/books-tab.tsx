@@ -3,24 +3,24 @@
 import { Controller, useFieldArray, useWatch } from "react-hook-form"
 import { v4 as uuidv4 } from "uuid"
 
-import { Button } from "@v3/_/components/ui/button"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@v3/_/components/ui/card"
-import { Field, FieldDescription, FieldLabel } from "@v3/_/components/ui/field"
-import { InfoTip } from "@v3/_/components/ui/info-tip"
-import { Input } from "@v3/_/components/ui/input"
+} from "@storyteller/web-ui/card"
+import { Field, FieldDescription, FieldLabel } from "@storyteller/web-ui/field"
+import { InfoTip } from "@storyteller/web-ui/info-tip"
+import { Input } from "@storyteller/web-ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@v3/_/components/ui/select"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+} from "@storyteller/web-ui/select"
 
 import { MultidimensionalRating } from "@/app/(v3)/v3/_/components/books/BookDetails/sections/MultidimensionalRatingLazy"
 import { RatingInput } from "@/app/(v3)/v3/_/components/books/RatingInput"

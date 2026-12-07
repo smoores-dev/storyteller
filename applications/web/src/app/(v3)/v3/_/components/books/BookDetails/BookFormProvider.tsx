@@ -19,11 +19,12 @@ import {
 } from "react-hook-form"
 import { toast } from "sonner"
 
+import { useTranslation } from "@storyteller/intl"
+
 import {
   coverSwatches,
   resolveCoverColors,
 } from "@v3/_/components/books/coverSwatches"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { useUnsavedChangesGuard } from "@v3/_/hooks/use-unsaved-changes"
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 

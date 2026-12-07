@@ -2,9 +2,11 @@ import { Button } from "@base-ui/react/button"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
-import { TooltipButton } from "@v3/_/components/ui/tooltip-button"
+import { useTranslation } from "@storyteller/intl"
+import { SearchInput } from "@storyteller/web-ui/search-input"
+import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
+
 import { type BookFiltersController } from "@v3/_/hooks/use-book-filters"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 import { cn } from "@v3/_/lib/utils"
 
 import { findScrollParent } from "@/app/(v3)/v3/_/components/books/ActionMenu/useBookActionMenu"
@@ -18,7 +20,6 @@ import { DisplayControl } from "./DisplayControl"
 import { FilterControl } from "./FilterControl"
 import { FilterChip } from "./RelationshipDropdownMenu"
 import { SaveAsShelfDialog } from "./SaveAsShelfDialog"
-import { SearchInput } from "./SearchInput"
 import { SortControl } from "./SortControl"
 
 export type { SortDirection, SortField } from "@/sort"

@@ -3,19 +3,20 @@
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 
-import { Button } from "@v3/_/components/ui/button"
-import { Checkbox } from "@v3/_/components/ui/checkbox"
+import { useTranslation } from "@storyteller/intl"
+import { Button } from "@storyteller/web-ui/button"
+import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@v3/_/components/ui/dialog"
-import { Label } from "@v3/_/components/ui/label"
-import { Separator } from "@v3/_/components/ui/separator"
+} from "@storyteller/web-ui/dialog"
+import { Label } from "@storyteller/web-ui/label"
+import { Separator } from "@storyteller/web-ui/separator"
+
 import { useVersionBasePath } from "@v3/_/components/version-context"
-import { useTranslation } from "@v3/_/hooks/use-translation"
 
 import { getReferencePathsAction } from "@/actions/getReferencePathsAction"
 import { type BookWithRelations } from "@/database/books"

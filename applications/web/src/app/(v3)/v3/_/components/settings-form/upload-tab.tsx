@@ -2,10 +2,10 @@
 
 import { useWatch } from "react-hook-form"
 
-import { Field, FieldDescription, FieldLabel } from "@v3/_/components/ui/field"
-import { Input } from "@v3/_/components/ui/input"
-import { Switch } from "@v3/_/components/ui/switch"
-import { useTranslation } from "@v3/_/hooks/use-translation"
+import { useTranslation } from "@storyteller/intl"
+import { Field, FieldDescription, FieldLabel } from "@storyteller/web-ui/field"
+import { Input } from "@storyteller/web-ui/input"
+import { Switch } from "@storyteller/web-ui/switch"
 
 import {
   LockTooltip,
