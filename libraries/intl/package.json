@@ -6,7 +6,7 @@
     "internationalization",
     "translation"
   ],
-  "version": "0.0.1",
+  "version": "0.1.0",
   "repository": {
     "type": "git",
     "url": "https://gitlab.com/storyteller-platform/storyteller"
