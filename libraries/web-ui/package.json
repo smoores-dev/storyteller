@@ -7,7 +7,7 @@
     "audiobook",
     "react"
   ],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "https://gitlab.com/storyteller-platform/storyteller"
@@ -276,7 +276,7 @@
   "devDependencies": {
     "@tsconfig/strictest": "catalog:",
     "@types/node": "catalog:",
-    "@types/react-is": "^19",
+    "@types/react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",

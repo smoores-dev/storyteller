@@ -6,7 +6,7 @@
     "internationalization",
     "translation"
   ],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "type": "git",
     "url": "https://gitlab.com/storyteller-platform/storyteller"
@@ -52,6 +52,7 @@
   "devDependencies": {
     "@tsconfig/strictest": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
     "react": "catalog:",
     "typescript": "catalog:",
     "use-intl": "catalog:",

@@ -16419,6 +16419,7 @@ __metadata:
   dependencies:
     "@tsconfig/strictest": "catalog:"
     "@types/node": "catalog:"
+    "@types/react": "catalog:"
     react: "catalog:"
     typescript: "catalog:"
     use-intl: "catalog:"
@@ -16865,7 +16866,7 @@ __metadata:
     "@tanstack/react-virtual": "npm:^3.14.5"
     "@tsconfig/strictest": "catalog:"
     "@types/node": "catalog:"
-    "@types/react-is": "npm:^19"
+    "@types/react": "catalog:"
     class-variance-authority: "catalog:"
     clsx: "catalog:"
     dompurify: "npm:^3.4.15"
@@ -16950,7 +16951,7 @@ __metadata:
     "@types/node": "catalog:"
     "@types/nodemailer": "npm:^6"
     "@types/qrcode": "npm:^1"
-    "@types/react": "npm:19.2.14"
+    "@types/react": "catalog:"
     "@types/react-dom": "npm:19.2.3"
     "@types/three": "npm:^0.186.0"
     "@types/yauzl": "npm:^2.10.3"
@@ -19329,15 +19330,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react-is@npm:^19":
-  version: 19.3.0
-  resolution: "@types/react-is@npm:19.3.0"
-  dependencies:
-    "@types/react": "npm:*"
-  checksum: 10c0/57391be255f8af062eed4c538d77f053a6479f5011cc68ac0c6fb75e5bec7a31b9e6e92ba58bfd069d928a8c400908c869574c8a6e88e0f6266057ef59c13adb
-  languageName: node
-  linkType: hard
-
 "@types/react-native-uuid@npm:^2.0.0":
   version: 2.0.0
   resolution: "@types/react-native-uuid@npm:2.0.0"
@@ -19427,15 +19419,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:19.2.14":
-  version: 19.2.14
-  resolution: "@types/react@npm:19.2.14"
-  dependencies:
-    csstype: "npm:^3.2.2"
-  checksum: 10c0/7d25bf41b57719452d86d2ac0570b659210402707313a36ee612666bf11275a1c69824f8c3ee1fdca077ccfe15452f6da8f1224529b917050eb2d861e52b59b7
-  languageName: node
-  linkType: hard
-
 "@types/react@npm:^18.0.0":
   version: 18.3.18
   resolution: "@types/react@npm:18.3.18"
@@ -19443,6 +19426,15 @@ __metadata:
     "@types/prop-types": "npm:*"
     csstype: "npm:^3.0.2"
   checksum: 10c0/8fb2b00672072135d0858dc9db07873ea107cc238b6228aaa2a9afd1ef7a64a7074078250db38afbeb19064be8ea6af5eac32d404efdd5f45e093cc4829d87f8
+  languageName: node
+  linkType: hard
+
+"@types/react@npm:^19.2.14":
+  version: 19.3.3
+  resolution: "@types/react@npm:19.3.3"
+  dependencies:
+    csstype: "npm:^3.2.2"
+  checksum: 10c0/b435951e715578f769df747431bcdd95e07b93238008365622b76d46e3ec76235c869d3007b2ea9063c30f05c35dc3baa2d9833bf09c3faf1e548f0e028f79ec
   languageName: node
   linkType: hard
 

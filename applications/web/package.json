@@ -137,7 +137,7 @@
     "@types/node": "catalog:",
     "@types/nodemailer": "^6",
     "@types/qrcode": "^1",
-    "@types/react": "19.2.14",
+    "@types/react": "catalog:",
     "@types/react-dom": "19.2.3",
     "@types/three": "^0.186.0",
     "@types/yazl": "catalog:",
@@ -150,9 +150,5 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
-  },
-  "resolutions": {
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3"
   }
 }
