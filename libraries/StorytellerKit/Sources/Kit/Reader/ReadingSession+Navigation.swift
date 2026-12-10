@@ -31,8 +31,13 @@ extension ReadingSession {
             seekNativePage(fraction: fraction)
             return
         }
+        guard let sectionIndex = readerLocation?.sectionIndex else { return }
         requestReaderNavigation(
-            ReaderTarget(kind: "fraction", fraction: min(max(0, fraction), 1)),
+            ReaderTarget(
+                kind: "section",
+                sectionIndex: sectionIndex,
+                fraction: min(max(0, fraction), 1),
+            ),
             reason: .userDraggedSeekBar,
         )
     }
