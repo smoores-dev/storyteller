@@ -14,7 +14,7 @@ import { activeBackgroundColor } from "@/design"
 import { useColorTheme } from "@/hooks/useColorTheme"
 import { logger } from "@/logger"
 import { migrations } from "@/migrations/migrations"
-import { bookImported } from "@/store/actions"
+import { bookImported, databaseReady } from "@/store/actions"
 import { useAppDispatch } from "@/store/appState"
 import {
   useLazyGetGlobalPreferencesQuery,
@@ -39,6 +39,8 @@ export function StorytellerProvider({ children }: { children: ReactNode }) {
   const [getPreferences] = useLazyGetGlobalPreferencesQuery()
 
   const [updatePreference] = useUpdateGlobalPreferenceMutation()
+
+  const dispatch = useAppDispatch()
 
   const [migrationError, setMigrationError] = useState<null | {
     migrationName: string | undefined
@@ -80,6 +82,8 @@ export function StorytellerProvider({ children }: { children: ReactNode }) {
         })
         return
       }
+
+      dispatch(databaseReady())
 
       const preferences = await getPreferences().unwrap()
 
@@ -130,9 +134,7 @@ export function StorytellerProvider({ children }: { children: ReactNode }) {
             : "unknown",
       })
     }
-  }, [getPreferences, updatePreference])
-
-  const dispatch = useAppDispatch()
+  }, [dispatch, getPreferences, updatePreference])
 
   useEffect(() => {
     Linking.getInitialURL().then((url) => {

@@ -6,6 +6,9 @@ import {
 } from "@/modules/readium/src/Readium.types"
 import { type UUID } from "@/uuid"
 
+/** The local database is migrated and ready for queries. */
+export const databaseReady = createAction("databaseReady")
+
 export const bookImported = createAction(
   "bookImported",
   (payload: { url: string; from: "home" | "open-with" }) => ({ payload }),

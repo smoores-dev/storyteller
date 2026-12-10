@@ -18,6 +18,7 @@
     "@expo-google-fonts/literata": "^0.2.3",
     "@expo/metro-runtime": "~58.0.15",
     "@expo/ui": "~58.0.23",
+    "@kesha-antonov/react-native-background-downloader": "patch:@kesha-antonov/react-native-background-downloader@npm%3A5.1.0#~/.yarn/patches/@kesha-antonov-react-native-background-downloader-npm-5.1.0-ae3c0be614.patch",
     "@legendapp/list": "3.1.2",
     "@op-engineering/op-sqlite": "^18.2.5",
     "@react-native-async-storage/async-storage": "2.2.0",

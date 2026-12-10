@@ -1,5 +1,7 @@
 import { BookOpen, TriangleAlert } from "lucide-react-native"
-import { View, type ViewStyle } from "react-native"
+import { ActivityIndicator, View, type ViewStyle } from "react-native"
+
+import { useColorTheme } from "@/hooks/useColorTheme"
 
 import { useAppDispatch, useAppSelector } from "@/store/appState"
 import {
@@ -42,16 +44,21 @@ const OVERLAY_STYLE: ViewStyle = {
 
 /**
  * App-wide feedback for bringing a book onto the device: the stage of a local
- * import in progress, and the most recent import or download failure.
+ * import in progress, an audiobook the server is still packaging, and the most
+ * recent import or download failure.
  */
 export function BookTransferFeedback() {
   const dispatch = useAppDispatch()
   const importStage = useAppSelector(
     (state) => state.transferFeedback.importStage,
   )
+  const preparingAudiobook = useAppSelector(
+    (state) => state.transferFeedback.preparingAudiobook,
+  )
   const failure = useAppSelector((state) => state.transferFeedback.failure)
+  const { foreground } = useColorTheme()
 
-  if (!importStage && !failure) return null
+  if (!importStage && !preparingAudiobook && !failure) return null
 
   return (
     <View
@@ -68,6 +75,18 @@ export function BookTransferFeedback() {
             icon={BookOpen}
           />
           <Text className="flex-1 text-sm">{IMPORT_LABEL[importStage]}</Text>
+        </View>
+      )}
+      {preparingAudiobook && (
+        <View className="bg-popover border-border mb-safe-offset-4 mx-safe-or-4 flex-row items-center gap-3 rounded-xl border p-3 shadow-lg shadow-black/5">
+          <ActivityIndicator
+            color={foreground}
+            style={{ width: INDICATOR_SIZE, height: INDICATOR_SIZE }}
+          />
+          <Text className="flex-1 text-sm">
+            Preparing the audiobook of {preparingAudiobook}. The server packages
+            it before the download starts, which can take a bit of time.
+          </Text>
         </View>
       )}
       {failure && (

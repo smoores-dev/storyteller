@@ -19,6 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       "expo-background-task",
+      "@kesha-antonov/react-native-background-downloader",
       "expo-status-bar",
       [
         "expo-camera",

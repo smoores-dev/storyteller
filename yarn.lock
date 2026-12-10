@@ -8959,6 +8959,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@kesha-antonov/react-native-background-downloader@npm:5.1.0":
+  version: 5.1.0
+  resolution: "@kesha-antonov/react-native-background-downloader@npm:5.1.0"
+  peerDependencies:
+    react-native: ">=0.57.0"
+  bin:
+    react-native-background-downloader: bin/react-native-background-downloader.js
+  checksum: 10c0/959aaf02d6d1d178a2b0dbd5007b68d7c8a8cadc60da0199c6dd78a1fcdeead9dc21e60600f09b030273068fcae4565f240c16889b3f09e04c565515d67a4b33
+  languageName: node
+  linkType: hard
+
+"@kesha-antonov/react-native-background-downloader@patch:@kesha-antonov/react-native-background-downloader@npm%3A5.1.0#~/.yarn/patches/@kesha-antonov-react-native-background-downloader-npm-5.1.0-ae3c0be614.patch":
+  version: 5.1.0
+  resolution: "@kesha-antonov/react-native-background-downloader@patch:@kesha-antonov/react-native-background-downloader@npm%3A5.1.0#~/.yarn/patches/@kesha-antonov-react-native-background-downloader-npm-5.1.0-ae3c0be614.patch::version=5.1.0&hash=cc3d1e"
+  peerDependencies:
+    react-native: ">=0.57.0"
+  bin:
+    react-native-background-downloader: bin/react-native-background-downloader.js
+  checksum: 10c0/5a7b8496bf559360889812be29652e8733e13cd8fd53eeb1ce06f5e9a2be21d01a3e59ee496f5d7a423f1b120f91924b074897f4f76200046df6ff59a66dbd08
+  languageName: node
+  linkType: hard
+
 "@legendapp/list@npm:3.1.2":
   version: 3.1.2
   resolution: "@legendapp/list@npm:3.1.2"
@@ -16483,6 +16505,7 @@ __metadata:
     "@expo-google-fonts/literata": "npm:^0.2.3"
     "@expo/metro-runtime": "npm:~58.0.15"
     "@expo/ui": "npm:~58.0.23"
+    "@kesha-antonov/react-native-background-downloader": "patch:@kesha-antonov/react-native-background-downloader@npm%3A5.1.0#~/.yarn/patches/@kesha-antonov-react-native-background-downloader-npm-5.1.0-ae3c0be614.patch"
     "@legendapp/list": "npm:3.1.2"
     "@op-engineering/op-sqlite": "npm:^18.2.5"
     "@react-native-async-storage/async-storage": "npm:2.2.0"

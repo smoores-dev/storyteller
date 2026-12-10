@@ -1,0 +1,16 @@
+diff --git a/android/src/main/java/com/kesha_antonov/DownloadConstants.kt b/android/src/main/java/com/kesha_antonov/DownloadConstants.kt
+index 39691abeeed132936e461f391ea0969ae8404083..d4b60d3ad767a9f8949900332bc240295b5f8655 100644
+--- a/android/src/main/java/com/kesha_antonov/DownloadConstants.kt
++++ b/android/src/main/java/com/kesha_antonov/DownloadConstants.kt
+@@ -13,7 +13,10 @@ object DownloadConstants {
+     const val CONNECT_TIMEOUT_MS = 30_000  // 30 seconds
+ 
+     /** Timeout for reading HTTP response (milliseconds) */
+-    const val READ_TIMEOUT_MS = 20_000  // 20 seconds without data: the transfer has stalled
++    // Storyteller: the server zips an audiobook before it sends the first
++    // byte, which can take minutes for a large book, so wait up to an hour,
++    // as iOS does.
++    const val READ_TIMEOUT_MS = 3_600_000  // 1 hour without data: the transfer has stalled
+ 
+     /**
+      * Waits before each retry of a transfer the network cut off (timeout, reset, lost
