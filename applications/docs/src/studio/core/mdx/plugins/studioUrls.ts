@@ -17,19 +17,38 @@ interface JsxElement {
   type: "mdxJsxFlowElement" | "mdxJsxTextElement"
   name: string | null
   attributes: JsxAttribute[]
+  data?: { _mdxExplicitJsx?: boolean | null }
 }
 
 function rewriteJsxAttribute(
   element: JsxElement,
   attribute: string,
   resolve: (url: string) => string | null,
-) {
+): boolean {
+  let rewritten = false
   for (const attr of element.attributes) {
-    if (attr.type !== "mdxJsxAttribute" || attr.name !== attribute) continue
-    if (typeof attr.value !== "string") continue
+    if (attr.type !== "mdxJsxAttribute" || attr.name !== attribute) {
+      continue
+    }
+
+    if (typeof attr.value !== "string") {
+      continue
+    }
+
     const next = resolve(attr.value)
-    if (next) attr.value = next
+    if (next) {
+      attr.value = next
+      rewritten = true
+    }
   }
+
+  return rewritten
+}
+
+const ASSET_ATTRIBUTES: Record<string, string[]> = {
+  img: ["src"],
+  video: ["src", "poster"],
+  source: ["src"],
 }
 
 export const rehypeStudioUrls: Plugin<[StudioUrlsOptions], Root> = (
@@ -39,22 +58,40 @@ export const rehypeStudioUrls: Plugin<[StudioUrlsOptions], Root> = (
     visit(tree, (node) => {
       if (node.type === "element") {
         const properties = node.properties
-        if (node.tagName === "img" && typeof properties.src === "string") {
-          const next = options.resolveAsset(properties.src)
-          if (next) properties.src = next
+        for (const attribute of ASSET_ATTRIBUTES[node.tagName] ?? []) {
+          const value = properties[attribute]
+          if (typeof value !== "string") {
+            continue
+          }
+
+          const next = options.resolveAsset(value)
+          if (next) {
+            properties[attribute] = next
+          }
         }
+
         if (node.tagName === "a" && typeof properties.href === "string") {
           const next = options.resolveLink(properties.href)
-          if (next) properties.href = next
+          if (next) {
+            properties.href = next
+          }
         }
+
         return
       }
+
       const type = (node as { type: string }).type
       if (type === "mdxJsxFlowElement" || type === "mdxJsxTextElement") {
         const element = node as unknown as JsxElement
-        if (element.name === "img") {
-          rewriteJsxAttribute(element, "src", options.resolveAsset)
+        for (const attribute of ASSET_ATTRIBUTES[element.name ?? ""] ?? []) {
+          if (
+            rewriteJsxAttribute(element, attribute, options.resolveAsset) &&
+            element.data
+          ) {
+            element.data._mdxExplicitJsx = false
+          }
         }
+
         if (element.name === "a") {
           rewriteJsxAttribute(element, "href", options.resolveLink)
         }

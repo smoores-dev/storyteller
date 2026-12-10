@@ -13,6 +13,7 @@ import { type LintContext, forceLinting, studioLinter } from "../editor/lint"
 import { editorSetup } from "../editor/setup"
 import { slashCompletion } from "../editor/slashMenu"
 import { type SnippetAction, snippetsFor } from "../editor/snippets"
+import { mediaKindOf } from "../media"
 
 const fromProps = Annotation.define<boolean>()
 
@@ -27,7 +28,7 @@ interface EditorProps {
   value: string
   format: "md" | "mdx"
   onChange: (value: string) => void
-  onImageFiles: (files: File[]) => void
+  onMediaFiles: (files: File[]) => void
   onAction: (action: SnippetAction) => void
   lintContext: LintContext | null
   linkContext: LinkContext | null
@@ -35,11 +36,12 @@ interface EditorProps {
   blame?: BlameRange[] | null
 }
 
-function imageFiles(transfer: DataTransfer | null): File[] {
-  if (!transfer) return []
-  return Array.from(transfer.files).filter((file) =>
-    file.type.startsWith("image/"),
-  )
+function mediaFiles(transfer: DataTransfer | null): File[] {
+  if (!transfer) {
+    return []
+  }
+
+  return Array.from(transfer.files).filter((file) => mediaKindOf(file) !== null)
 }
 
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
@@ -47,7 +49,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     value,
     format,
     onChange,
-    onImageFiles,
+    onMediaFiles,
     onAction,
     lintContext,
     linkContext,
@@ -59,7 +61,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
-  const onImageFilesRef = useRef(onImageFiles)
+  const onMediaFilesRef = useRef(onMediaFiles)
   const onActionRef = useRef(onAction)
   const formatRef = useRef(format)
   const lintRef = useRef(lintContext)
@@ -67,7 +69,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
   const readOnlyCompartment = useRef(new Compartment())
   const blameCompartment = useRef(new Compartment())
   onChangeRef.current = onChange
-  onImageFilesRef.current = onImageFiles
+  onMediaFilesRef.current = onMediaFiles
   onActionRef.current = onAction
   formatRef.current = format
   linkRef.current = linkContext
@@ -99,17 +101,23 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         }),
         EditorView.domEventHandlers({
           paste: (event) => {
-            const files = imageFiles(event.clipboardData)
-            if (files.length === 0) return false
+            const files = mediaFiles(event.clipboardData)
+            if (files.length === 0) {
+              return false
+            }
+
             event.preventDefault()
-            onImageFilesRef.current(files)
+            onMediaFilesRef.current(files)
             return true
           },
           drop: (event) => {
-            const files = imageFiles(event.dataTransfer)
-            if (files.length === 0) return false
+            const files = mediaFiles(event.dataTransfer)
+            if (files.length === 0) {
+              return false
+            }
+
             event.preventDefault()
-            onImageFilesRef.current(files)
+            onMediaFilesRef.current(files)
             return true
           },
         }),

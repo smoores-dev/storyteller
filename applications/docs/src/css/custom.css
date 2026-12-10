@@ -115,3 +115,9 @@ code {
   --st-code-function: #50fa7b;
   --st-code-variable: #8be9fd;
 }
+
+.markdown video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

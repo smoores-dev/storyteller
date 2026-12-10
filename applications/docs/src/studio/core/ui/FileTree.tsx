@@ -3,10 +3,11 @@ import React, {
   type ReactNode,
   memo,
   useMemo,
+  useRef,
   useState,
 } from "react"
 
-import { basename, dirname, isMarkdownFile } from "../config"
+import { basename, dirname, fileKind, isMarkdownFile } from "../config"
 import {
   type OutlineItem,
   type OutlineVersion,
@@ -46,12 +47,6 @@ interface TreeNode {
   file: TreeFile | null
 }
 
-function kindOf(path: string): TreeFile["kind"] {
-  if (isMarkdownFile(path)) return "markdown"
-  if (/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(path)) return "image"
-  return "other"
-}
-
 function buildTree(files: TreeFile[], extraPaths: string[]): TreeNode {
   const root: TreeNode = { name: "", path: "", children: [], file: null }
   const insert = (file: TreeFile | null, path: string) => {
@@ -69,7 +64,7 @@ function buildTree(files: TreeFile[], extraPaths: string[]): TreeNode {
           file: path,
           repoPath: "",
           blobId: "",
-          kind: kindOf(path),
+          kind: fileKind(path),
         }
       node = child
     })
@@ -94,6 +89,8 @@ const ICON_PATHS = {
   md: "M4 2.5h5.5L13 6v7.5H4zM9 2.5V6h3.5M5.5 9h5M5.5 11h5",
   mdx: "M4 2.5h5.5L13 6v7.5H4zM9 2.5V6h3.5M6.5 8.5 5 10l1.5 1.5M9.5 8.5 11 10l-1.5 1.5",
   image: "M3 3.5h10v9H3zM3 10l3-3 2.5 2.5L10 8l3 3M10.5 5.5h.01",
+  video: "M2.5 4h8v8h-8zM10.5 7l3-2v6l-3-2",
+  upload: "M8 11V3M4.5 6.5 8 3l3.5 3.5M3 13h10",
   json: "M6 3c-1.5 0-2 .7-2 2v1.5c0 .8-.5 1.5-1.5 1.5 1 0 1.5.7 1.5 1.5V11c0 1.3.5 2 2 2M10 3c1.5 0 2 .7 2 2v1.5c0 .8.5 1.5 1.5 1.5-1 0-1.5.7-1.5 1.5V11c0 1.3-.5 2-2 2",
   folder: "M2 4.5h4l1.5 1.5H14v7H2z",
   link: "M6.5 9.5l3-3M7.5 5.5l1-1a2.1 2.1 0 0 1 3 3l-1 1M8.5 10.5l-1 1a2.1 2.1 0 0 1-3-3l1-1",
@@ -141,7 +138,11 @@ export function fileIconKind(path: string): IconKind {
   const lower = path.toLowerCase()
   if (lower.endsWith(".mdx")) return "mdx"
   if (lower.endsWith(".md")) return "md"
-  if (kindOf(path) === "image") return "image"
+  const kind = fileKind(path)
+  if (kind === "image" || kind === "video") {
+    return kind
+  }
+
   return "json"
 }
 
@@ -149,6 +150,7 @@ type DropZone = "before" | "after" | "into"
 
 interface DropSpec {
   zones: DropZone[]
+  files?: boolean
   onDrop: (zone: DropZone, transfer: DataTransfer) => void
 }
 
@@ -190,6 +192,7 @@ interface FileTreeProps {
   onViewChange: (view: TreeView) => void
   onSelect: (file: string) => void
   onNewFile?: (directory: string) => void
+  onUpload?: (directory: string, files: File[]) => void
   onNewPage?: (target: NewPageTarget) => void
   onMove?: (file: string) => void
   onDrop?: (file: string, directory: string) => void
@@ -223,6 +226,7 @@ export const FileTree = memo(function FileTree({
   onViewChange,
   onSelect,
   onNewFile,
+  onUpload,
   onNewPage,
   onMove,
   onDrop,
@@ -230,6 +234,8 @@ export const FileTree = memo(function FileTree({
   showImages,
 }: FileTreeProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+  const uploadInput = useRef<HTMLInputElement>(null)
+  const uploadTarget = useRef<string | null>(null)
   const [dropHint, setDropHint] = useState<{
     key: string
     zone: DropZone
@@ -294,10 +300,18 @@ export const FileTree = memo(function FileTree({
     return {
       onDragOver: (event: DragEvent<HTMLDivElement>) => {
         const types = Array.from(event.dataTransfer.types)
-        if (!types.includes(FILE_DRAG) && !types.includes(SIDEBAR_DRAG)) return
+        const external = drop.files === true && types.includes("Files")
+        if (
+          !external &&
+          !types.includes(FILE_DRAG) &&
+          !types.includes(SIDEBAR_DRAG)
+        ) {
+          return
+        }
+
         event.preventDefault()
         event.stopPropagation()
-        event.dataTransfer.dropEffect = "move"
+        event.dataTransfer.dropEffect = external ? "copy" : "move"
         const rect = event.currentTarget.getBoundingClientRect()
         const offset = (event.clientY - rect.top) / Math.max(rect.height, 1)
         let zone: DropZone
@@ -345,7 +359,7 @@ export const FileTree = memo(function FileTree({
     const isSelected = selected === file
     const isChanged = changed.has(file)
     const isDeleted = deleted.has(file)
-    const kind = options.kind ?? kindOf(file)
+    const kind = options.kind ?? fileKind(file)
     const rowKey = options.rowKey ?? `file:${file}`
     const dragData =
       options.dragData ??
@@ -365,7 +379,7 @@ export const FileTree = memo(function FileTree({
         >
           <button
             type="button"
-            className={`flex min-w-0 flex-1 items-center gap-1.5 truncate py-1 text-left text-[13px] ${kind === "image" ? "text-muted" : "text-ink"} group-has-[button[aria-current=true]]:text-on-primary ${isDeleted ? "line-through opacity-60" : ""} ${options.missing ? "opacity-50" : ""}`}
+            className={`flex min-w-0 flex-1 items-center gap-1.5 truncate py-1 text-left text-[13px] ${kind === "image" || kind === "video" ? "text-muted" : "text-ink"} group-has-[button[aria-current=true]]:text-on-primary ${isDeleted ? "line-through opacity-60" : ""} ${options.missing ? "opacity-50" : ""}`}
             aria-current={isSelected}
             title={options.hint ?? file}
             onClick={() => onSelect(file)}
@@ -406,12 +420,21 @@ export const FileTree = memo(function FileTree({
   ) => {
     const isCollapsed = collapsed.has(key)
     const directoryDrop: DropSpec | undefined =
-      onDrop !== undefined && dropDirectory !== null
+      (onDrop !== undefined || onUpload !== undefined) && dropDirectory !== null
         ? {
             zones: ["into"],
+            files: onUpload !== undefined,
             onDrop: (_zone, transfer) => {
+              const dropped = Array.from(transfer.files)
+              if (dropped.length > 0) {
+                onUpload?.(dropDirectory, dropped)
+                return
+              }
+
               const file = transfer.getData(FILE_DRAG)
-              if (file) onDrop(file, dropDirectory)
+              if (file) {
+                onDrop?.(file, dropDirectory)
+              }
             },
           }
         : undefined
@@ -466,6 +489,20 @@ export const FileTree = memo(function FileTree({
               onClick={() => onNewFile(dropDirectory)}
             >
               +
+            </button>
+          )}
+          {onUpload && dropDirectory !== null && (
+            <button
+              type="button"
+              className={CONTROL}
+              title={`Upload files to ${dropDirectory}`}
+              aria-label={`Upload files to ${dropDirectory}`}
+              onClick={() => {
+                uploadTarget.current = dropDirectory
+                uploadInput.current?.click()
+              }}
+            >
+              <FileIcon kind="upload" />
             </button>
           )}
         </div>
@@ -1175,6 +1212,22 @@ export const FileTree = memo(function FileTree({
             })
           }}
           onClose={() => setPlacing(null)}
+        />
+      )}
+      {onUpload && (
+        <input
+          ref={uploadInput}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const picked = Array.from(event.target.files ?? [])
+            event.target.value = ""
+            const directory = uploadTarget.current
+            if (picked.length > 0 && directory !== null) {
+              onUpload(directory, picked)
+            }
+          }}
         />
       )}
     </nav>

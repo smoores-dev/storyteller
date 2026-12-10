@@ -61,9 +61,9 @@ export const SNIPPETS: StudioSnippet[] = [
   },
   {
     id: "image",
-    label: "Image",
+    label: "Image or video",
     detail: "Upload from your computer",
-    keywords: ["img", "picture", "screenshot"],
+    keywords: ["img", "picture", "screenshot", "video", "mp4", "webm"],
     action: "image",
   },
   ...ADMONITION_TYPES.map((type) => ({

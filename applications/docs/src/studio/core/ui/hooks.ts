@@ -9,12 +9,12 @@ import {
 
 import { AuthSession } from "../auth/pkce"
 import {
+  type FileKind,
   type StudioConfig,
   type StudioLocation,
   buildLocationSearch,
-  isImageFile,
-  isMarkdownFile,
-  joinPath,
+  fileKind,
+  listedRoots,
   parseLocation,
 } from "../config"
 import {
@@ -160,7 +160,7 @@ export function useWorkspace(
 export interface TreeFile {
   file: string
   repoPath: string
-  kind: "markdown" | "image" | "other"
+  kind: FileKind
   blobId: string
 }
 
@@ -215,10 +215,7 @@ export function useTree(
     projectId === null || headSha === undefined
       ? null
       : async () => {
-          const roots = [
-            ...config.contentRoots,
-            joinPath(config.staticRoot, "img"),
-          ].map((root) => joinPath(config.docsRoot, root))
+          const roots = listedRoots(config)
           const key = headSha
             ? `tree:${projectId}:${headSha}:${roots.join(",")}`
             : null
@@ -248,11 +245,7 @@ export function useTree(
                   file: entry.path.slice(prefix.length),
                   repoPath: entry.path,
                   blobId: entry.id,
-                  kind: isMarkdownFile(entry.path)
-                    ? ("markdown" as const)
-                    : isImageFile(entry.path)
-                      ? ("image" as const)
-                      : ("other" as const),
+                  kind: fileKind(entry.path),
                 }))
                 .sort((a, b) => a.file.localeCompare(b.file)),
             }

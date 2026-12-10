@@ -15,6 +15,7 @@ import {
   fileFor,
   isImageFile,
   isMarkdownFile,
+  isVideoFile,
   joinPath,
   markdownFormat,
   rebaseRelativeLinks,
@@ -32,6 +33,7 @@ import {
   RateLimitError,
 } from "../gitlab/client"
 import { fileToBase64, toBlob } from "../images/naming"
+import { MEDIA_ACCEPT, VIDEO_ACCEPT } from "../media"
 import {
   type BaseFile,
   type ChangesetData,
@@ -112,10 +114,13 @@ import {
   BackupDialog,
   CommitDialog,
   ConflictDialog,
-  ImagePasteDialog,
+  MediaPasteDialog,
+  type MediaPlacement,
   MoveDialog,
   NewFileDialog,
   StartEditingDialog,
+  UploadDialog,
+  type UploadEntry,
 } from "./dialogs"
 import {
   describeError,
@@ -304,10 +309,14 @@ export function Studio({
   const editorRef = useRef<EditorHandle>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [panel, setPanel] = useState<Panel>("none")
-  const [imageFiles, setImageFiles] = useState<File[] | null>(null)
+  const [mediaFiles, setMediaFiles] = useState<File[] | null>(null)
   const [commitOpen, setCommitOpen] = useState(false)
   const [linkOpen, setLinkOpen] = useState<string | null>(null)
   const [newFileDir, setNewFileDir] = useState<string | null>(null)
+  const [upload, setUpload] = useState<{
+    directory: string
+    files: File[]
+  } | null>(null)
   const [newPageTarget, setNewPageTarget] = useState<NewPageTarget | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [compileFailure, setCompileFailure] = useState<CompileProblem | null>(
@@ -625,18 +634,42 @@ export function Studio({
       const target = exists
         ? { projectId: writeTarget.id, ref: location.branch }
         : { projectId: ws.upstream.id, ref: config.defaultBranch }
+      const files = actions.filter(
+        (action) => "encoding" in action && action.encoding === "base64",
+      )
+      const rest = actions.filter(
+        (action) => !("encoding" in action) || action.encoding !== "base64",
+      )
       try {
-        await client.commit(writeTarget.id, {
-          branch: location.branch,
-          commit_message: message,
-          actions,
-          ...(exists
-            ? {}
-            : {
-                start_branch: config.defaultBranch,
-                start_project: ws.upstream.id,
-              }),
-        })
+        if (exists) {
+          await client.commit(writeTarget.id, {
+            branch: location.branch,
+            commit_message: message,
+            actions,
+          })
+        } else if (files.length === 0 || rest.length > 0) {
+          await client.commit(writeTarget.id, {
+            branch: location.branch,
+            commit_message: message,
+            actions: files.length === 0 ? actions : rest,
+            start_branch: config.defaultBranch,
+            start_project: ws.upstream.id,
+          })
+        } else {
+          await client.createBranch(
+            writeTarget.id,
+            location.branch,
+            writeTarget.default_branch,
+          )
+        }
+
+        if (!exists && files.length > 0) {
+          await client.commit(writeTarget.id, {
+            branch: location.branch,
+            commit_message: message,
+            actions: files,
+          })
+        }
       } catch (error) {
         if (
           error instanceof GitLabError &&
@@ -867,22 +900,16 @@ export function Studio({
     return () => clearTimeout(handle)
   }, [notice])
 
-  const placeImages = async (
-    placements: {
-      file: File
-      destination: { repoPath: string; markdownUrl: string }
-      alt: string
-    }[],
-  ) => {
-    const snippets: string[] = []
+  const placeMedia = async (placements: MediaPlacement[]) => {
     for (const placement of placements) {
       const blob = await toBlob(placement.file)
       updateDraft((current) =>
         withBinaryChange(current, placement.destination.repoPath, blob),
       )
-      snippets.push(`![${placement.alt}](${placement.destination.markdownUrl})`)
     }
-    setImageFiles(null)
+
+    setMediaFiles(null)
+    const snippets = placements.map((placement) => placement.markdown)
     editorRef.current?.insertAtCursor(`${snippets.join("\n\n")}\n`)
   }
 
@@ -896,6 +923,37 @@ export function Studio({
     return { content: null, lastCommitId }
   }
 
+  const uploadFiles = async (entries: UploadEntry[]) => {
+    setUpload(null)
+    const remote = new Set((tree.data ?? []).map((entry) => entry.repoPath))
+    try {
+      for (const entry of entries) {
+        const repoPath = repoPathFor(config, entry.path)
+        const base = remote.has(repoPath)
+          ? await lookupBase(repoPath)
+          : MISSING_BASE
+        if (isMarkdownFile(entry.path)) {
+          const text = await entry.file.text()
+          updateDraft((current) =>
+            withTextChange(current, repoPath, text, base),
+          )
+        } else {
+          const blob = await toBlob(entry.file)
+          updateDraft((current) =>
+            withBinaryChange(current, repoPath, blob, base),
+          )
+        }
+      }
+
+      invalidateRemoteAssets()
+      if (entries.length === 1) {
+        selectFile(entries[0]!.path)
+      }
+    } catch (error) {
+      setNotice(`Could not add the files: ${describeError(error)}`)
+    }
+  }
+
   const replaceImage = async (repoPath: string, file: File) => {
     try {
       const blob = await toBlob(file)
@@ -905,7 +963,7 @@ export function Studio({
       )
       invalidateRemoteAssets()
     } catch (error) {
-      setNotice(`Could not replace the image: ${describeError(error)}`)
+      setNotice(`Could not replace the file: ${describeError(error)}`)
     }
   }
 
@@ -914,7 +972,7 @@ export function Studio({
       const imageBase = await lookupBase(repoPath)
       updateDraft((current) => withDeletion(current, repoPath, imageBase))
     } catch (error) {
-      setNotice(`Could not delete the image: ${describeError(error)}`)
+      setNotice(`Could not delete the file: ${describeError(error)}`)
     }
   }
 
@@ -1041,6 +1099,10 @@ export function Studio({
     [sidebarModels, updateDraft],
   )
   const onTreeNewFile = useCallback((dir: string) => setNewFileDir(dir), [])
+  const onTreeUpload = useCallback(
+    (directory: string, files: File[]) => setUpload({ directory, files }),
+    [],
+  )
   const onTreeMove = useCallback((file: string) => setMoving(file), [])
 
   const moveFile = useCallback(
@@ -1480,6 +1542,7 @@ export function Studio({
                 onViewChange={changeTreeView}
                 onSelect={selectFile}
                 onNewFile={editing ? onTreeNewFile : undefined}
+                onUpload={editing ? onTreeUpload : undefined}
                 onNewPage={editing ? setNewPageTarget : undefined}
                 onMove={editing ? onTreeMove : undefined}
                 onDrop={editing ? onTreeDrop : undefined}
@@ -1707,7 +1770,7 @@ export function Studio({
                           value={editorValue}
                           format={currentFormat}
                           onChange={onEditorChange}
-                          onImageFiles={(files) => setImageFiles(files)}
+                          onMediaFiles={(files) => setMediaFiles(files)}
                           onAction={onEditorAction}
                           lintContext={lintContext}
                           linkContext={linkContext}
@@ -1779,9 +1842,9 @@ export function Studio({
             )}
             {panel === "none" &&
               currentFile &&
-              isImageFile(currentFile) &&
+              (isImageFile(currentFile) || isVideoFile(currentFile)) &&
               currentRepoPath && (
-                <ImageView
+                <MediaView
                   repoPath={currentRepoPath}
                   file={currentFile}
                   deleted={fileDeleted}
@@ -1807,24 +1870,26 @@ export function Studio({
         <input
           ref={fileInput}
           type="file"
-          accept="image/*"
+          accept={MEDIA_ACCEPT}
           multiple
           className="hidden"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? [])
             event.target.value = ""
-            if (files.length > 0) setImageFiles(files)
+            if (files.length > 0) {
+              setMediaFiles(files)
+            }
           }}
         />
 
-        {imageFiles && currentFile && (
-          <ImagePasteDialog
-            files={imageFiles}
+        {mediaFiles && currentFile && (
+          <MediaPasteDialog
+            files={mediaFiles}
             docFile={currentFile}
             config={config}
             existingPaths={existingRepoPaths}
-            onConfirm={placeImages}
-            onClose={() => setImageFiles(null)}
+            onConfirm={placeMedia}
+            onClose={() => setMediaFiles(null)}
           />
         )}
         {linkOpen !== null && currentFile && (
@@ -1949,6 +2014,16 @@ export function Studio({
             onClose={() => setNewPageTarget(null)}
           />
         )}
+        {upload !== null && (
+          <UploadDialog
+            directory={upload.directory}
+            files={upload.files}
+            config={config}
+            existingPaths={existingRepoPaths}
+            onConfirm={(entries) => void uploadFiles(entries)}
+            onClose={() => setUpload(null)}
+          />
+        )}
         {newFileDir !== null && (
           <NewFileDialog
             directory={newFileDir}
@@ -1975,7 +2050,7 @@ export function Studio({
   )
 }
 
-function ImageView({
+function MediaView({
   repoPath,
   file,
   deleted,
@@ -2016,7 +2091,7 @@ function ImageView({
               <input
                 ref={picker}
                 type="file"
-                accept="image/*"
+                accept={isVideoFile(file) ? VIDEO_ACCEPT : "image/*"}
                 className="hidden"
                 onChange={(event) => {
                   const picked = event.target.files?.[0]
@@ -2042,6 +2117,12 @@ function ImageView({
       <div className="flex flex-1 items-center justify-center overflow-auto p-6">
         {deleted ? (
           <p className={hint}>Marked for deletion.</p>
+        ) : src && isVideoFile(file) ? (
+          <video
+            src={src}
+            controls
+            className="border-line max-h-full max-w-full rounded-md border"
+          />
         ) : src ? (
           <img
             src={src}

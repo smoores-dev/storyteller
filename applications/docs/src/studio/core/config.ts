@@ -88,6 +88,41 @@ export function isImageFile(path: string): boolean {
   return IMAGE_EXTENSIONS.test(path)
 }
 
+const VIDEO_EXTENSIONS = /\.(mp4|webm)$/i
+
+export function isVideoFile(path: string): boolean {
+  return VIDEO_EXTENSIONS.test(path)
+}
+
+export type FileKind = "markdown" | "image" | "video" | "other"
+
+export function fileKind(path: string): FileKind {
+  if (isMarkdownFile(path)) {
+    return "markdown"
+  }
+
+  if (isImageFile(path)) {
+    return "image"
+  }
+
+  if (isVideoFile(path)) {
+    return "video"
+  }
+
+  return "other"
+}
+
+export const STATIC_MEDIA_DIRS = { image: "img", video: "video" } as const
+
+export function listedRoots(config: StudioConfig): string[] {
+  return [
+    ...config.contentRoots,
+    ...Object.values(STATIC_MEDIA_DIRS).map((dir) =>
+      joinPath(config.staticRoot, dir),
+    ),
+  ].map((root) => joinPath(config.docsRoot, root))
+}
+
 export function dirname(path: string): string {
   const index = path.lastIndexOf("/")
   return index === -1 ? "" : path.slice(0, index)

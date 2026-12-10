@@ -454,7 +454,7 @@ export class GitLabClient {
   async getRawBlob(projectId: number, ref: string, path: string) {
     const response = await this.fetch(
       `/projects/${projectId}/repository/files/${encodePath(path)}/raw`,
-      { query: { ref } },
+      { query: { ref, lfs: true } },
     )
     return response.blob()
   }

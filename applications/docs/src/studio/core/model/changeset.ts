@@ -102,7 +102,12 @@ export function withBinaryChange(
     ...data,
     changes: {
       ...data.changes,
-      [path]: { kind: "binary", blob, mime: blob.type || "image/png", base },
+      [path]: {
+        kind: "binary",
+        blob,
+        mime: blob.type || "application/octet-stream",
+        base,
+      },
     },
   }
 }

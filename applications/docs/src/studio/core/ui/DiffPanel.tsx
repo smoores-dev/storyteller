@@ -1,6 +1,11 @@
 import React, { type ReactNode, useMemo, useState } from "react"
 
-import { type StudioConfig, fileFor, isMarkdownFile } from "../config"
+import {
+  type StudioConfig,
+  fileFor,
+  isMarkdownFile,
+  isVideoFile,
+} from "../config"
 import { type LineRange, collapseContext, computeLineDiff } from "../diff/lines"
 
 import {
@@ -204,7 +209,14 @@ function DiffBody({
             : ""}
           .
         </p>
-        {entry.binaryUrl && (
+        {entry.binaryUrl && isVideoFile(entry.repoPath) && (
+          <video
+            src={entry.binaryUrl}
+            controls
+            className="border-line mt-2 max-h-[60vh] max-w-full rounded-md border"
+          />
+        )}
+        {entry.binaryUrl && !isVideoFile(entry.repoPath) && (
           <img
             src={entry.binaryUrl}
             alt={file}

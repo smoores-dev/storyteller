@@ -2,6 +2,8 @@ import React, {
   type ComponentType,
   type ImgHTMLAttributes,
   type ReactNode,
+  type SourceHTMLAttributes,
+  type VideoHTMLAttributes,
   createContext,
   useContext,
   useEffect,
@@ -120,7 +122,7 @@ export function useAssetResolver(
         if (pending === undefined) {
           const blobId = knownBlobId(projectId, branch, repoPath)
           pending = cached<Blob>(
-            blobId ? `asset:${projectId}:${blobId}` : null,
+            blobId ? `asset:lfs:${projectId}:${blobId}` : null,
             () => client.getRawBlob(projectId, branch, repoPath),
           )
             .then((blob) => URL.createObjectURL(blob))
@@ -185,4 +187,22 @@ export function withAssetResolution(
     return <Img {...props} src={src} />
   }
   /* eslint-enable react/prop-types */
+}
+
+export function StudioVideo(props: VideoHTMLAttributes<HTMLVideoElement>) {
+  const src = useResolvedAsset(props.src)
+  const poster = useResolvedAsset(props.poster)
+  return <video {...props} src={src} poster={poster} />
+}
+
+export function StudioSource(props: SourceHTMLAttributes<HTMLSourceElement>) {
+  const src = useResolvedAsset(props.src)
+  const ref = useRef<HTMLSourceElement>(null)
+  useEffect(() => {
+    const parent = ref.current?.parentElement
+    if (src && parent instanceof HTMLMediaElement) {
+      parent.load()
+    }
+  }, [src])
+  return <source ref={ref} {...props} src={src} />
 }

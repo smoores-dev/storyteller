@@ -3,7 +3,8 @@ import { type Diagnostic, linter } from "@codemirror/lint"
 import {
   type StudioConfig,
   isExternalFile,
-  joinPath,
+  isVideoFile,
+  listedRoots,
   resolveAssetRepoPath,
   resolveLinkTarget,
 } from "../config"
@@ -32,6 +33,7 @@ export interface LintContext {
 }
 
 const LINK = /(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+const VIDEO_SRC = /<(?:video|source)\b[^>]*?\bsrc="([^"]+)"/g
 const JSX_TAG = /<([A-Z][A-Za-z0-9]*)(?=[\s/>])/
 const ESM_LINE = /^\s*(import|export)\s/
 
@@ -46,10 +48,9 @@ export function studioLinter(getContext: () => LintContext | null) {
       if (!context) return []
       const diagnostics: Diagnostic[] = []
       const doc = view.state.doc
-      const listedPrefixes = [
-        ...context.config.contentRoots,
-        joinPath(context.config.staticRoot, "img"),
-      ].map((root) => `${joinPath(context.config.docsRoot, root)}/`)
+      const listedPrefixes = listedRoots(context.config).map(
+        (root) => `${root}/`,
+      )
       let inFence = false
       let inFrontmatter = false
       let warnedJsx = false
@@ -111,6 +112,17 @@ export function studioLinter(getContext: () => LintContext | null) {
           const url = match[2]!
           const start = line.from + (match.index ?? 0)
           const end = start + match[0].length
+          if (match[1] === "!" && isVideoFile(url)) {
+            diagnostics.push({
+              from: start,
+              to: end,
+              severity: "warning",
+              message:
+                "Image syntax cannot play a video. Insert it with the image button instead, which writes a <video> tag.",
+            })
+            continue
+          }
+
           if (match[1] === "!") {
             const repoPath = resolveAssetRepoPath(
               context.config,
@@ -143,6 +155,43 @@ export function studioLinter(getContext: () => LintContext | null) {
               to: end,
               severity: "error",
               message: `Linked page not found: ${target.file}`,
+            })
+          }
+        }
+
+        for (const match of plain.matchAll(VIDEO_SRC)) {
+          const url = match[1]!
+          if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) {
+            continue
+          }
+
+          const start = line.from + (match.index ?? 0)
+          const end = start + match[0].length
+          if (!url.startsWith("/")) {
+            diagnostics.push({
+              from: start,
+              to: end,
+              severity: "warning",
+              message: `Videos only load from static/. This path works in the preview but not on the site. Use one like /video/${url.split("/").pop()}.`,
+            })
+            continue
+          }
+
+          const repoPath = resolveAssetRepoPath(
+            context.config,
+            context.file,
+            url,
+          )
+          if (
+            repoPath &&
+            listedPrefixes.some((prefix) => repoPath.startsWith(prefix)) &&
+            !context.existingRepoPaths.has(repoPath)
+          ) {
+            diagnostics.push({
+              from: start,
+              to: end,
+              severity: "warning",
+              message: `Video not found: ${url}`,
             })
           }
         }

@@ -1,4 +1,11 @@
-import { type StudioConfig, basename, dirname, joinPath } from "../config"
+import {
+  STATIC_MEDIA_DIRS,
+  type StudioConfig,
+  basename,
+  dirname,
+  joinPath,
+} from "../config"
+import type { MediaKind } from "../media"
 
 export function slugify(value: string): string {
   return value
@@ -48,28 +55,28 @@ export interface ImageDestination {
   markdownUrl: string
 }
 
-export function imageDestinations(
+export function mediaDestinations(
   config: StudioConfig,
   docFile: string,
   fileName: string,
-  customDir?: string,
+  media: MediaKind = "image",
 ): ImageDestination[] {
+  const staticDir = STATIC_MEDIA_DIRS[media]
+  const staticDest: ImageDestination = {
+    kind: "static",
+    repoPath: joinPath(config.docsRoot, config.staticRoot, staticDir, fileName),
+    markdownUrl: `/${staticDir}/${fileName}`,
+  }
+  if (media === "video") {
+    return [staticDest]
+  }
+
   const beside: ImageDestination = {
     kind: "beside",
     repoPath: joinPath(config.docsRoot, dirname(docFile), fileName),
     markdownUrl: `./${fileName}`,
   }
-  const staticDir = joinPath(config.staticRoot, "img")
-  const staticDest: ImageDestination = {
-    kind: "static",
-    repoPath: joinPath(config.docsRoot, staticDir, fileName),
-    markdownUrl: `/img/${fileName}`,
-  }
-  const destinations = [beside, staticDest]
-  if (customDir !== undefined) {
-    destinations.push(customDestination(config, docFile, fileName, customDir))
-  }
-  return destinations
+  return [beside, staticDest]
 }
 
 export function customDestination(
@@ -126,7 +133,7 @@ export async function fileToBase64(file: Blob): Promise<string> {
 
 export async function toBlob(file: Blob): Promise<Blob> {
   return new Blob([await file.arrayBuffer()], {
-    type: file.type || "image/png",
+    type: file.type || "application/octet-stream",
   })
 }
 

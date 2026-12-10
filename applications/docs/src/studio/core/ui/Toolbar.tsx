@@ -245,7 +245,7 @@ export function Toolbar({
       )}
       <span className="bg-line mx-1 h-5 w-px" aria-hidden="true" />
       {tool("Link to a page", "link", onLink)}
-      {tool("Insert image", "image", onImage)}
+      {tool("Insert image or video", "image", onImage)}
       <span className="bg-line mx-1 h-5 w-px" aria-hidden="true" />
       {tool(
         "Bullet list",

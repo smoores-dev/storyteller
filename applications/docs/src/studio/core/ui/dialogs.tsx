@@ -1,6 +1,7 @@
 import React, { type ReactNode, useEffect, useMemo, useState } from "react"
 
 import {
+  STATIC_MEDIA_DIRS,
   type StudioConfig,
   basename,
   dirname,
@@ -12,10 +13,18 @@ import {
   type ImageDestination,
   type ImageDestinationKind,
   customDestination,
-  imageDestinations,
+  mediaDestinations,
   slugify,
   suggestImageName,
 } from "../images/naming"
+import {
+  FFMPEG_HINT,
+  formatBytes,
+  isPlayableVideo,
+  mediaKindOf,
+  mediaSnippet,
+  sizeWarning,
+} from "../media"
 import type { ChangesetData } from "../model/changeset"
 import { CommitFailure, summarizeActions } from "../model/commitFailure"
 import type { ConflictDecision, ConflictFile } from "../model/conflicts"
@@ -293,13 +302,74 @@ export function DialogActions({ children }: { children: ReactNode }) {
   return <div className="mt-4 flex justify-end gap-2">{children}</div>
 }
 
-export interface ImagePlacement {
+export interface MediaPlacement {
   file: File
   destination: ImageDestination
-  alt: string
+  markdown: string
 }
 
-export function ImagePasteDialog({
+function FileWarnings({
+  file,
+  playError = false,
+}: {
+  file: File
+  playError?: boolean
+}) {
+  const kind = mediaKindOf(file)
+  const playable = kind !== "video" || isPlayableVideo(file)
+  const tooBig = sizeWarning(file)
+  return (
+    <>
+      {!playable && (
+        <p className={errorText}>
+          Only MP4 and WebM videos play in every browser. Convert this file
+          first.
+        </p>
+      )}
+      {playable && playError && (
+        <p className={warnText}>
+          This browser cannot play this video. Phones often record in HEVC,
+          which only Safari plays. Convert it to an H.264 MP4 or a WebM.
+        </p>
+      )}
+      {tooBig && <p className={warnText}>{tooBig}</p>}
+      {kind === "video" && (!playable || playError || tooBig) && (
+        <p className={hint}>
+          With ffmpeg: <code className={codeChip}>{FFMPEG_HINT}</code>
+        </p>
+      )}
+    </>
+  )
+}
+
+function MediaPreview({
+  file,
+  onPlayError,
+}: {
+  file: File
+  onPlayError: (failed: boolean) => void
+}) {
+  const url = useMemo(() => URL.createObjectURL(file), [file])
+  useEffect(() => () => URL.revokeObjectURL(url), [url])
+  const className =
+    "border-line max-h-40 w-full rounded-md border object-contain"
+  if (mediaKindOf(file) === "video") {
+    return (
+      <video
+        src={url}
+        className={className}
+        controls
+        muted
+        onLoadedMetadata={() => onPlayError(false)}
+        onError={() => onPlayError(true)}
+      />
+    )
+  }
+
+  return <img src={url} alt="" className={className} />
+}
+
+export function MediaPasteDialog({
   files,
   docFile,
   config,
@@ -311,62 +381,76 @@ export function ImagePasteDialog({
   docFile: string
   config: StudioConfig
   existingPaths: Set<string>
-  onConfirm: (placements: ImagePlacement[]) => void
+  onConfirm: (placements: MediaPlacement[]) => void
   onClose: () => void
 }) {
   const [index, setIndex] = useState(0)
-  const [placements, setPlacements] = useState<ImagePlacement[]>([])
+  const [placements, setPlacements] = useState<MediaPlacement[]>([])
   const file = files[index]!
+  const media = mediaKindOf(file) ?? "image"
   const existingNames = useMemo(() => {
     const names = new Set<string>()
-    for (const path of existingPaths) names.add(basename(path))
+    for (const path of existingPaths) {
+      names.add(basename(path))
+    }
+
     return names
   }, [existingPaths])
   const [name, setName] = useState(() =>
     suggestImageName(file, docFile, existingNames),
   )
-  const [kind, setKind] = useState<ImageDestinationKind>("beside")
+  const defaultKind = (next: File): ImageDestinationKind =>
+    mediaKindOf(next) === "video" ? "static" : "beside"
+  const [kind, setKind] = useState<ImageDestinationKind>(() =>
+    defaultKind(file),
+  )
   const [customDir, setCustomDir] = useState(dirname(docFile))
   const [alt, setAlt] = useState("")
-  const previewUrl = useMemo(() => URL.createObjectURL(file), [file])
-  useEffect(() => () => URL.revokeObjectURL(previewUrl), [previewUrl])
+  const [playError, setPlayError] = useState(false)
 
-  const destinations = imageDestinations(config, docFile, name)
+  const destinations = mediaDestinations(config, docFile, name, media)
   const destination =
     kind === "custom"
       ? customDestination(config, docFile, name, customDir)
       : destinations.find((candidate) => candidate.kind === kind)!
+  const markdown = mediaSnippet(media, destination.markdownUrl, alt)
   const collides = existingPaths.has(destination.repoPath)
-  const valid = /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i.test(name) && !collides
+  const outsideStatic =
+    media === "video" && !destination.markdownUrl.startsWith("/")
+  const playable = media !== "video" || isPlayableVideo(file)
+  const valid =
+    /^[a-z0-9][a-z0-9._-]*\.[a-z0-9]+$/i.test(name) &&
+    !collides &&
+    !outsideStatic &&
+    playable
 
   const next = () => {
-    const placement = { file, destination, alt }
-    const all = [...placements, placement]
+    const all = [...placements, { file, destination, markdown }]
     if (index + 1 < files.length) {
+      const upcoming = files[index + 1]!
       setPlacements(all)
       setIndex(index + 1)
-      setName(suggestImageName(files[index + 1]!, docFile, existingNames))
+      setName(suggestImageName(upcoming, docFile, existingNames))
+      setKind(defaultKind(upcoming))
       setAlt("")
+      setPlayError(false)
     } else {
       onConfirm(all)
     }
   }
 
+  const noun = media === "video" ? "video" : "image"
   return (
     <Modal
       title={
         files.length > 1
-          ? `Add image ${index + 1} of ${files.length}`
-          : "Add image"
+          ? `Add ${noun} ${index + 1} of ${files.length}`
+          : `Add ${noun}`
       }
       onClose={onClose}
     >
       <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
-        <img
-          src={previewUrl}
-          alt=""
-          className="border-line max-h-40 w-full rounded-md border object-contain"
-        />
+        <MediaPreview key={index} file={file} onPlayError={setPlayError} />
         <div className="flex flex-col gap-3">
           <label className={labelClass}>
             File name
@@ -378,15 +462,17 @@ export function ImagePasteDialog({
               autoFocus
             />
           </label>
-          <label className={labelClass}>
-            Alt text
-            <input
-              className={input}
-              value={alt}
-              onChange={(event) => setAlt(event.target.value)}
-              placeholder="What the image shows"
-            />
-          </label>
+          {media === "image" && (
+            <label className={labelClass}>
+              Alt text
+              <input
+                className={input}
+                value={alt}
+                onChange={(event) => setAlt(event.target.value)}
+                placeholder="What the image shows"
+              />
+            </label>
+          )}
           <fieldset className="border-line flex flex-col gap-1.5 rounded-md border p-2">
             <legend className="text-muted px-1 text-[12px]">Where</legend>
             {destinations.map((candidate) => (
@@ -402,7 +488,7 @@ export function ImagePasteDialog({
                 />
                 {candidate.kind === "beside"
                   ? "Next to this page"
-                  : "static/img"}
+                  : `static/${STATIC_MEDIA_DIRS[media]}`}
                 <code className={codeChip}>
                   {candidate.repoPath.slice(config.docsRoot.length + 1)}
                 </code>
@@ -423,15 +509,19 @@ export function ImagePasteDialog({
                   setCustomDir(event.target.value)
                   setKind("custom")
                 }}
-                placeholder="docs/managing"
+                placeholder={
+                  media === "video" ? "static/video" : "docs/managing"
+                }
               />
             </label>
           </fieldset>
+          {outsideStatic && (
+            <p className={errorText}>
+              Videos only play from a folder inside static/.
+            </p>
+          )}
           <p className={hint}>
-            Inserted as{" "}
-            <code
-              className={codeChip}
-            >{`![${alt}](${destination.markdownUrl})`}</code>
+            Inserted as <code className={codeChip}>{markdown}</code>
             {collides && (
               <span className={warnText}>
                 {" "}
@@ -439,6 +529,7 @@ export function ImagePasteDialog({
               </span>
             )}
           </p>
+          <FileWarnings file={file} playError={playError} />
         </div>
       </div>
       <DialogActions>
@@ -452,6 +543,113 @@ export function ImagePasteDialog({
           onClick={next}
         >
           {index + 1 < files.length ? "Next" : "Insert"}
+        </button>
+      </DialogActions>
+    </Modal>
+  )
+}
+
+export interface UploadEntry {
+  file: File
+  path: string
+}
+
+export function UploadDialog({
+  directory,
+  files,
+  config,
+  existingPaths,
+  onConfirm,
+  onClose,
+}: {
+  directory: string
+  files: File[]
+  config: StudioConfig
+  existingPaths: Set<string>
+  onConfirm: (entries: UploadEntry[]) => void
+  onClose: () => void
+}) {
+  const [names, setNames] = useState(() =>
+    files.map((file) => file.name.trim().replace(/\s+/g, "-")),
+  )
+  const paths = names.map((name) => joinPath(directory, name))
+  const repeated = (path: string) =>
+    paths.filter((candidate) => candidate === path).length > 1
+  const valid = names.every(
+    (name, position) =>
+      /^[^/\\]+\.[a-z0-9]+$/i.test(name) && !repeated(paths[position]!),
+  )
+  return (
+    <Modal
+      title={
+        files.length === 1
+          ? `Upload to ${directory}`
+          : `Upload ${files.length} files to ${directory}`
+      }
+      onClose={onClose}
+    >
+      <ul className="m-0 flex max-h-[60vh] list-none flex-col gap-3 overflow-auto p-0">
+        {files.map((file, position) => {
+          const path = paths[position]!
+          const exists = existingPaths.has(joinPath(config.docsRoot, path))
+          return (
+            <li key={position} className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <input
+                  className={`${input} flex-1 font-mono text-[12px]`}
+                  value={names[position]}
+                  aria-label={`Name for ${file.name}`}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setNames((current) =>
+                      current.map((name, at) =>
+                        at === position ? value : name,
+                      ),
+                    )
+                  }}
+                />
+                <span className={`${hint} shrink-0`}>
+                  {formatBytes(file.size)}
+                </span>
+              </div>
+              {exists && (
+                <p className={warnText}>
+                  Replaces the existing <code className={codeChip}>{path}</code>
+                  .
+                </p>
+              )}
+              {repeated(path) && (
+                <p className={errorText}>Two files have this name.</p>
+              )}
+              {mediaKindOf(file) === "video" &&
+                !path.startsWith(`${config.staticRoot}/`) && (
+                  <p className={warnText}>
+                    Videos only play on the site from a folder inside static/.
+                  </p>
+                )}
+              <FileWarnings file={file} />
+            </li>
+          )
+        })}
+      </ul>
+      <DialogActions>
+        <button type="button" className={button} onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={buttonPrimary}
+          disabled={!valid}
+          onClick={() =>
+            onConfirm(
+              files.map((file, position) => ({
+                file,
+                path: paths[position]!,
+              })),
+            )
+          }
+        >
+          {files.length === 1 ? "Add file" : `Add ${files.length} files`}
         </button>
       </DialogActions>
     </Modal>

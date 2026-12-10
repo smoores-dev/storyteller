@@ -359,7 +359,8 @@ html.docs-v3 {
     font-size: 1.25rem;
   }
 
-  .markdown img {
+  .markdown img,
+  .markdown video {
     border-radius: var(--st-radius-sm);
     border: 1px solid var(--st-border);
   }

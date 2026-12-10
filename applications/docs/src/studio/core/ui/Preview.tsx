@@ -33,7 +33,12 @@ import {
 } from "../mdx/plugins/sourceLines"
 import { resolveCodeImports } from "../mdx/resolveImports"
 
-import { ASSET_SCHEME, withAssetResolution } from "./assets"
+import {
+  ASSET_SCHEME,
+  StudioSource,
+  StudioVideo,
+  withAssetResolution,
+} from "./assets"
 import { useDebounced } from "./hooks"
 
 export interface StudioAdapter {
@@ -89,6 +94,8 @@ export function useStudioComponents(adapter: StudioAdapter) {
     () => ({
       ...adapter.components,
       img: withAssetResolution(adapter.components.img ?? "img"),
+      video: StudioVideo,
+      source: StudioSource,
     }),
     [adapter],
   )

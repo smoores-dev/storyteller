@@ -16,7 +16,7 @@ import { computeLineDiff } from "../diff/lines"
 import { parseDocument, titleOf, withFrontmatter } from "../frontmatter"
 import {
   customDestination,
-  imageDestinations,
+  mediaDestinations,
   relativeUrl,
   suggestImageName,
 } from "../images/naming"
@@ -209,7 +209,7 @@ describe("image naming", () => {
   })
 
   it("computes destinations and markdown urls", () => {
-    const [beside, fixed] = imageDestinations(
+    const [beside, fixed] = mediaDestinations(
       config,
       "docs/managing/aligning.md",
       "x.png",
