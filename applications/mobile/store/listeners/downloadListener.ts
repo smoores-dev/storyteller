@@ -17,9 +17,15 @@ import { AppState, Platform } from "react-native"
 
 import { getBook, removeBookDownloads } from "@/database/books"
 import { db, rawDb } from "@/database/db"
+import { getPreference } from "@/database/preferences"
 import { type DB } from "@/database/schema"
 import { getServer } from "@/database/servers"
 import { describeError } from "@/describeError"
+import {
+  confirmDownloadNotifications,
+  hasNotificationPermission,
+  requestNotificationPermission,
+} from "@/lib/notificationPermission"
 import { logger } from "@/logger"
 import {
   type ReadiumManifest,
@@ -47,10 +53,6 @@ import { type UUID, randomUUID } from "@/uuid"
 
 import { createDownloadProgressHandler } from "./downloadProgress"
 import { startAppListening } from "./listenerMiddleware"
-
-// Android runs each download as a user-initiated data transfer job, which keeps
-// going while the app is in the background but must show a notification.
-setConfig({ showNotificationsEnabled: true })
 
 type DownloadFormat = "ebook" | "audiobook" | "readaloud"
 
@@ -194,6 +196,50 @@ const queue = {
   restored: null as RestoredTask | null,
 }
 
+let askingForNotificationPermission = false
+
+startAppListening({
+  matcher: localApi.endpoints.downloadBook.matchPending,
+  effect: async (_action, listenerApi) => {
+    if (Platform.OS !== "android") return
+    if (askingForNotificationPermission) return
+
+    askingForNotificationPermission = true
+    try {
+      if ((await getPreference("downloadNotifications")) !== null) return
+
+      let enabled = await hasNotificationPermission()
+      if (!enabled && (await confirmDownloadNotifications())) {
+        enabled = (await requestNotificationPermission()) === "granted"
+      }
+
+      await listenerApi
+        .dispatch(
+          localApi.endpoints.updateGlobalPreference.initiate({
+            name: "downloadNotifications",
+            value: enabled,
+          }),
+        )
+        .unwrap()
+    } catch (e) {
+      logger.error(`Failed to request notification permission`)
+      logger.error(describeError(e))
+    } finally {
+      askingForNotificationPermission = false
+    }
+  },
+})
+
+startAppListening({
+  matcher: localApi.endpoints.updateGlobalPreference.matchPending,
+  effect: (action) => {
+    const { name, value } = action.meta.arg.originalArgs
+    if (name !== "downloadNotifications") return
+
+    setConfig({ showNotificationsEnabled: value !== false })
+  },
+})
+
 // Cancelling a download stops its transfer, whether it is running or was
 // restored at launch and the queue hasn't picked it up yet.
 startAppListening({
@@ -221,6 +267,14 @@ startAppListening({
   actionCreator: databaseReady,
   effect: async (_action, listenerApi) => {
     listenerApi.unsubscribe()
+
+    // Android runs each download as a user-initiated data transfer job, which
+    // keeps going while the app is in the background but must show a
+    // notification.
+    setConfig({
+      showNotificationsEnabled:
+        (await getPreference("downloadNotifications")) !== false,
+    })
 
     // Listen for requests before looking at the queue, so a request made while
     // it looks isn't missed.
