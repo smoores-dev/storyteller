@@ -47,16 +47,15 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -527,26 +526,26 @@ private fun ExpandedPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TransportButton(
-                            icon = Icons.Filled.SkipPrevious,
+                            icon = Icons.Outlined.SkipPrevious,
                             contentDescription = "Restart or previous chapter",
                             size = 44.dp,
-                            iconSize = 22.dp,
+                            iconSize = 34.dp,
                             palette = palette,
                             onClick = { readerControl("prevChapter", 0.0, "") },
                         )
                         TransportButton(
-                            icon = Icons.AutoMirrored.Filled.RotateLeft,
+                            icon = Icons.Outlined.Replay,
                             contentDescription = "Previous sentence",
                             size = 54.dp,
-                            iconSize = 28.dp,
+                            iconSize = 34.dp,
                             palette = palette,
                             onClick = { readerControl("prevSentence", 0.0, "") },
                         )
                         TransportButton(
                             icon = if (readerState?.isPlaying == true) {
-                                Icons.Filled.Pause
+                                Icons.Outlined.PauseCircleOutline
                             } else {
-                                Icons.Filled.PlayArrow
+                                Icons.Outlined.PlayCircleOutline
                             },
                             contentDescription = if (readerState?.isPlaying == true) {
                                 "Pause"
@@ -554,24 +553,24 @@ private fun ExpandedPlayer(
                                 "Play"
                             },
                             size = 72.dp,
-                            iconSize = 34.dp,
+                            iconSize = 42.dp,
                             palette = palette,
-                            primary = true,
                             onClick = { readerControl("togglePlayPause", 0.0, "") },
                         )
                         TransportButton(
-                            icon = Icons.AutoMirrored.Filled.RotateRight,
+                            icon = Icons.Outlined.Replay,
+                            mirrored = true,
                             contentDescription = "Next sentence",
                             size = 54.dp,
-                            iconSize = 28.dp,
+                            iconSize = 34.dp,
                             palette = palette,
                             onClick = { readerControl("nextSentence", 0.0, "") },
                         )
                         TransportButton(
-                            icon = Icons.Filled.SkipNext,
+                            icon = Icons.Outlined.SkipNext,
                             contentDescription = "Next chapter",
                             size = 44.dp,
-                            iconSize = 22.dp,
+                            iconSize = 34.dp,
                             palette = palette,
                             onClick = { readerControl("nextChapter", 0.0, "") },
                         )

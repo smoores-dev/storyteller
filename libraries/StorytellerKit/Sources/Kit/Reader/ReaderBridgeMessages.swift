@@ -127,6 +127,7 @@ struct ReaderPresentation: Encodable {
     let playing: Bool
     let highlight: Bool
     let follow: Bool
+    var suppressSelection: Bool = false
     let anchor: ReaderPlayhead?
 }
 

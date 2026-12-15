@@ -41,6 +41,7 @@ internal enum class LibraryCategoryKind(val label: String) {
     Narrators("Narrators"),
     Tags("Tags"),
     Collections("Collections"),
+    Shelves("Shelves"),
     Years("Publication Years"),
     Ratings("User Ratings");
 
@@ -50,7 +51,7 @@ internal enum class LibraryCategoryKind(val label: String) {
             Authors -> Icons.Filled.People
             Narrators -> Icons.Filled.Mic
             Tags -> Icons.Filled.Tag
-            Collections -> Icons.Filled.CollectionsBookmark
+            Collections, Shelves -> Icons.Filled.CollectionsBookmark
             Years -> Icons.Filled.CalendarMonth
             Ratings -> Icons.Filled.Star
         }
@@ -61,6 +62,7 @@ internal enum class LibraryCategoryKind(val label: String) {
         Narrators -> book.narrators.ifEmpty { listOf(UNKNOWN_NARRATOR) }
         Tags -> book.tags
         Collections -> book.collections
+        Shelves -> emptyList()
         Years -> listOf(book.publicationYear.ifEmpty { UNKNOWN_VALUE })
         Ratings -> listOf(ratingFilterLabel(book.ratingFilterValue()))
     }
@@ -92,14 +94,16 @@ internal enum class LibraryCategoryKind(val label: String) {
     }
 }
 
-internal data class CategoryGroup(val name: String, val count: Int)
+internal data class CategoryGroup(val name: String, val count: Int, val id: String = name)
 
 @Composable
 internal fun CategoryBrowserScreen(
+    libraryGroups: Map<String, LibraryGroup>?,
+    shelfError: Boolean,
     kind: LibraryCategoryKind,
     group: String?,
     books: List<Book>,
-    select: (Book) -> Unit,
+    bookActions: BookTileActions,
     selectGroup: (String) -> Unit,
     coverRevision: Int,
     cover: suspend (Book, Boolean, Int, Int) -> Bitmap?,
@@ -107,12 +111,26 @@ internal fun CategoryBrowserScreen(
     modifier: Modifier = Modifier,
     viewOptions: LibraryViewOptions = LibraryViewOptions(),
 ) {
+    if (shelfError && libraryGroups.isNullOrEmpty()) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Could not load shelves. Refresh your library to try again.")
+        }
+        return
+    }
     if (group != null) {
-        val groupBooks = remember(books, kind, group) { kind.booksIn(group, books) }
+        val groupBooks = remember(books, kind, group, libraryGroups) {
+            libraryGroups?.get(group)?.books ?: kind.booksIn(group, books)
+        }
+        if (groupBooks.isEmpty()) {
+            Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No books here yet.")
+            }
+            return
+        }
         Box(modifier.fillMaxSize()) {
             BookGrid(
                 books = groupBooks,
-                select = select,
+                bookActions = bookActions,
                 coverRevision = coverRevision,
                 cover = cover,
                 cachedCover = cachedCover,
@@ -122,7 +140,10 @@ internal fun CategoryBrowserScreen(
         return
     }
 
-    val groups = remember(books, kind) {
+    val groups = remember(books, kind, libraryGroups) {
+        if (libraryGroups != null) return@remember libraryGroups.map { (id, group) ->
+            CategoryGroup(group.name, group.books.size, id)
+        }
         val counts = mutableMapOf<String, Int>()
         books.forEach { book ->
             kind.groupValues(book).toSet().forEach { name ->
@@ -137,7 +158,8 @@ internal fun CategoryBrowserScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Nothing here yet", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Books with ${kind.label.lowercase()} metadata will appear here.",
+                    if (kind == LibraryCategoryKind.Shelves) "Your shelves will appear here."
+                    else "Books with ${kind.label.lowercase()} metadata will appear here.",
                     modifier = Modifier.padding(top = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -147,12 +169,12 @@ internal fun CategoryBrowserScreen(
     }
 
     LazyColumn(modifier.fillMaxSize()) {
-        items(groups, key = CategoryGroup::name) { entry ->
+        items(groups, key = CategoryGroup::id) { entry ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { selectGroup(entry.name) }
+                    .clickable { selectGroup(entry.id) }
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Icon(

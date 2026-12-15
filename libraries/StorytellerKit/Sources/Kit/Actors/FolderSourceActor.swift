@@ -441,7 +441,7 @@ public actor FolderSourceActor: BookSourceActor {
         activeFolderAccessDidStart = resolved.didStartAccessing
     }
 
-    public func updateStatus(forBooks bookIds: [String], to status: BookStatus) async -> Bool {
+    public func updateStatus(forBooks bookIds: [String], to status: BookStatus?) async -> Bool {
         guard !bookIds.isEmpty else { return false }
         do {
             let resolved = try await resolvedFolderURL()
@@ -1022,7 +1022,7 @@ public actor FolderSourceActor: BookSourceActor {
             series: preferredMetadata?.series,
             tags: preferredMetadata?.tags,
             collections: preferredMetadata?.collections,
-            status: previous?.status ?? preferredMetadata?.status,
+            status: previous != nil ? previous?.status : preferredMetadata?.status,
             position: previous?.position ?? preferredMetadata?.position,
             rating: previous?.rating ?? preferredMetadata?.rating,
             mediaIDs: mediaIDs,

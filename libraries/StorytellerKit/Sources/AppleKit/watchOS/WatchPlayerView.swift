@@ -210,7 +210,7 @@ private struct AudioControlsPage: View {
             Button {
                 viewModel.playPause()
             } label: {
-                Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: viewModel.isPlaying ? "pause.circle" : "play.circle")
                     .font(.system(size: 26))
             }
             .buttonStyle(.plain)

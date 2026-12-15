@@ -62,6 +62,36 @@ private actor CoverLoadLimiter {
     }
 }
 
+@MainActor
+final class CoverLoadPools {
+    private let disk = CoverLoadLimiter(limit: 12)
+    private let networkLimit: Int
+    private var servers: [BookSourceID: CoverLoadLimiter] = [:]
+
+    init(networkLimit: Int = 12) {
+        self.networkLimit = networkLimit
+    }
+
+    func load<Result: Sendable>(
+        sourceID: BookSourceID,
+        cached: () async -> Result?,
+        fetch: () async -> Result,
+    ) async -> Result? {
+        guard await disk.acquire() else { return nil }
+        let hit = await cached()
+        await disk.release()
+        if let hit { return hit }
+
+        if servers[sourceID] == nil {
+            servers[sourceID] = CoverLoadLimiter(limit: networkLimit)
+        }
+        guard let network = servers[sourceID], await network.acquire() else { return nil }
+        let result = Task.isCancelled ? nil : await fetch()
+        await network.release()
+        return result
+    }
+}
+
 private final class SendableCGImage: @unchecked Sendable {
     let image: CGImage
 
@@ -333,7 +363,7 @@ public final class MediaViewModel {
         [CoverKey: (item: BookMetadata, variant: CoverVariant)] = [:]
     @ObservationIgnored private var coverTasks: [CoverKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var uncancellableCoverKeys: Set<CoverKey> = []
-    @ObservationIgnored private let coverLoadLimiter = CoverLoadLimiter(limit: 12)
+    @ObservationIgnored private let coverLoadPools = CoverLoadPools()
     @ObservationIgnored private var pendingCoverRequests: [CoverKey: PendingCoverRequest] = [:]
     @ObservationIgnored private var coverRequestFlushTask: Task<Void, Never>?
     @ObservationIgnored private var coverRequestSequence = 0
@@ -433,6 +463,7 @@ public final class MediaViewModel {
                     "[MediaViewModel] StorytellerActor notify: connectionStatus=\(status), lastNetworkOpSucceeded=\(String(describing: networkOp))"
                 )
                 if status == .connected {
+                    self.retrySkippedCoverLoads()
                     let statuses = await BookServiceActor.shared.getAvailableStatuses()
                     if statuses != self.availableStatuses {
                         self.availableStatuses = statuses
@@ -441,7 +472,6 @@ public final class MediaViewModel {
                         for: self.library.bookMetaData,
                         retryEmpty: true,
                     )
-                    self.retrySkippedCoverLoads()
                 }
             }
         }
@@ -1288,6 +1318,15 @@ public final class MediaViewModel {
         #endif
     }
 
+    public func collectionName(for key: String) -> String? {
+        for book in library.bookMetaData {
+            if let match = book.collections?.first(where: { $0.libraryID(sourceID: book.sourceID) == key }) {
+                return match.name
+            }
+        }
+        return nil
+    }
+
     public func booksByCollection(for kind: MediaKind) -> [(
         collection: BookCollectionSummary?, books: [BookMetadata]
     )] {
@@ -1312,7 +1351,7 @@ public final class MediaViewModel {
         for book in allBooks {
             if let collectionsList = book.collections {
                 for collection in collectionsList {
-                    let key = Self.normalizedCategoryKey(collection.name)
+                    let key = collection.libraryID(sourceID: book.sourceID)
                     if var existing = collectionMap[key] {
                         if existing.collection?.uuid == nil, collection.uuid != nil {
                             existing.collection = collection
@@ -2325,57 +2364,25 @@ public final class MediaViewModel {
             return
         }
 
-        let isConnected = connectionStatus(forSourceID: item.sourceID) == .connected
-        let limiter = coverLoadLimiter
+        let pools = coverLoadPools
         recordCoverTrace("start", source: debugSource)
-        debugCoverLog(
-            debugSource,
-            "start task connected=\(isConnected)",
-            item: item,
-            variant: variant,
-        )
-
         coverTasks[key] = Task { [weak self] in
-            guard await limiter.acquire() else {
-                await MainActor.run {
-                    self?.recordCoverTrace("limiterCancelled", source: debugSource)
-                    self?.debugCoverLog(
-                        debugSource,
-                        "limiter acquire cancelled",
-                        item: item,
-                        variant: variant,
-                    )
-                    self?.coverTasks[key] = nil
-                }
-                return
-            }
-            defer {
-                Task {
-                    await limiter.release()
-                }
-            }
-            guard let self else { return }
-
-            self.uncancellableCoverKeys.insert(key)
             let loadStarted = CFAbsoluteTimeGetCurrent()
-            let result = await Task.detached(priority: .utility) {
-                await Self.loadCoverOffMain(item: item, variant: variant, isConnected: isConnected)
-            }.value
-            let loadElapsed = (CFAbsoluteTimeGetCurrent() - loadStarted) * 1000
-
-            guard !Task.isCancelled else {
-                self.recordCoverTrace("cancelledAfterResult", source: debugSource)
-                self.debugCoverLog(
-                    debugSource,
-                    "task cancelled after result loadMs=\(String(format: "%.1f", loadElapsed))",
-                    item: item,
-                    variant: variant,
-                )
-                self.coverTasks[key] = nil
-                self.uncancellableCoverKeys.remove(key)
-                return
+            let result: CoverLoadResult? = await pools.load(sourceID: item.sourceID) {
+                let cached = await Task.detached(priority: .utility) {
+                    await Self.loadCoverOffMain(item: item, variant: variant, isConnected: false)
+                }.value
+                if case .skipped = cached { return nil }
+                return cached
+            } fetch: {
+                guard self != nil, !Task.isCancelled else { return .skipped }
+                self?.uncancellableCoverKeys.insert(key)
+                return await Task.detached(priority: .utility) {
+                    await Self.loadCoverOffMain(item: item, variant: variant, isConnected: true)
+                }.value
             }
-
+            guard let self, let result, !Task.isCancelled else { return }
+            let loadElapsed = (CFAbsoluteTimeGetCurrent() - loadStarted) * 1000
             self.recordCoverTrace("enqueue", source: debugSource)
             self.debugCoverLog(
                 debugSource,
@@ -2439,9 +2446,9 @@ public final class MediaViewModel {
 
     private func retrySkippedCoverLoads() {
         guard !skippedCoverRetries.isEmpty else { return }
-        let retries = skippedCoverRetries
-        skippedCoverRetries.removeAll()
-        for entry in retries.values {
+        for (key, entry) in skippedCoverRetries {
+            guard connectionStatus(forSourceID: entry.item.sourceID) == .connected else { continue }
+            skippedCoverRetries.removeValue(forKey: key)
             ensureCoverLoaded(for: entry.item, variant: entry.variant)
         }
     }
@@ -2651,6 +2658,10 @@ public final class MediaViewModel {
             allowNetwork: true,
             policy: .forceRefresh,
         )
+        if case .skippedOffline = response {
+            if !hadExistingImage { skippedCoverRetries[key] = (item, variant) }
+            return
+        }
         var cover: BookCover?
         if case .fetched(let fetched) = response {
             cover = fetched

@@ -51,6 +51,8 @@ public enum SidebarContentKind: Hashable, Sendable {
     case statusView(MediaKind)
     case sourceView(MediaKind)
     case bookReports
+    case staticShelves
+    case staticShelfDetail(sourceID: String, uuid: String)
     case smartShelves
     case smartShelfDetail(UUID)
     case placeholder(title: String)
@@ -87,6 +89,10 @@ public enum SidebarContentKind: Hashable, Sendable {
                 return "sourceView.\(kind.rawValue)"
             case .bookReports:
                 return "bookReports"
+            case .staticShelfDetail(let sourceID, let uuid):
+                return "staticShelfDetail.\(sourceID).\(uuid)"
+            case .staticShelves:
+                return "staticShelves"
             case .smartShelves:
                 return "smartShelves"
             case .smartShelfDetail(let id):
@@ -113,7 +119,7 @@ public enum MetadataLinkTarget: Hashable, Sendable {
     case publicationYear(String)
     case status(String)
     case tag(String)
-    case collection(String)
+    case collection(String, id: String)
     case rating(String)
 }
 
@@ -122,7 +128,7 @@ extension MetadataLinkTarget {
         switch self {
             case .author(let value), .series(let value), .narrator(let value),
                 .translator(let value), .publicationYear(let value), .status(let value),
-                .tag(let value), .collection(let value), .rating(let value):
+                .tag(let value), .collection(let value, _), .rating(let value):
                 return value
         }
     }
@@ -174,7 +180,7 @@ extension MetadataLinkTarget {
             case .publicationYear(let value): config.publicationYearFilter = value
             case .status(let value): config.statusFilter = value
             case .tag(let value): config.tagFilter = value
-            case .collection(let value): config.collectionFilter = value
+            case .collection(_, let id): config.collectionFilter = id
             case .rating(let value): config.ratingFilter = value
         }
         return config
@@ -353,16 +359,16 @@ public enum LibrarySidebarDefaults {
                 name: "Collections",
                 items: [
                     SidebarItemDescription(
-                        name: "Server Collections",
+                        name: "Collections",
                         systemImage: "rectangle.stack",
                         badge: -1,
                         content: .collectionsView(.ebook),
                     ),
                     SidebarItemDescription(
-                        name: "Smart Shelves",
-                        systemImage: "sparkles.rectangle.stack",
+                        name: "Shelves",
+                        systemImage: "rectangle.stack",
                         badge: -1,
-                        content: .smartShelves,
+                        content: .staticShelves,
                     ),
                 ],
             ),

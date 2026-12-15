@@ -5,15 +5,29 @@ private struct LibraryNavigationSidebarVisibleKey: EnvironmentKey {
     static let defaultValue = true
 }
 
+#if os(macOS)
+struct StaticShelfLinkAction {
+    let navigate: @MainActor (SidebarItemDescription) -> Void
+
+    @MainActor
+    func callAsFunction(_ shelf: UserShelf, sourceID: BookSourceID) {
+        navigate(SidebarItemDescription(
+            name: shelf.name, systemImage: "rectangle.stack", badge: -1,
+            content: .staticShelfDetail(sourceID: sourceID, uuid: shelf.uuid),
+        ))
+    }
+}
+#endif
+
 extension EnvironmentValues {
+    #if os(macOS)
+    @Entry var openStaticShelf: StaticShelfLinkAction?
+    #endif
+
     var libraryNavigationSidebarVisible: Bool {
         get { self[LibraryNavigationSidebarVisibleKey.self] }
         set { self[LibraryNavigationSidebarVisibleKey.self] = newValue }
     }
-}
-
-extension Notification.Name {
-    static let openSmartShelves = Notification.Name("openSmartShelves")
 }
 
 public struct LibraryView: View {
@@ -82,6 +96,7 @@ public struct LibraryView: View {
                     }
                 }
                 #if os(macOS)
+                .environment(\.openStaticShelf, StaticShelfLinkAction(navigate: navigateToMetadataItem))
                 .environment(\.contentSearchText, $searchText)
                 .environment(\.contentSearchFocus, $isSearchFocused)
                 .tint(
@@ -133,15 +148,8 @@ public struct LibraryView: View {
                     metadataNavStack.removeAll()
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .openSmartShelves)) { _ in
-                selectedItem = SidebarItemDescription(
-                    name: "Smart Shelves",
-                    systemImage: "sparkles.rectangle.stack",
-                    badge: -1,
-                    content: .smartShelves,
-                )
-            }
             #if os(iOS)
+            .tint(Color(hex: mediaViewModel.cachedConfig.library.accentColorHex) ?? .storytellerOrange)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -251,17 +259,7 @@ public struct LibraryView: View {
                     isPendingInfoFallbackTarget: isRootAllBooksGrid(configuration),
                 )
                 .id(identity)
-                .toolbar {
-                    ToolbarItem(placement: .navigation) {
-                        if !metadataNavStack.isEmpty {
-                            Button {
-                                popMetadataNavStack()
-                            } label: {
-                                Label("Back", systemImage: "chevron.left")
-                            }
-                        }
-                    }
-                }
+                .toolbar { metadataBackButton }
             case .seriesView(let mediaKind):
                 #if os(iOS)
                 SeriesView(
@@ -278,7 +276,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .authorView(let mediaKind):
@@ -297,7 +294,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .narratorView(let mediaKind):
@@ -316,7 +312,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .translatorView(let mediaKind):
@@ -335,7 +330,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .publicationYearView(let mediaKind):
@@ -354,7 +348,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .ratingView(let mediaKind):
@@ -373,7 +366,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .statusView(let mediaKind):
@@ -392,7 +384,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .tagView(let mediaKind):
@@ -411,7 +402,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .collectionsView(let mediaKind):
@@ -430,7 +420,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .sourceView(let mediaKind):
@@ -449,7 +438,6 @@ public struct LibraryView: View {
                     sidebarSections: sections,
                     selectedSidebarItem: selectedItem,
                     showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
                 )
                 #endif
             case .bookReports:
@@ -490,33 +478,12 @@ public struct LibraryView: View {
                         : "Use Add Book to add files to this source.",
                 )
                 .id(item.content.stableIdentifier)
-            case .smartShelves:
-                #if os(iOS)
-                SmartShelvesView(
-                    searchText: $searchText,
-                    sidebarSections: sections,
-                    selectedSidebarItem: selectedItem,
-                    showSettings: $showSettings,
-                )
-                #else
-                SmartShelvesView(
-                    searchText: searchText,
-                    sidebarSections: sections,
-                    selectedSidebarItem: selectedItem,
-                    showSettings: $showSettings,
-                    onEditMetadata: handleEditMetadata,
-                )
-                #endif
-            case .smartShelfDetail(let shelfId):
-                if let shelf = mediaViewModel.smartShelves.first(where: { $0.id == shelfId }) {
-                    let books = mediaViewModel.booksForShelf(shelf)
-                    SmartShelfDetailView(
-                        shelf: shelf,
-                        books: books,
-                        searchText: searchText,
-                        viewOptionsKey: "smartShelfDetail.\(shelfId)",
-                    )
-                }
+            case .staticShelfDetail(let sourceID, let uuid):
+                StaticShelfPinnedView(sourceID: sourceID, uuid: uuid)
+                    .id(item.content.stableIdentifier)
+                    .toolbar { metadataBackButton }
+            case .staticShelves, .smartShelves, .smartShelfDetail:
+                StaticShelvesView()
             case .placeholder(let title):
                 PlaceholderDetailView(title: title)
                     .border(.yellow)
@@ -568,16 +535,33 @@ public struct LibraryView: View {
             preferredTileWidth: 120,
             minimumTileWidth: 50,
         )
+        navigateToMetadataItem(
+            SidebarItemDescription(
+                name: config.title,
+                systemImage: target.systemImage,
+                badge: -1,
+                content: .mediaGrid(config),
+            )
+        )
+    }
+
+    private func navigateToMetadataItem(_ destination: SidebarItemDescription) {
+        guard selectedItem?.content != destination.content else { return }
         if let current = selectedItem {
             metadataNavStack.append(current)
         }
         isMetadataLinkNavigation = true
-        selectedItem = SidebarItemDescription(
-            name: config.title,
-            systemImage: target.systemImage,
-            badge: -1,
-            content: .mediaGrid(config),
-        )
+        selectedItem = destination
+    }
+
+    private var metadataBackButton: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            if !metadataNavStack.isEmpty {
+                Button(action: popMetadataNavStack) {
+                    Label("Back", systemImage: "chevron.left")
+                }
+            }
+        }
     }
 
     #if os(macOS)

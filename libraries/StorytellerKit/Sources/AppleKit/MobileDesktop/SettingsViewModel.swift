@@ -248,7 +248,7 @@ public final class SettingsViewModel {
         defaultPlaybackSpeed = config.playback.defaultPlaybackSpeed
         defaultVolume = config.playback.defaultVolume
         statsExpanded = config.playback.statsExpanded
-        freeBrowseMode = config.playback.freeBrowseMode
+        freeBrowseMode = "never"
         readaloudHighlightVisibility = config.playback.readaloudHighlightVisibility
         doubleTapPlay = config.playback.doubleTapPlay
         automaticRewindEnabled = config.playback.automaticRewindEnabled
@@ -388,7 +388,9 @@ public final class SettingsViewModel {
     }
 
     public func activeThemeId(for colorScheme: ColorScheme) -> String {
-        colorScheme == .dark ? selectedDarkThemeId : selectedLightThemeId
+        let mode = UserDefaults.standard.string(forKey: "ReaderThemeMode") ?? "device"
+        let dark = mode == "dark" || (mode == "device" && colorScheme == .dark)
+        return dark ? selectedDarkThemeId : selectedLightThemeId
     }
 
     public func applyActiveTheme(for colorScheme: ColorScheme) {
@@ -675,8 +677,8 @@ public final class SettingsViewModel {
     private var miniPlayerExtraSlotsValue: [PlayerComplication]? { miniPlayerExtraSlots }
     private var tabBarSlot1Value: String { tabBarSlot1 }
     private var tabBarSlot2Value: String { tabBarSlot2 }
-    private var tapToPlayPreferredPlayerValue: Bool { tapToPlayPreferredPlayer }
-    private var preferAudioOverEbookValue: Bool { preferAudioOverEbook }
+    private var tapToPlayPreferredPlayerValue: Bool? { tapToPlayPreferredPlayer }
+    private var preferAudioOverEbookValue: Bool? { preferAudioOverEbook }
     #else
     private var alwaysShowMiniPlayerValue: Bool { kDefaultAlwaysShowMiniPlayer }
     private var showMiniPlayerStatsValue: Bool { kDefaultShowMiniPlayerStats }
@@ -693,8 +695,8 @@ public final class SettingsViewModel {
     private var miniPlayerExtraSlotsValue: [PlayerComplication]? { nil }
     private var tabBarSlot1Value: String { kDefaultTabBarSlot1 }
     private var tabBarSlot2Value: String { kDefaultTabBarSlot2 }
-    private var tapToPlayPreferredPlayerValue: Bool { kDefaultTapToPlayPreferredPlayer }
-    private var preferAudioOverEbookValue: Bool { kDefaultPreferAudioOverEbook }
+    private var tapToPlayPreferredPlayerValue: Bool? { nil }
+    private var preferAudioOverEbookValue: Bool? { nil }
     #endif
 
     private func uniqueCopyName(for baseName: String, existing: [String]) -> String {

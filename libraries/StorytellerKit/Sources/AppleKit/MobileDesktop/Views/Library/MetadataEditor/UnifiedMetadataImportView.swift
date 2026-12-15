@@ -310,6 +310,8 @@ struct UnifiedMetadataImportView: View {
                         scalarRow(field)
                         Divider()
                     }
+                    communityRatingsPicker
+                    Divider()
                     identifiersRow
                     Divider()
                     tagsRow
@@ -327,10 +329,59 @@ struct UnifiedMetadataImportView: View {
             ForEach(UnifiedMetadataImportViewModel.scalarFields, id: \.self) { field in
                 compactFieldCard(field)
             }
+            communityRatingsPicker
             compactIdentifiersCard
             compactTagsCard
         }
         .padding(12)
+    }
+
+    private var communityRatingsPicker: some View {
+        Group {
+            if isCompactIOS {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Community ratings").font(.subheadline.weight(.medium))
+                    ForEach(viewModel.visibleColumns) { column in
+                        communityRatingChoice(column)
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    Text("Community ratings")
+                        .font(.callout.weight(.medium))
+                        .frame(width: labelWidth, alignment: .leading)
+                    ForEach(viewModel.visibleColumns) { column in
+                        communityRatingChoice(column)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func communityRatingChoice(_ column: UnifiedMetadataImportViewModel.Column) -> some View {
+        if column == .current {
+            if (currentBook.originalMetadata.externalData ?? []).contains(where: { $0.displayValue != nil }) {
+                CommunityRatingLinks(book: currentBook.originalMetadata)
+            } else {
+                Text("None").font(.caption).foregroundStyle(.secondary)
+            }
+        } else if let rating = viewModel.communityRatingImport(for: column) {
+            Toggle("\(rating.sourceName) \(UserBookRating.format(rating.rating))", isOn: Binding(
+                get: { viewModel.selectedRatingColumns.contains(column) },
+                set: { enabled in
+                    if enabled { viewModel.selectedRatingColumns.insert(column) }
+                    else { viewModel.selectedRatingColumns.remove(column) }
+                }
+            ))
+            .help("Import this community rating without changing your personal rating")
+        } else {
+            Text(viewModel.hasCandidate(column) ? "No rating" : "Select a match first")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     private var compactSelectAllBar: some View {

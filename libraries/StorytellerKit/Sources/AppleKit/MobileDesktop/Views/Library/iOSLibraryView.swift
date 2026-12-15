@@ -13,6 +13,7 @@ public enum ConfigurableTab: String, CaseIterable, Identifiable {
     case narrators
     case tags
     case collections
+    case staticShelves
     case downloaded
     case translators
     case publicationYears
@@ -28,6 +29,7 @@ public enum ConfigurableTab: String, CaseIterable, Identifiable {
             case .authors: "Authors"
             case .narrators: "Narrators"
             case .tags: "Tags"
+            case .staticShelves: "Shelves"
             case .collections: "Collections"
             case .downloaded: "Downloaded"
             case .translators: "Translators"
@@ -44,6 +46,7 @@ public enum ConfigurableTab: String, CaseIterable, Identifiable {
             case .authors: "person.2.fill"
             case .narrators: "mic.fill"
             case .tags: "tag.fill"
+            case .staticShelves: "rectangle.stack"
             case .collections: "rectangle.stack"
             case .downloaded: "arrow.down.circle.fill"
             case .translators: "character.book.closed.fill"
@@ -58,6 +61,7 @@ public struct iOSLibraryView: View {
     @State private var searchText: String = ""
     @State private var selectedTab: Tab = .home
     @State private var showSettings = false
+    @State private var showAccountSettings = false
     @State private var showOfflineSheet = false
     @State private var sections: [SidebarSectionDescription] = LibrarySidebarDefaults.getSections()
     @State private var selectedItem: SidebarItemDescription? = nil
@@ -160,7 +164,6 @@ public struct iOSLibraryView: View {
                 }
                 .tag(Tab.more)
         }
-        .environment(\.editMetadataAction, handleEditMetadata)
         .id("\(settingsViewModel.tabBarSlot1)-\(settingsViewModel.tabBarSlot2)")
         .onChange(of: selectedTab) { _, _ in
             searchText = ""
@@ -206,18 +209,10 @@ public struct iOSLibraryView: View {
             }
         }
         .sheet(isPresented: $showSettings) {
-            NavigationStack {
-                SettingsView()
-                    .navigationTitle("Settings")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") {
-                                showSettings = false
-                            }
-                        }
-                    }
-            }
+            SettingsView()
+        }
+        .sheet(isPresented: $showAccountSettings) {
+            SettingsView(openAccounts: true)
         }
         .sheet(isPresented: $showOfflineSheet) {
             OfflineStatusSheet(
@@ -240,7 +235,7 @@ public struct iOSLibraryView: View {
                 },
                 onGoToSettings: {
                     showOfflineSheet = false
-                    showSettings = true
+                    showAccountSettings = true
                 },
             )
             .presentationDetents([.medium])
@@ -293,6 +288,7 @@ public struct iOSLibraryView: View {
         } message: {
             Text(metadataPermissionErrorMessage)
         }
+        .tint(Color(hex: settingsViewModel.accentColorHex) ?? .storytellerOrange)
     }
 
     private func closeMetadataEditor() {
@@ -372,6 +368,11 @@ public struct iOSLibraryView: View {
                 narratorsTabContent
             case .tags:
                 tagsTabContent
+            case .staticShelves:
+                NavigationStack {
+                    StaticShelvesView()
+                        .iOSLibraryToolbar(showSettings: $showSettings, showOfflineSheet: $showOfflineSheet)
+                }
             case .collections:
                 collectionsTabContent
             case .downloaded:
@@ -598,6 +599,7 @@ struct MoreMenuView: View {
         case narrators
         case tags
         case collections
+        case staticShelves
         case sources
         case downloaded
         case translators
@@ -648,6 +650,11 @@ struct MoreMenuView: View {
                 if !isExcluded(.tags) {
                     NavigationLink(value: MoreDestination.tags) {
                         Label("Tags", systemImage: "tag.fill")
+                    }
+                }
+                if !isExcluded(.staticShelves) {
+                    NavigationLink(value: MoreDestination.staticShelves) {
+                        Label("Shelves", systemImage: "rectangle.stack")
                     }
                 }
                 if !isExcluded(.collections) {
@@ -806,6 +813,9 @@ struct MoreMenuView: View {
                         showSettings: $showSettings,
                         showOfflineSheet: $showOfflineSheet,
                     )
+                case .staticShelves:
+                    StaticShelvesView()
+                        .iOSLibraryToolbar(showSettings: $showSettings, showOfflineSheet: $showOfflineSheet)
                 case .collections:
                     MoreCollectionsView(
                         searchText: $searchText,
@@ -944,7 +954,7 @@ struct CollectionsListView: View {
                 .padding(.bottom, 40)
             }
         }
-        .navigationTitle("Server Collections")
+        .navigationTitle("Collections")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -976,7 +986,7 @@ struct CollectionsListView: View {
                 .font(.title)
                 .foregroundStyle(.secondary)
             Text(
-                "Books in collections will appear here. Create collections on Storyteller to organize your library."
+                "Books in collections will appear here."
             )
             .font(.body)
             .foregroundStyle(.tertiary)
@@ -1537,7 +1547,7 @@ struct LibraryNavigationDestinations: ViewModifier {
                     viewOptionsKey: "collectionsView.ebook",
                     tagFilter: nil,
                     seriesFilter: nil,
-                    collectionFilter: collection.name,
+                    collectionFilter: collection.id,
                     statusFilter: nil,
                     defaultSort: "titleAZ",
                     preferredTileWidth: 110,
@@ -2141,7 +2151,8 @@ struct MoreCollectionsView: View {
         let groups = mediaViewModel.booksByCollection(for: .ebook)
         return filterGroups(groups).map { group in
             let name = group.collection?.name ?? "Unknown Collection"
-            return CategoryGroup(id: name, name: name, books: group.books, pinId: nil)
+            let id = group.books.first.flatMap { group.collection?.libraryID(sourceID: $0.sourceID) } ?? name
+            return CategoryGroup(id: id, name: name, books: group.books, pinId: nil)
         }
     }
 
@@ -2234,7 +2245,7 @@ struct MoreCollectionsView: View {
 
     private var headerView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Server Collections").font(.storytellerTitle(size: 32))
+            Text("Collections").font(.storytellerTitle(size: 32))
             HStack {
                 CategoryViewOptionsMenu(
                     layoutStyle: Binding(

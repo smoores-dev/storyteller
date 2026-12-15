@@ -3,7 +3,8 @@ import SwiftUI
 
 struct ThemeEditorView: View {
     @Bindable var settingsVM: SettingsViewModel
-    let theme: ReaderTheme
+    @State private var theme: ReaderTheme
+    @State private var pendingTheme: ReaderTheme?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.readerPalette) private var readerPalette
@@ -19,7 +20,7 @@ struct ThemeEditorView: View {
         initialTab: ThemeEditorTab = .theme,
     ) {
         self.settingsVM = settingsVM
-        self.theme = theme
+        self._theme = State(initialValue: theme)
         self._draft = State(initialValue: theme)
         self._tab = State(initialValue: initialTab)
     }
@@ -32,9 +33,9 @@ struct ThemeEditorView: View {
             editorContent
                 .readerPaletteSurface(readerPalette)
                 .readerPaletteNavigationBar(readerPalette, colorScheme: colorScheme)
-                .navigationTitle(isBuiltInEdit ? theme.name : "Edit Theme")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    ToolbarItem(placement: .principal) { themeMenu }
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { cancelEditing() }
                     }
@@ -44,11 +45,14 @@ struct ThemeEditorView: View {
                 }
         }
         .onAppear {
+            guard originalFlatValues == nil else { return }
             captureOriginalValues()
             normalizeLegacyCoverValues()
+            theme = draft
         }
         #else
         VStack(spacing: 0) {
+            themeMenu.padding(.top, 10)
             editorContent
                 .frame(minWidth: 600, minHeight: 500)
             Divider()
@@ -62,10 +66,53 @@ struct ThemeEditorView: View {
             .padding(12)
         }
         .onAppear {
+            guard originalFlatValues == nil else { return }
             captureOriginalValues()
             normalizeLegacyCoverValues()
+            theme = draft
         }
         #endif
+    }
+
+    private var themeMenu: some View {
+        Menu {
+            ForEach(settingsVM.allThemes) { candidate in
+                Button {
+                    guard candidate.id != theme.id else { return }
+                    if draft == theme {
+                        switchTheme(to: candidate)
+                    } else {
+                        pendingTheme = candidate
+                    }
+                } label: {
+                    if candidate.id == theme.id {
+                        Label(candidate.name, systemImage: "checkmark")
+                    } else {
+                        Text(candidate.name)
+                    }
+                }
+            }
+        } label: {
+            Text(theme.name).lineLimit(1)
+            #if os(iOS)
+            Image(systemName: "chevron.down").font(.caption)
+            #endif
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        #if os(macOS)
+        .frame(maxWidth: 260)
+        #endif
+    }
+
+    private func switchTheme(to next: ReaderTheme) {
+        if draft != theme, settingsVM.activeThemeId(for: colorScheme) == theme.id {
+            restoreOriginalValues()
+        }
+        expandedPicker = nil
+        previewUserIndex = 0
+        draft = next
+        normalizeLegacyCoverValues()
+        theme = draft
     }
 
     private var editorContent: some View {
@@ -95,6 +142,13 @@ struct ThemeEditorView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
+        }
+        .alert("Discard changes to \(theme.name)?", isPresented: Binding(
+            get: { pendingTheme != nil },
+            set: { if !$0 { pendingTheme = nil } },
+        ), presenting: pendingTheme) { next in
+            Button("Discard and Switch", role: .destructive) { switchTheme(to: next) }
+            Button("Cancel", role: .cancel) {}
         }
         .onChange(of: draft) { _, newDraft in
             pushLivePreview(newDraft)
@@ -554,6 +608,11 @@ struct ThemeEditorView: View {
     }
 
     private func cancelEditing() {
+        restoreOriginalValues()
+        dismiss()
+    }
+
+    private func restoreOriginalValues() {
         if let snap = originalFlatValues {
             settingsVM.backgroundColor = snap.backgroundColor
             settingsVM.foregroundColor = snap.foregroundColor
@@ -583,7 +642,6 @@ struct ThemeEditorView: View {
             settingsVM.customCSS = snap.customCSS
             settingsVM.save()
         }
-        dismiss()
     }
 }
 

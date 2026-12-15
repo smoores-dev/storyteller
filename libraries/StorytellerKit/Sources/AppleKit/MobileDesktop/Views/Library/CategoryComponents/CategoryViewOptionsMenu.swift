@@ -63,10 +63,13 @@ struct CategoryViewOptionsMenu: View {
             Label("View Options", systemImage: LibraryBarIcon.viewOptions)
             #else
             Label("View Options", systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
             #endif
         }
         #if os(macOS)
         .libraryBarMenu()
+        .compactLibraryControl("View Options")
         #endif
     }
 }

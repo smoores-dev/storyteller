@@ -46,7 +46,7 @@ extension BookMetadata {
 
     public func matchesCollection(_ filter: String) -> Bool {
         guard let collections else { return false }
-        return collections.contains(where: { $0.uuid == filter || $0.name == filter })
+        return collections.contains(where: { $0.uuid == filter || $0.name == filter || $0.libraryID(sourceID: sourceID) == filter })
     }
 
     public func matchesPublicationYear(_ filter: String) -> Bool {

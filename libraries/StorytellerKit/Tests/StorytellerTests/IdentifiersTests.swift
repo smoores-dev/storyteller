@@ -142,7 +142,7 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
             == "https://libro.fm/audiobooks/9781427209764")
     #expect(
         book.displayIdentifiers[1].url?.absoluteString
-            == "https://www.audible.com/pd/B012BNY8RY")
+            == "https://www.audible.com/pd/A-Book-Audiobook/B012BNY8RY")
 }
 
 @Test func bookPayloadWithoutIdentifiersDecodesToEmptyList() throws {
@@ -311,7 +311,7 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
             .absoluteString == "https://www.amazon.com/dp/B00ABC1234")
     #expect(
         makeIdentifier(kind: "audible", name: "Audible ASIN", value: "B012BNY8RY").resolvedURL()?
-            .absoluteString == "https://www.audible.com/pd/B012BNY8RY")
+            .absoluteString == "https://www.audible.com/pd/Audiobook/B012BNY8RY")
     #expect(
         makeIdentifier(kind: "doi", name: "DOI", value: "10.1000/a b&c").resolvedURL()?
             .absoluteString == "https://doi.org/10.1000/a%20b&c")

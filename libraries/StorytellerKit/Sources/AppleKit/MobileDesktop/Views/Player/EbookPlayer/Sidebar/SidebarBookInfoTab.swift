@@ -10,6 +10,8 @@ struct SidebarBookInfoTab: View {
 
     @State private var attributedDescription: AttributedString?
 
+    @State private var shelfNames: [String] = []
+
     private var metadata: BookMetadata? {
         viewModel.bookData?.metadata
     }
@@ -28,6 +30,14 @@ struct SidebarBookInfoTab: View {
                 }
             }
             .padding(16)
+        }
+        .task(id: metadata?.id) {
+            shelfNames = []
+            guard let metadata, let shelves = try? await StaticShelfService.list(sourceID: metadata.sourceID),
+                !Task.isCancelled else { return }
+            shelfNames = shelves.filter { shelf in
+                shelf.books.contains { $0.bookUuid == metadata.uuid }
+            }.map(\.name)
         }
         .task(id: metadata?.description) {
             attributedDescription = nil
@@ -218,6 +228,9 @@ struct SidebarBookInfoTab: View {
         }
         if !sourceParts.isEmpty {
             rows.append(InfoRow(label: "Source", value: sourceParts.joined(separator: " - ")))
+        }
+        if !shelfNames.isEmpty {
+            rows.append(InfoRow(label: "Shelves", value: shelfNames.joined(separator: ", ")))
         }
         if let collections = metadata.collections, !collections.isEmpty {
             rows.append(

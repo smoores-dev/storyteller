@@ -150,6 +150,7 @@ extension ReadingSession {
             if let gesture = snapshot.gesture, gesture.active {
                 navigation.followTimer?.cancel()
                 if case .projection = navigation.pending?.purpose { navigation.pending = nil }
+                await paintAheadOfViewport(on: bridge)
                 return .deferred("User gesture owns the viewport")
             }
             if let gesture = snapshot.gesture, gesture.moved,
@@ -163,6 +164,7 @@ extension ReadingSession {
                     gesture.location,
                     snapshot: snapshot,
                     reason: .userFlippedPage,
+                    manualScroll: snapshot.location?.flow == "scrolled",
                 )
                 guard let target else {
                     return .deferred("Gesture destination needs valid geometry/audio")
@@ -179,6 +181,7 @@ extension ReadingSession {
                     return await settledResult()
                 }
             } else if let gesture = snapshot.gesture, !gesture.active {
+                if navigation.freeBrowseFromScroll { scheduleFreeBrowseCooldown() }
                 try await bridge.acknowledgeReading(
                     documentID: snapshot.documentID,
                     gestureID: gesture.id,
@@ -230,15 +233,25 @@ extension ReadingSession {
                     revision: navigation.revision,
                 )
             }
-            guard !snapshot.navigationBlocked else { return .deferred("Renderer settling") }
+            guard !snapshot.navigationBlocked else {
+                await paintAheadOfViewport(on: bridge)
+                return .deferred("Renderer settling")
+            }
             guard var pending = navigation.pending else { return .synced }
             if let running = snapshot.command, running.status == "running", running.id != pending.id
             {
+                await paintAheadOfViewport(on: bridge)
                 return .deferred("Superseded command is still settling")
             }
             pending.documentID = snapshot.documentID
             navigation.pending = pending
             if snapshot.command?.id != pending.id {
+                if case .projection = pending.purpose, snapshot.location?.flow == "scrolled" {
+                    try await paintPlayhead(on: bridge, follow: false)
+                    guard navigation.pending?.id == pending.id, commsBridge === bridge else {
+                        return .deferred("Operation superseded")
+                    }
+                }
                 navigation.pending?.sent = true
                 // JS deduplicates command IDs, so lost replies are safe to retry.
                 try await bridge.dispatchReading(
@@ -263,6 +276,7 @@ extension ReadingSession {
                 navigation.snapshot = snapshot
                 if let gesture = snapshot.gesture, gesture.active || gesture.moved {
                     navigation.pending = nil
+                    await paintAheadOfViewport(on: bridge)
                     scheduleReconciliation(reason: "gesture interrupted command")
                     return .deferred("Gesture superseded navigation")
                 }
@@ -384,11 +398,23 @@ extension ReadingSession {
         _ location: ReaderLocation?,
         snapshot: ReaderSnapshot,
         reason: SyncReason,
+        manualScroll: Bool = false,
     ) async -> ReaderTarget? {
         guard !snapshot.navigationBlocked, let location, let locator = location.locator, !isEnded
         else { return nil }
         navigation.peer = nil
         let revision = navigation.revision
+        let playing = await engine.getCurrentState()?.isPlaying == true
+        guard revision == navigation.revision, !isEnded else { return nil }
+        if content.hasAlignment, !playing, navigation.lastPlayedLocator == nil {
+            navigation.lastPlayedLocator = await currentAudioLocator()
+        }
+        if !playing { clearFreeBrowseState() }
+        if content.hasAlignment, playing, manualScroll, !navigation.freeBrowseExplicit {
+            navigation.freeBrowseFromScroll = true
+            scheduleFreeBrowseCooldown()
+        }
+        guard revision == navigation.revision, !isEnded else { return nil }
         navigation.audioOperation = revision
         defer { finishAudioNavigation(revision) }
         if content.hasAudio, !(await audioFollowsUserNavigation()) {
@@ -402,6 +428,7 @@ extension ReadingSession {
             let scrolling = location.flow == "scrolled"
             if let playhead = snapshot.playhead, playhead.visible == true {
                 // Moving the viewport does not move audio while its sentence is still visible.
+                navigation.browseLocation = nil
                 if !playback.acceptedAudio {
                     await acceptAudioPosition()
                     playback.origin = .userText
@@ -486,9 +513,14 @@ extension ReadingSession {
         return ReaderPlayhead(sectionIndex: sync.sectionIndex, textId: sync.fragment)
     }
 
-    private func paintPlayhead(on bridge: ReaderBridge) async throws {
+    private func paintPlayhead(on bridge: ReaderBridge, follow: Bool = true) async throws {
+        navigation.paintSequence &+= 1
+        let sequence = navigation.paintSequence
         let state = await engine.getCurrentState()
         let playing = state?.bookID == bookID && state?.isPlaying == true
+        let anchor = await displayedPlayhead()
+        // A later paint read newer audio state while this one was suspended.
+        guard navigation.paintSequence == sequence else { return }
         let mode =
             ReadaloudHighlightVisibility(rawValue: settings.readaloudHighlightVisibility) ?? .paused
         let show = playing || mode == .always || (mode == .paused && playback.origin != .userText)
@@ -499,9 +531,21 @@ extension ReadingSession {
             documentID: documentID,
             playing: playing,
             highlight: show,
-            follow: !isBrowsing,
-            anchor: await displayedPlayhead(),
+            follow: follow && !isBrowsing,
+            suppressSelection: playing && navigation.freeBrowseFromScroll,
+            anchor: anchor,
         )
+    }
+
+    private func paintAheadOfViewport(on bridge: ReaderBridge) async {
+        try? await paintPlayhead(on: bridge, follow: false)
+    }
+
+    func paintAdvancedPlayhead() async {
+        guard !isEnded, navigation.foreground, let bridge = commsBridge,
+            navigation.snapshot?.ready == true
+        else { return }
+        await paintAheadOfViewport(on: bridge)
     }
 
     private func scheduleSplitSentenceFollow(snapshot: ReaderSnapshot) {
@@ -545,7 +589,93 @@ extension ReadingSession {
         }
     }
 
+    func adoptBrowsePositionBeforePlay() async throws {
+        // Background playback resumes at the native playhead even if the WebView is still attached.
+        guard navigation.foreground, isFreeBrowsing, navigation.browseLocation != nil,
+            let bridge = commsBridge
+        else { return }
+        let revision = navigation.revision
+        let request = playback.playbackRequestID
+        let snapshot = try await bridge.readingSnapshot(playhead: await currentPlayhead())
+        guard commsBridge === bridge, !isEnded, snapshot.ready,
+            navigation.revision == revision, playback.playbackRequestID == request,
+            snapshot.gesture?.active != true, !snapshot.navigationBlocked,
+            navigation.snapshot.map({ $0.documentID == snapshot.documentID && $0.sequence <= snapshot.sequence }) ?? true
+        else { throw CancellationError() }
+        let explicit = navigation.freeBrowseExplicit
+        let scrolling = navigation.freeBrowseFromScroll
+        clearFreeBrowseState()
+        guard await acceptUserDestination(snapshot.location, snapshot: snapshot, reason: .userStartedPlayback) != nil else {
+            if navigation.revision == revision, !isEnded {
+                navigation.freeBrowseExplicit = explicit
+                navigation.freeBrowseFromScroll = scrolling
+            }
+            throw SMILPlayerError.invalidPosition
+        }
+    }
+
+    public func toggleFreeBrowse() async {
+        guard content.hasAlignment, !isEnded else { return }
+        if isFreeBrowsing || canSnapBack {
+            await returnToPlayhead()
+        } else if await engine.getCurrentState()?.isPlaying == true {
+            navigation.freeBrowseExplicit = true
+            navigation.browseLocation = readerLocation?.locator ?? playback.accepted
+            navigation.confirmed = nil
+            scheduleReconciliation(reason: "free browse enabled")
+        }
+    }
+
+    func clearFreeBrowseState() {
+        navigation.freeBrowseExplicit = false
+        navigation.freeBrowseFromScroll = false
+        navigation.freeBrowseCooldown?.cancel()
+        navigation.freeBrowseCooldown = nil
+    }
+
+    func scheduleFreeBrowseCooldown() {
+        navigation.freeBrowseCooldown?.cancel()
+        guard isAudioPlaying, navigation.freeBrowseFromScroll else {
+            navigation.freeBrowseCooldown = nil
+            return
+        }
+        navigation.freeBrowseCooldown = Task { @StorytellerUIActor [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled, let self, !self.isEnded,
+                self.navigation.freeBrowseFromScroll,
+                self.navigation.snapshot?.gesture?.active != true,
+                await self.engine.getCurrentState()?.isPlaying == true,
+                !Task.isCancelled
+            else { return }
+            self.navigation.freeBrowseCooldown = nil
+            await self.returnToPlayhead()
+        }
+    }
+
     public func returnToPlayhead() async {
+        guard !isEnded else { return }
+        let initialRevision = navigation.revision
+        let request = playback.playbackRequestID
+        let playing = await engine.getCurrentState()?.isPlaying == true
+        guard !isEnded, navigation.revision == initialRevision, playback.playbackRequestID == request else { return }
+        if !playing, let saved = navigation.lastPlayedLocator
+        {
+            let revision = beginAudioNavigation()
+            defer { finishAudioNavigation(revision) }
+            let restored: Bool
+            if let fraction = saved.locations?.totalProgression {
+                restored = await engine.seekToTotalProgression(fraction)
+            } else {
+                restored = await engine.seekToLocator(saved)
+            }
+            guard restored, navigation.revision == revision, !isEnded else { return }
+            await acceptAudioPosition()
+            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request else { return }
+            await saveProgressLocally(reason: .userDraggedSeekBar)
+            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request else { return }
+        }
+        clearFreeBrowseState()
+        navigation.lastPlayedLocator = nil
         navigation.revision &+= 1
         navigation.browseLocation = nil
         navigation.pending = nil
@@ -560,6 +690,8 @@ extension ReadingSession {
             await engine.seekToFragment(sectionIndex: sectionIndex, textId: anchor),
             navigation.revision == revision, !isEnded
         else { return }
+        clearFreeBrowseState()
+        navigation.lastPlayedLocator = nil
         navigation.browseLocation = nil
         navigation.confirmed = nil
         await acceptAudioPosition()

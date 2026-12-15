@@ -223,3 +223,22 @@ public struct StorytellerUploadAsset: Sendable {
         self.relativePath = relativePath
     }
 }
+
+public struct StorytellerBookStatusUpdate: Encodable, Sendable {
+    public let books: [String]
+    public let status: String?
+
+    public init(books: [String], status: String?) {
+        self.books = books
+        self.status = status
+    }
+
+    private enum CodingKeys: String, CodingKey { case books, status }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(books, forKey: .books)
+        if let status { try container.encode(status, forKey: .status) }
+        else { try container.encodeNil(forKey: .status) }
+    }
+}

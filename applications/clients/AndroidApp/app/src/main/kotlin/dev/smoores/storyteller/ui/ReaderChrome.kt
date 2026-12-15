@@ -102,7 +102,7 @@ internal fun selectedTocIndex(toc: List<ReaderTocEntry>, sectionIndex: Int?): In
     return toc.indexOfLast { it.sectionIndex < sectionIndex }.takeIf { it >= 0 }
 }
 
-private val customizeMenuItems = listOf(
+internal val customizeMenuItems = listOf(
     Triple("Text & Layout", Icons.Filled.FormatSize, CustomizeCard.TEXT_LAYOUT),
     Triple("Readaloud", Icons.Filled.Brush, CustomizeCard.READALOUD),
     Triple("Theme", Icons.Filled.Palette, CustomizeCard.THEME),
@@ -142,17 +142,14 @@ internal fun ReaderMenuBar(
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Spacer(modifier = Modifier.weight(1f))
-            visibleSlots.forEach { complication ->
-                PlayerComplicationView(
-                    complication = complication,
-                    display = display,
-                    actions = actions,
-                    style = ComplicationStyle.MenuBar(contentColor),
-                    isOrientationLocked = isOrientationLocked,
-                    contentColor = contentColor,
-                )
-            }
+            ComplicationOverflowRow(
+                slots = visibleSlots,
+                display = display,
+                actions = actions,
+                isOrientationLocked = isOrientationLocked,
+                contentColor = contentColor,
+                modifier = Modifier.weight(1f),
+            )
             Box {
                 IconButton(onClick = { customizeMenuOpen = true }) {
                     Icon(Icons.Filled.Tune, contentDescription = "Customize")
@@ -285,7 +282,7 @@ internal fun ReaderBookmarksSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Text(
-            "Highlights & Bookmarks",
+            "Annotations",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
@@ -526,7 +523,7 @@ internal fun ReaderTocSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Text(
-            "Contents",
+            PlayerComplication.CHAPTERS.displayName,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )

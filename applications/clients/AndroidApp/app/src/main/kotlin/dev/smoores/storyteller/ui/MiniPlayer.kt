@@ -1,9 +1,7 @@
 package dev.smoores.storyteller.ui
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +44,7 @@ internal fun GlobalMiniPlayerBar(
     cachedCover: (Book, Boolean) -> Bitmap?,
     modifier: Modifier = Modifier,
 ) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = LocalAppDark.current
     val coverSource by produceState<Bitmap?>(
         initialValue = book?.let { cachedCover(it, true) ?: cachedCover(it, false) },
         book?.id,
@@ -114,13 +111,13 @@ internal fun GlobalMiniPlayerBar(
             }
             IconButton(onClick = onTogglePlay) {
                 Box(
-                    Modifier.size(40.dp).background(palette.ratingAccent, CircleShape),
+                    Modifier.size(40.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        imageVector = if (isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline,
                         contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = palette.contentBackground,
+                        tint = palette.ratingAccent,
                     )
                 }
             }

@@ -861,3 +861,21 @@ private func writeJSON(_ object: Any, to url: URL) throws {
         options: [.prettyPrinted, .sortedKeys],
     ).write(to: url, options: .atomic)
 }
+
+@Test func legacySilveranRatingShapesMigrateWithoutDroppingBooks() throws {
+    let fixture = try MigrationFixture()
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    try writeJSON([
+        ["uuid": "silveran", "title": "Original Silveran", "rating": "unrecognized"],
+        ["id": ["sourceID": "source-a", "uuid": "initial-v3"], "title": "First v3 import", "rating": 4.5],
+        ["uuid": "new-server", "title": "New server", "externalData": "unsupported"],
+    ], to: fixture.storytellerCache.appendingPathComponent("library_metadata.json"))
+    try fixture.migration.run()
+    let data = try Data(contentsOf: fixture.storytellerCache.appendingPathComponent("library_metadata.json"))
+    let books = try JSONDecoder().decode([BookMetadata].self, from: data)
+    #expect(Set(books.map(\.uuid)) == ["silveran", "initial-v3", "new-server"])
+    #expect(books.first { $0.uuid == "silveran" }?.rating == nil)
+    #expect(books.allSatisfy { $0.externalData == nil })
+    try fixture.migration.run()
+    #expect(try Data(contentsOf: fixture.storytellerCache.appendingPathComponent("library_metadata.json")) == data)
+}

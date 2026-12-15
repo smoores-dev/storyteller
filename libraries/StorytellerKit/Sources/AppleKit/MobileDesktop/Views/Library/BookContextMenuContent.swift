@@ -18,14 +18,6 @@ struct BookContextMenuContent: View {
             }
         }
 
-        if let onEditMetadata {
-            Button {
-                onEditMetadata([item.id])
-            } label: {
-                Label("Edit Metadata...", systemImage: "pencil")
-            }
-        }
-
         statusSection
 
         deleteSection

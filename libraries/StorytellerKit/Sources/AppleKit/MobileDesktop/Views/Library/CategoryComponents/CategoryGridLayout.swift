@@ -13,6 +13,7 @@ struct CategoryGridLayout<Header: View, StickyHeader: View, ContextMenu: View>: 
     let contextMenuBuilder: ((CategoryGroup) -> ContextMenu)?
 
     @State private var showStickyControls: Bool = false
+    @Environment(\.compactLibraryControls) private var compactControls
     @State private var filterText: String = ""
 
     private let horizontalPadding: CGFloat = 24
@@ -78,9 +79,13 @@ struct CategoryGridLayout<Header: View, StickyHeader: View, ContextMenu: View>: 
     @ViewBuilder
     private var headerRow: some View {
         #if os(macOS)
-        ZStack(alignment: .bottomTrailing) {
-            header()
-            CollapsibleSearchField(placeholder: "Filter", searchText: $filterText)
+        if compactControls {
+            CompactCategoryHeader(filterText: $filterText, header: header)
+        } else {
+            ZStack(alignment: .bottomTrailing) {
+                header()
+                CollapsibleSearchField(placeholder: "Filter", searchText: $filterText)
+            }
         }
         #else
         header()

@@ -852,6 +852,13 @@ struct BookDetailCoverArtwork: View {
 
 struct BookDetailRatingView: View {
     let rating: Double?
+    #if os(macOS)
+    static let starSize: CGFloat = 11
+    static let spacing: CGFloat = 2
+    #else
+    static let starSize: CGFloat = 13
+    static let spacing: CGFloat = 3
+    #endif
     @Environment(\.bookDetailPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
 
@@ -862,8 +869,8 @@ struct BookDetailRatingView: View {
     var body: some View {
         RatingStarStrip(
             value: rating,
-            starSize: 13,
-            spacing: 3,
+            starSize: Self.starSize,
+            spacing: Self.spacing,
             fillColor: fillColor,
             emptyColor: fillColor.opacity(0.3),
         )
@@ -892,7 +899,11 @@ struct BookDetailMetadataRows: View {
     let item: BookMetadata
     var showsTags = true
     var showsAggregateMediaValues = true
-    var showsCollections = true
+    @Environment(MediaViewModel.self) private var mediaViewModel
+    @State private var shelves: [UserShelf]?
+    #if os(macOS)
+    @Environment(\.openStaticShelf) private var openStaticShelf
+    #endif
     var inlineEdit: InlineMetadataEditModel? = nil
     var onEditPublished: (() -> Void)? = nil
     var onEditIdentifiers: (() -> Void)? = nil
@@ -905,12 +916,14 @@ struct BookDetailMetadataRows: View {
     private enum Row: Identifiable {
         case plain(label: String, value: String)
         case linked(label: String, values: [String], target: (String) -> MetadataLinkTarget)
+        case staticShelves
         case published(String?)
 
         var id: String {
             switch self {
                 case .plain(let label, _): return label
                 case .linked(let label, _, _): return label
+                case .staticShelves: return "Shelves"
                 case .published: return "Published"
             }
         }
@@ -952,12 +965,10 @@ struct BookDetailMetadataRows: View {
         if showsTags {
             appendLinked("Tags", item.tags?.map(\.name), MetadataLinkTarget.tag)
         }
-        if showsCollections {
-            appendLinked(
-                "Collections",
-                item.collections?.map(\.name),
-                MetadataLinkTarget.collection,
-            )
+        if shelves?.isEmpty == false { result.append(.staticShelves) }
+        appendLinked("Collections", item.collections?.map(\.name)) { name in
+            let collection = item.collections?.first { $0.name == name }
+            return .collection(name, id: collection?.libraryID(sourceID: item.sourceID) ?? name)
         }
         append("Added", StorytellerDate.dateTimeWithZone(item.createdAtValue))
         append(
@@ -991,6 +1002,10 @@ struct BookDetailMetadataRows: View {
                         plainRow(label: label, value: value)
                     case .linked(let label, let values, let target):
                         linkedRow(label: label, values: values, target: target)
+                    case .staticShelves:
+                        LabeledContent(row.id) { shelfLinks }
+                            .foregroundStyle(.secondary)
+                        .padding(.vertical, 7)
                     case .published(let value):
                         publishedRow(value: value)
                 }
@@ -1004,6 +1019,44 @@ struct BookDetailMetadataRows: View {
                 identifiersRow
             }
         }
+        .task(id: item.id) {
+            shelves = nil
+            guard mediaViewModel.isServerBook(item.id) else { return }
+            let list = try? await StaticShelfService.list(sourceID: item.sourceID)
+            guard !Task.isCancelled, let list else { return }
+            shelves = list.filter { shelf in
+                shelf.books.contains { $0.bookUuid == item.uuid }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var shelfLinks: some View {
+        if let shelves, !shelves.isEmpty {
+            MetadataFlowLayout(spacing: 0, lineSpacing: 2, alignment: .trailing) {
+                ForEach(Array(shelves.enumerated()), id: \.element.uuid) { index, shelf in
+                    shelfLink(shelf, last: index == shelves.count - 1)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func shelfLink(_ shelf: UserShelf, last: Bool) -> some View {
+        let label = Text(last ? shelf.name : "\(shelf.name), ").foregroundStyle(.primary)
+        #if os(macOS)
+        Button {
+            openStaticShelf?(shelf, sourceID: item.sourceID)
+        } label: { label }
+        .buttonStyle(.plain)
+        .help("Open \(shelf.name)")
+        #else
+        NavigationLink {
+            StaticShelfPinnedView(sourceID: item.sourceID, uuid: shelf.uuid)
+                .navigationTitle(shelf.name)
+        } label: { label }
+        .buttonStyle(.plain)
+        #endif
     }
 
     @ViewBuilder

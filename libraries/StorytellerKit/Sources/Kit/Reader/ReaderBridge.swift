@@ -190,7 +190,7 @@ public final class ReaderBridge {
         readaloudHighlightMode: String,
         readaloudDimOthers: Bool = false,
         readaloudDimAmount: Double = 0,
-        readaloudHighlightFade: Double = 0,
+        readaloudHighlightFade: Double = kDefaultReadaloudHighlightFade,
         readaloudTextItalic: Bool = false,
         readaloudTextBold: Bool = false,
         readaloudUnderlineStyle: String = "solid",
@@ -429,6 +429,7 @@ public final class ReaderBridge {
         playing: Bool,
         highlight: Bool,
         follow: Bool,
+        suppressSelection: Bool = false,
         anchor: ReaderPlayhead?,
     ) async throws {
         let request = ReaderPresentation(
@@ -436,6 +437,7 @@ public final class ReaderBridge {
             playing: playing,
             highlight: highlight,
             follow: follow,
+            suppressSelection: suppressSelection,
             anchor: anchor,
         )
         let result = try await evaluateReading(

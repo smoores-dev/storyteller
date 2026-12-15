@@ -234,15 +234,16 @@ struct EbookPlayerSettings: View {
                     settingsVM.save()
                 }
 
-            Toggle(
-                settingsVM.scrollingMode
-                    ? "Disable scroll animation" : "Disable page turn animation",
-                isOn: disableReaderAnimationsBinding,
-            )
-                .disabled(systemReduceMotion)
-                .onChange(of: settingsVM.disableReaderAnimations) { _, _ in
-                    settingsVM.save()
-                }
+            Picker("Animation", selection: disableReaderAnimationsBinding) {
+                Text("Smooth Swipe").tag(false)
+                Text("Instant").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(systemReduceMotion)
+            .onChange(of: settingsVM.disableReaderAnimations) { _, _ in
+                settingsVM.save()
+            }
 
             Toggle("Single Column", isOn: singleColumnBinding)
                 .onChange(of: settingsVM.singleColumnMode) { _, _ in

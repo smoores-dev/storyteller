@@ -1362,6 +1362,25 @@ public actor BookServiceActor {
         return []
     }
 
+    public func clearStatus(forBooks bookIDs: [BookID]) async -> Bool {
+        await ensureSourceRegistryLoaded()
+        var allSucceeded = true
+        for (sourceID, books) in Dictionary(grouping: bookIDs, by: \.sourceID) {
+            let ids = books.map(\.uuid)
+            let succeeded: Bool
+            if let source = sourceActor(for: sourceID) as? StorytellerActor {
+                succeeded = await source.updateStatus(forBooks: ids, toStatusUUID: nil)
+            } else if let source = sourceActor(for: sourceID) as? FolderSourceActor {
+                succeeded = await source.updateStatus(forBooks: ids, to: nil)
+            } else {
+                succeeded = false
+            }
+            allSucceeded = allSucceeded && succeeded
+        }
+        if !bookIDs.isEmpty { await notifyLibraryObservers() }
+        return allSucceeded
+    }
+
     public func updateStatus(
         forBooks bookIDs: [BookID],
         toStatusNamed statusName: String,
@@ -1746,6 +1765,19 @@ public actor BookServiceActor {
             await notifyLibraryObservers()
         }
         return success
+    }
+
+    public func importCommunityRatings(
+        for bookID: BookID, sources: [CommunityRatingImport]
+    ) async -> BookMetadata? {
+        guard let storyteller = await storytellerActor(for: bookID.sourceID) else { return nil }
+        let imported = await storyteller.importCommunityRatings(bookUUID: bookID.uuid, sources: sources)
+        let refreshed = await refreshBookFromSource(bookID: bookID, policy: .forceRefresh)
+        guard let imported else { return nil }
+        if let book = refreshed.book, refreshed.source == .source { return book }
+        try? await LocalMediaActor.shared.updateSourceCacheBookMetadata(imported)
+        await notifyLibraryObservers()
+        return imported
     }
 
     public func fetchIdentifierTypes(sourceID: BookSourceID) async -> [IdentifierType]? {

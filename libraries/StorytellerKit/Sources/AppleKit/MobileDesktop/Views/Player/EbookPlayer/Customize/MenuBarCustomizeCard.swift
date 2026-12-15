@@ -4,21 +4,11 @@ import SwiftUI
 struct MenuBarCustomizeCard: View {
     @Bindable var settingsVM: SettingsViewModel
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.readerPalette) private var readerPalette
-
     @State private var selectedSlot: SlotRef?
 
-    private var paletteRowBackground: Color? {
-        #if os(macOS)
-        return nil
-        #else
-        return readerPalette.map { $0.resolved(for: colorScheme).cardBackground }
-        #endif
-    }
-
     var body: some View {
-        CustomizeCardContainer(title: "Menu Bar", onReset: resetToDefaults) {
-            VStack(spacing: 0) {
+        CustomizeCardContainer(title: "Menu Bar", onReset: resetToDefaults, compactHeight: true) {
+            VStack(alignment: .leading, spacing: 8) {
                 MenuBarPreviewFrame(
                     backgroundColor: pageBackground,
                     foregroundColor: pageForeground,
@@ -26,11 +16,15 @@ struct MenuBarCustomizeCard: View {
                     barPreview
                 }
                 .frame(height: 150)
-                .padding(.horizontal, 10)
                 .padding(.top, 4)
 
-                optionsList
+                Text("Tap + to add a complication. When the bar fills up, open … to add more.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
             }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .sheet(item: $selectedSlot) { slot in
             ComplicationPickerSheet(
@@ -42,60 +36,48 @@ struct MenuBarCustomizeCard: View {
                 },
             )
         }
-        .onAppear { settingsVM.normalizeSlotArrays() }
+        .onAppear {
+            settingsVM.menuBarSlots.removeAll { $0 == .none }
+            settingsVM.normalizeSlotArrays()
+        }
+    }
+
+    private var previewDisplay: MiniPlayerDisplayModel {
+        var display = MiniPlayerDisplayModel.sample
+        display.sleepTimerRemaining = nil
+        display.sleepTimerEndOfChapter = false
+        return display
     }
 
     private var barPreview: some View {
-        HStack(alignment: .center, spacing: 4) {
+        HStack(spacing: 0) {
             Image(systemName: "chevron.left")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(pageForeground.opacity(0.4))
-                .frame(width: 24, height: 34)
+                .frame(width: 44, height: 44)
 
-            Spacer(minLength: 0)
+            ComplicationOverflowRow(
+                slots: settingsVM.menuBarSlots + [.none],
+                display: previewDisplay,
+                actions: .noop,
+                tint: pageForeground,
+                editSlot: { selectedSlot = SlotRef(region: .menuBar, index: $0) },
+            )
+            .foregroundStyle(pageForeground)
 
-            HStack(spacing: 2) {
-                ForEach(
-                    Array(SlotLayout.padded(settingsVM.menuBarSlots, for: .menuBar).enumerated()),
-                    id: \.offset,
-                ) { index, comp in
-                    PlayerComplicationView(
-                        complication: comp,
-                        display: .sample,
-                        actions: .noop,
-                        style: .pickerThumb,
-                        editingPreview: true,
-                    )
-                    .slotEditable(SlotRef(region: .menuBar, index: index), $selectedSlot)
-                }
+            #if os(iOS)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Image(systemName: "sidebar.trailing")
+                    .frame(width: 44, height: 44)
             }
-
+            #endif
             Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(pageForeground.opacity(0.4))
-                .frame(width: 24, height: 34)
+                .frame(width: 44, height: 44)
         }
-        .padding(.horizontal, 20)
+        .font(.system(size: 20))
+        .foregroundStyle(pageForeground.opacity(0.5))
+        .padding(.horizontal, 4)
         .padding(.top, 10)
-        .frame(height: 52)
+        .padding(.bottom, 4)
         .background(pageBackground)
-    }
-
-    private var optionsList: some View {
-        List {
-            Section {
-            } header: {
-                Text(
-                    "Tap an outlined slot above to choose what appears at that "
-                        + "position. Set a slot to Empty to hide it. The back button "
-                        + "and this customize menu always stay."
-                )
-                .textCase(nil)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
-            .listRowBackground(paletteRowBackground)
-        }
     }
 
     private func resetToDefaults() {

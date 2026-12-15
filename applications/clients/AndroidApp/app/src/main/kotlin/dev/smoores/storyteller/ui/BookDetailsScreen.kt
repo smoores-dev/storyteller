@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,6 +80,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
@@ -87,6 +94,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.smoores.storyteller.R
 import kotlin.math.roundToInt
 import dev.smoores.storyteller.bridge.CoverResolutionStatus
 import dev.smoores.storyteller.model.AlignmentOverrideState
@@ -134,7 +143,10 @@ internal fun BookDetailsScreen(
         { _, _ -> QuickEditResult("failed", null, null) },
     loadAlignmentReport: (suspend (Book) -> BookAlignmentReport)? = null,
     saveAlignmentOverrides: suspend (Book, AlignmentOverrideState) -> Boolean = { _, _ -> false },
+    shelves: List<PersonalShelf>,
     prioritizeCovers: (suspend (Book) -> CoverResolutionStatus)? = null,
+    loadStatuses: suspend (Book) -> List<dev.smoores.storyteller.model.NamedUuid> = { emptyList() },
+    saveStatus: suspend (Book, dev.smoores.storyteller.model.NamedUuid?) -> Boolean = { _, _ -> false },
 ) {
     var showAlignmentReport by remember(book.id) { mutableStateOf(false) }
     var coverStatus by remember(book.id) { mutableStateOf<CoverResolutionStatus?>(null) }
@@ -182,7 +194,7 @@ internal fun BookDetailsScreen(
     val heroColor = backgroundPalette.surface
     val onHero = if (heroColor.luminance() < 0.48f) Color.White else Color(0xff171717)
     val relatedSeries = remember(book, library) {
-        val series = book.series.firstOrNull()?.name
+        val series = book.series.sortedByDescending { it.featured }.firstOrNull()?.name
         if (series == null) emptyList() else library.filter {
             it.id != book.id && it.series.any { value -> value.name.equals(series, ignoreCase = true) }
         }.take(12)
@@ -313,23 +325,35 @@ internal fun BookDetailsScreen(
             )
             Text(
                 book.title,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
                 color = onHero,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
             book.subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(it, color = onHero.copy(alpha = 0.78f), style = MaterialTheme.typography.titleMedium)
+                Text(it, color = onHero.copy(alpha = 0.78f), style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             }
             CreatorSummary(book, onHero, openCategory)
-            SeriesSummary(book, onHero, openCategory)
+            if (book.series.isNotEmpty()) {
+                if (quickEditState?.editable == true) {
+                    InlineSeriesEditor(book, updateMetadata, onHero) {
+                        SeriesSummary(book, onHero, openCategory)
+                    }
+                } else {
+                    SeriesSummary(book, onHero, openCategory)
+                }
+            }
+            if (book.communityRatings.isNotEmpty()) {
+                CommunityRatingLinks(book, onHero)
+            }
             val ratingContext = ratingState
             if (ratingContext?.editable == true) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(48.dp))
                     InteractiveRatingStars(
-                        value = ratingContext.record?.rating ?: book.rating,
+                        value = ratingContext.record?.rating,
                         starSize = 17.dp,
                         spacing = 0.dp,
                         fillColor = Color(0xffffc107),
@@ -355,26 +379,25 @@ internal fun BookDetailsScreen(
                             }
                         },
                     )
-                    (ratingContext.record?.rating ?: book.rating)?.takeIf { it > 0 }?.let {
-                        Text(
-                            RatingMath.format(it),
-                            color = onHero.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.labelMedium,
+                    Box(
+                        modifier = Modifier
+                            .size(width = 48.dp, height = 28.dp)
+                            .clickable(role = Role.Button) { showRatingEditor = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Rate and review",
+                            tint = onHero.copy(alpha = 0.72f),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "Rate & review",
-                        tint = onHero.copy(alpha = 0.72f),
-                        modifier = Modifier
-                            .size(15.dp)
-                            .clickable { showRatingEditor = true },
-                    )
                 }
             } else {
                 Rating(book.rating, onHero)
             }
             HeroMediaSummary(book, onHero)
+            BookStatusControl(book, onHero, loadStatuses, saveStatus)
             MediaActions(
                 book = book,
                 pendingDownloads = pendingDownloads,
@@ -438,7 +461,7 @@ internal fun BookDetailsScreen(
             }
             if (relatedSeries.isNotEmpty()) {
                 RelatedShelf(
-                    "More in ${book.series.first().name} series",
+                    "More in ${book.series.sortedByDescending { it.featured }.first().name} series",
                     relatedSeries,
                     backgroundPalette,
                     coverRevision,
@@ -465,7 +488,7 @@ internal fun BookDetailsScreen(
                 initiallyExpanded = true,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BookInfo(book, openCategory)
+                    BookInfo(book, openCategory, shelves)
                     identifierState?.let { identifiers ->
                         if (identifiers.displayRows.isNotEmpty() || identifiers.editable) {
                             IdentifiersSection(
@@ -655,7 +678,7 @@ private fun SeriesSummary(
     color: Color,
     openCategory: (LibraryCategoryKind, String) -> Unit,
 ) {
-    book.series.forEach { series ->
+    book.series.sortedByDescending { it.featured }.forEach { series ->
         val position = series.position?.let {
             if (it % 1.0 == 0.0) it.roundToInt().toString() else it.toString()
         }
@@ -663,10 +686,55 @@ private fun SeriesSummary(
             position?.let { "${series.name} • Book $it" } ?: series.name,
             color = color.copy(alpha = 0.86f),
             style = MaterialTheme.typography.bodyMedium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.clickable {
                 openCategory(LibraryCategoryKind.Series, series.name)
             },
         )
+    }
+}
+
+@Composable
+private fun CommunityRatingLinks(book: Book, color: Color) {
+    val uriHandler = LocalUriHandler.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    ) {
+        book.communityRatings.forEach { rating ->
+            val link = rating.url?.let { url ->
+                Modifier.clickable(role = Role.Button) { uriHandler.openUri(url) }
+            } ?: Modifier
+            Row(
+                modifier = link.padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when (rating.sourceName.lowercase()) {
+                    "audible", "audnexus" -> Image(
+                        painterResource(R.drawable.rating_audible), rating.sourceName, Modifier.width(24.dp),
+                    )
+                    "hardcover" -> Image(
+                        painterResource(R.drawable.rating_hardcover), rating.sourceName, Modifier.size(21.dp),
+                    )
+                    "goodreads" -> Box(
+                        Modifier.size(19.dp).background(Color(0xfff5eddb), RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("g", fontFamily = FontFamily.Serif, fontSize = 17.sp,
+                            lineHeight = 18.sp, color = Color(0xff38210f),
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = rating.sourceName })
+                    }
+                    else -> Text(rating.sourceName, color = color, style = MaterialTheme.typography.labelMedium)
+                }
+                Text(
+                    rating.value,
+                    color = color,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }
 
@@ -898,17 +966,19 @@ private fun AlignmentReportDialogHost(
     }
 }
 
+private val bookInfoLabelWidth = 120.dp
+
 @Composable
 private fun IdentifiersSection(
     context: IdentifierContext,
     onEdit: (() -> Unit)?,
 ) {
     val androidContext = LocalContext.current
-    HorizontalDivider(Modifier.padding(start = 104.dp))
+    HorizontalDivider(Modifier.padding(start = bookInfoLabelWidth))
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.width(104.dp),
+            modifier = Modifier.width(bookInfoLabelWidth),
         ) {
             Text("Identifiers", color = MaterialTheme.colorScheme.onSurfaceVariant)
             onEdit?.let {
@@ -976,18 +1046,22 @@ private sealed interface BookInfoRow {
     data class Linked(
         val label: String,
         val values: List<String>,
-        val open: (String) -> Unit,
+        val open: (Int, String) -> Unit,
     ) : BookInfoRow
 }
 
 @Composable
-private fun BookInfo(book: Book, openCategory: (LibraryCategoryKind, String) -> Unit) {
+private fun BookInfo(
+    book: Book,
+    openCategory: (LibraryCategoryKind, String) -> Unit,
+    shelves: List<PersonalShelf>,
+) {
     val rows = buildList {
         book.language?.takeIf(String::isNotBlank)?.let { add(BookInfoRow.Plain("Language", it)) }
         book.publicationDateDisplay.takeIf(String::isNotBlank)?.let { published ->
             if (book.publicationYear.isNotBlank()) {
                 add(
-                    BookInfoRow.Linked("Published", listOf(published)) {
+                    BookInfoRow.Linked("Published", listOf(published)) { _, _ ->
                         openCategory(LibraryCategoryKind.Years, book.publicationYear)
                     },
                 )
@@ -997,15 +1071,22 @@ private fun BookInfo(book: Book, openCategory: (LibraryCategoryKind, String) -> 
         }
         if (book.tags.isNotEmpty()) {
             add(
-                BookInfoRow.Linked("Tags", book.tags.distinct()) {
-                    openCategory(LibraryCategoryKind.Tags, it)
+                BookInfoRow.Linked("Tags", book.tags.distinct()) { _, tag ->
+                    openCategory(LibraryCategoryKind.Tags, tag)
+                },
+            )
+        }
+        if (shelves.isNotEmpty()) {
+            add(
+                BookInfoRow.Linked("Shelves", shelves.map { it.name }) { index, _ ->
+                    openCategory(LibraryCategoryKind.Shelves, shelves[index].uuid)
                 },
             )
         }
         if (book.collections.isNotEmpty()) {
             add(
-                BookInfoRow.Linked("Collections", book.collections) {
-                    openCategory(LibraryCategoryKind.Collections, it)
+                BookInfoRow.Linked("Collections", book.collections) { _, collection ->
+                    openCategory(LibraryCategoryKind.Collections, collection)
                 },
             )
         }
@@ -1014,13 +1095,13 @@ private fun BookInfo(book: Book, openCategory: (LibraryCategoryKind, String) -> 
     }
     Column {
         rows.forEachIndexed { index, row ->
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 104.dp))
+            if (index > 0) HorizontalDivider(Modifier.padding(start = bookInfoLabelWidth))
             when (row) {
                 is BookInfoRow.Plain -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(
                         row.label,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(104.dp),
+                        modifier = Modifier.width(bookInfoLabelWidth),
                     )
                     Text(row.value, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                 }
@@ -1028,7 +1109,7 @@ private fun BookInfo(book: Book, openCategory: (LibraryCategoryKind, String) -> 
                     Text(
                         row.label,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(104.dp),
+                        modifier = Modifier.width(bookInfoLabelWidth),
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
@@ -1040,7 +1121,7 @@ private fun BookInfo(book: Book, openCategory: (LibraryCategoryKind, String) -> 
                                 value + (if (valueIndex < row.values.size - 1) "," else ""),
                                 textAlign = TextAlign.End,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { row.open(value) },
+                                modifier = Modifier.clickable { row.open(valueIndex, value) },
                             )
                         }
                     }

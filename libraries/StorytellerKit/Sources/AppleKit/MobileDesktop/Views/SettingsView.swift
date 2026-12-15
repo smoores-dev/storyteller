@@ -43,17 +43,61 @@ private class SettingsReloader: ObservableObject {
     }
 }
 
+enum AppAppearance: String, CaseIterable {
+    case light, dark, device
+
+    static let key = "AppAppearance"
+
+    #if os(iOS)
+    var interfaceStyle: UIUserInterfaceStyle {
+        switch self {
+            case .light: .light
+            case .dark: .dark
+            case .device: .unspecified
+        }
+    }
+    #else
+    var appearance: NSAppearance? {
+        switch self {
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            case .device: nil
+        }
+    }
+    #endif
+
+    var icon: Image {
+        switch self {
+            case .light: Image(systemName: "sun.max")
+            case .dark: Image(systemName: "moon")
+            case .device: Image("DeviceTheme")
+        }
+    }
+}
+
 public struct SettingsView: View {
     @State private var config = StorytellerGlobalConfig()
-    @State private var isLoaded = false
     @State private var saveError: String?
     @State private var showResetConfirmation = false
     @State private var persistTask: Task<Void, Never>?
-    @State private var isReloadingFromActor = false
-    @State private var lastPersistTime: Date = .distantPast
+    @State private var savedConfig: StorytellerGlobalConfig?
     @StateObject private var reloader = SettingsReloader()
+    @State private var readerSettings = SettingsViewModel()
+    @State private var editor: CustomizeCard?
+    @AppStorage("SettingsSelectedTab") private var selectedTab = SettingsTab.accounts
+    @AppStorage(AppAppearance.key) private var appAppearance = AppAppearance.device
+    @AppStorage("ReaderKeepAwake") private var keepAwake = true
     #if os(macOS)
-    @State private var selectedTab: SettingsTab = .general
+    @Environment(\.openWindow) private var openWindow
+    #else
+    @Environment(\.dismiss) private var dismiss
+    @State private var openAccounts = false
+
+    private var activeTab: SettingsTab { openAccounts ? .accounts : selectedTab }
+
+    init(openAccounts: Bool) {
+        _openAccounts = State(initialValue: openAccounts)
+    }
     #endif
 
     public init() {}
@@ -61,14 +105,17 @@ public struct SettingsView: View {
     public var body: some View {
         ZStack {
             settingsContent
-                .opacity(isLoaded ? 1 : 0.5)
+                .opacity(savedConfig != nil ? 1 : 0.5)
 
-            if !isLoaded {
+            if savedConfig == nil {
                 ProgressView()
                     .controlSize(.large)
             }
         }
-        .task(loadConfig)
+        .sheet(item: $editor) { card in
+            CustomizeCardView(card: card, settingsVM: readerSettings, hasAudioNarration: true)
+        }
+        .task(reloadConfig)
         .onChange(of: config) { _, newValue in persistConfig(newValue: newValue) }
         .onChange(of: reloader.trigger) { _, _ in
             Task { await reloadConfig() }
@@ -78,7 +125,7 @@ public struct SettingsView: View {
             if let tab = newValue {
                 switch tab {
                     case 3:
-                        selectedTab = .bookSources
+                        selectedTab = .accounts
                     default:
                         break
                 }
@@ -112,104 +159,101 @@ public struct SettingsView: View {
                 "This will reset all settings across all tabs to their default values. This action cannot be undone."
             )
         }
+        .tint(accentColor)
     }
 
     @ViewBuilder
     private var settingsContent: some View {
         #if os(macOS)
-        macOSContent
+        VStack(spacing: 0) {
+            TabView(selection: $selectedTab) {
+                ForEach(SettingsTab.allCases, id: \.self) { tab in
+                    page(tab)
+                        .tabItem { Label { Text(tab.rawValue) } icon: { tab.icon } }
+                        .tag(tab)
+                }
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button("Reset All to Default", systemImage: "arrow.counterclockwise") {
+                    showResetConfirmation = true
+                }
+                .controlSize(.small)
+            }
+            .padding(12)
+        }
+        .frame(width: 760, height: 600)
         #else
-        iosContent
+        NavigationStack {
+            VStack(spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    tabButtons
+                    ScrollView(.horizontal, showsIndicators: false) { tabButtons }
+                }
+                .padding(.horizontal, 12)
+                Divider()
+                page(activeTab)
+                    .id(activeTab)
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
         #endif
     }
 
-    private func loadConfig() async {
-        guard !isLoaded else { return }
-        let loaded = await SettingsActor.shared.config
-        await MainActor.run {
-            isReloadingFromActor = true
-            config = loaded
-            isLoaded = true
-            isReloadingFromActor = false
+    #if os(iOS)
+    private var tabButtons: some View {
+        HStack(spacing: 6) {
+            ForEach(SettingsTab.allCases, id: \.self) { tab in
+                Button {
+                    openAccounts = false
+                    selectedTab = tab
+                } label: {
+                    VStack(spacing: 4) {
+                        tab.icon.frame(height: 22)
+                        Text(tab.rawValue).font(.caption).fixedSize()
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(activeTab == tab ? accentColor : Color.secondary)
+                .accessibilityAddTraits(activeTab == tab ? .isSelected : [])
+            }
         }
     }
+    #endif
 
     private func reloadConfig() async {
-        guard persistTask == nil else { return }
-        let timeSinceLastPersist = Date().timeIntervalSince(lastPersistTime)
-        guard timeSinceLastPersist > 1.0 else { return }
         let loaded = await SettingsActor.shared.config
-        await MainActor.run {
-            isReloadingFromActor = true
-            config = loaded
-            isReloadingFromActor = false
-        }
+        guard persistTask == nil else { return }
+        savedConfig = loaded
+        config = loaded
     }
 
     private func persistConfig(newValue: StorytellerGlobalConfig) {
-        guard isLoaded, !isReloadingFromActor else { return }
-
-        lastPersistTime = Date()
+        guard savedConfig != nil, newValue != savedConfig || persistTask != nil else { return }
         persistTask?.cancel()
         persistTask = Task {
-            defer { persistTask = nil }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
+            defer { if !Task.isCancelled { persistTask = nil } }
+            guard newValue != savedConfig else { return }
 
             do {
-                #if os(macOS)
                 try await SettingsActor.shared.updateConfig(
+                    automaticRewindEnabled: newValue.playback.automaticRewindEnabled,
+                    automaticRewindAfterInterruption: newValue.playback.automaticRewindAfterInterruption,
+                    automaticRewindAfterBreak: newValue.playback.automaticRewindAfterBreak,
                     progressSyncIntervalSeconds: newValue.sync.progressSyncIntervalSeconds,
                     metadataRefreshIntervalSeconds: newValue.sync.metadataRefreshIntervalSeconds,
                     autoSyncToNewerServerPosition: newValue.sync.autoSyncToNewerServerPosition,
-                    colorMode: newValue.library.colorMode,
-                    colorIntensity: newValue.library.colorIntensity,
-                    doubleCoverAlignment: newValue.library.doubleCoverAlignment,
-                    experimentalSettings: newValue.library.experimentalSettings,
-                    progressBadgeBackground: newValue.library.progressBadgeBackground,
-                )
-                #else
-                try await SettingsActor.shared.updateConfig(
-                    fontSize: newValue.reading.fontSize,
-                    fontFamily: newValue.reading.fontFamily,
-                    lineSpacing: newValue.reading.lineSpacing,
-                    marginLeftRight: newValue.reading.marginLeftRight,
-                    marginTop: newValue.reading.marginTop,
-                    marginBottom: newValue.reading.marginBottom,
-                    wordSpacing: newValue.reading.wordSpacing,
-                    letterSpacing: newValue.reading.letterSpacing,
-                    paragraphSpacing: newValue.reading.paragraphSpacing,
-                    firstLineIndent: newValue.reading.firstLineIndent,
-                    textAlignment: newValue.reading.textAlignment,
-                    highlightColor: .some(newValue.reading.highlightColor),
-                    highlightThickness: newValue.reading.highlightThickness,
-                    backgroundColor: .some(newValue.reading.backgroundColor),
-                    foregroundColor: .some(newValue.reading.foregroundColor),
-                    customCSS: .some(newValue.reading.customCSS),
-                    enableMarginClickNavigation: newValue.reading.enableMarginClickNavigation,
-                    singleColumnMode: newValue.reading.singleColumnMode,
-                    scrollingMode: newValue.reading.scrollingMode,
-                    defaultPlaybackSpeed: newValue.playback.defaultPlaybackSpeed,
-                    readaloudHighlightFade: newValue.reading.readaloudHighlightFade,
-                    coverStrengthBackground: newValue.reading.coverStrengthBackground,
-                    coverStrengthForeground: newValue.reading.coverStrengthForeground,
-                    coverStrengthHighlight: newValue.reading.coverStrengthHighlight,
-                    readaloudTextItalic: newValue.reading.readaloudTextItalic,
-                    readaloudTextBold: newValue.reading.readaloudTextBold,
-                    readaloudUnderlineStyle: newValue.reading.readaloudUnderlineStyle,
-                    enableReadingBar: newValue.readingBar.enabled,
-                    showPlayerControls: newValue.readingBar.showPlayerControls,
-                    showProgressBar: newValue.readingBar.showProgressBar,
-                    showProgress: newValue.readingBar.showProgress,
-                    showTimeRemainingInBook: newValue.readingBar.showTimeRemainingInBook,
-                    showTimeRemainingInChapter: newValue.readingBar.showTimeRemainingInChapter,
-                    showPageNumber: newValue.readingBar.showPageNumber,
-                    dockTransparency: newValue.readingBar.dockTransparency,
-                    alwaysShowMiniPlayer: newValue.readingBar.alwaysShowMiniPlayer,
-                    progressSyncIntervalSeconds: newValue.sync.progressSyncIntervalSeconds,
-                    metadataRefreshIntervalSeconds: newValue.sync.metadataRefreshIntervalSeconds,
-                    autoSyncToNewerServerPosition: newValue.sync.autoSyncToNewerServerPosition,
-                    showAudioIndicator: newValue.library.showAudioIndicator,
                     tapToPlayPreferredPlayer: newValue.library.tapToPlayPreferredPlayer,
                     preferAudioOverEbook: newValue.library.preferAudioOverEbook,
                     accentColorHex: newValue.library.accentColorHex,
@@ -218,30 +262,10 @@ public struct SettingsView: View {
                     doubleCoverAlignment: newValue.library.doubleCoverAlignment,
                     experimentalSettings: newValue.library.experimentalSettings,
                     progressBadgeBackground: newValue.library.progressBadgeBackground,
-                    userHighlightColor1: newValue.reading.userHighlightColor1,
-                    userHighlightColor2: newValue.reading.userHighlightColor2,
-                    userHighlightColor3: newValue.reading.userHighlightColor3,
-                    userHighlightColor4: newValue.reading.userHighlightColor4,
-                    userHighlightColor5: newValue.reading.userHighlightColor5,
-                    userHighlightColor6: newValue.reading.userHighlightColor6,
-                    userHighlightLabel1: newValue.reading.userHighlightLabel1,
-                    userHighlightLabel2: newValue.reading.userHighlightLabel2,
-                    userHighlightLabel3: newValue.reading.userHighlightLabel3,
-                    userHighlightLabel4: newValue.reading.userHighlightLabel4,
-                    userHighlightLabel5: newValue.reading.userHighlightLabel5,
-                    userHighlightLabel6: newValue.reading.userHighlightLabel6,
-                    userHighlightMode: newValue.reading.userHighlightMode,
-                    readaloudHighlightMode: newValue.reading.readaloudHighlightMode,
                     tabBarSlot1: newValue.library.tabBarSlot1,
                     tabBarSlot2: newValue.library.tabBarSlot2,
-                    tvSubtitleFontSize: newValue.reading.tvSubtitleFontSize,
-                    tvBackgroundStyle: newValue.reading.tvReaderAppearance.backgroundStyle,
-                    selectedLightThemeId: newValue.themes.selectedLightThemeId,
-                    selectedDarkThemeId: newValue.themes.selectedDarkThemeId,
-                    customThemes: newValue.themes.customThemes,
-                    builtInThemeOverrides: newValue.themes.builtInThemeOverrides,
                 )
-                #endif
+                savedConfig = newValue
             } catch {
                 await MainActor.run {
                     saveError = error.localizedDescription
@@ -251,186 +275,330 @@ public struct SettingsView: View {
     }
 
     private func resetAllSettings() {
-        #if os(macOS)
         persistTask?.cancel()
         persistTask = nil
         Task {
             do {
                 try await SettingsActor.shared.resetConfig()
-                await reloadConfigNow()
+                keepAwake = true
+                appAppearance = .device
+                await reloadConfig()
             } catch {
-                await MainActor.run {
-                    saveError = error.localizedDescription
-                }
+                saveError = error.localizedDescription
             }
         }
+    }
+}
+
+private enum SettingsTab: String, CaseIterable {
+    case accounts = "Accounts"
+    case general = "General"
+    case appearance = "Appearance"
+    case books = "Books"
+    case player = "Player"
+
+    @ViewBuilder var icon: some View {
+        switch self {
+            case .accounts: Image(systemName: "person")
+            case .general: Image(systemName: "slider.horizontal.3")
+            case .appearance: Image(systemName: "paintpalette")
+            case .books: Image(systemName: "books.vertical")
+            case .player:
+                Image("readalongLight")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 23, height: 21)
+        }
+    }
+}
+
+extension SettingsView {
+    private var settingsTitle: String {
+        #if os(macOS)
+        "Accounts"
         #else
-        config = StorytellerGlobalConfig()
+        "Settings"
         #endif
     }
 
-    #if os(macOS)
-    private func reloadConfigNow() async {
-        let loaded = await SettingsActor.shared.config
-        await MainActor.run {
-            isReloadingFromActor = true
-            config = loaded
-            isReloadingFromActor = false
-        }
-    }
-    #endif
-}
-
-#if os(macOS)
-extension SettingsView {
-    fileprivate var macOSContent: some View {
-        VStack(spacing: 0) {
-            TabView(selection: $selectedTab) {
-                MacGeneralSettingsView(sync: $config.sync, library: $config.library)
-                    .tabItem {
-                        Label("General", systemImage: "gear")
-                    }
-                    .tag(SettingsTab.general)
-
-                MacBookSourcesSettingsView()
-                    .tabItem {
-                        Label("Book Sources", systemImage: "externaldrive")
-                    }
-                    .tag(SettingsTab.bookSources)
-            }
-
-            Divider()
-
-            HStack {
-                Spacer()
-                Button {
-                    showResetConfirmation = true
-                } label: {
-                    Label("Reset All to Default", systemImage: "arrow.counterclockwise")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-            .padding(12)
-        }
-        .frame(width: 960, height: 600)
-    }
-
-}
-#else
-extension SettingsView {
-    fileprivate var iosContent: some View {
-        NavigationStack {
+    @ViewBuilder
+    private func page(_ tab: SettingsTab) -> some View {
+        if tab == .accounts {
+            StorytellerServerSettingsView(title: settingsTitle)
+        } else {
             Form {
-                Section("General") {
-                    GeneralSettingsFields(sync: $config.sync)
-                }
-
-                GeneralSettingsFields(sync: $config.sync).autoNavigateSection
-
-                LiveReadingSyncSettingsSections()
-
-                Section("Tab Bar") {
-                    Picker("First Tab", selection: $config.library.tabBarSlot1) {
-                        ForEach(ConfigurableTab.allCases) { tab in
-                            Text(tab.label).tag(tab.rawValue)
+                switch tab {
+                    case .general: general
+                    case .appearance: appearance
+                    case .books: books
+                    case .player:
+                        Section {
+                            Toggle("Keep Awake", isOn: $keepAwake)
+                        } footer: {
+                            Text("Keep the screen awake while reading. You can also change this with the Keep Awake complication.")
                         }
-                    }
-                    Picker("Second Tab", selection: $config.library.tabBarSlot2) {
-                        ForEach(ConfigurableTab.allCases) { tab in
-                            Text(tab.label).tag(tab.rawValue)
+                        Section("Playback") {
+                            AutomaticRewindFields(playback: $config.playback)
                         }
-                    }
-                }
-
-                Section {
-                    Toggle("Tap Cover to Play", isOn: $config.library.tapToPlayPreferredPlayer)
-                    if config.library.tapToPlayPreferredPlayer {
-                        Picker(
-                            "When Both Available",
-                            selection: $config.library.preferAudioOverEbook,
-                        ) {
-                            Text("Prefer Ebook").tag(false)
-                            Text("Prefer Audiobook").tag(true)
+                        Section("Customize") {
+                            LazyVGrid(columns: shortcutColumns, spacing: 10) {
+                                ForEach(CustomizeCard.allCases) { card in
+                                    Button {
+                                        editor = card
+                                    } label: {
+                                        #if os(iOS)
+                                        VStack(spacing: 5) {
+                                            Image(systemName: card.icon)
+                                            Text(card.title).font(.subheadline)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 48)
+                                        #else
+                                        Label(card.title, systemImage: card.icon)
+                                            .frame(maxWidth: .infinity, minHeight: 36)
+                                        #endif
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                            }
+                            .disabled(!readerSettings.isLoaded)
+                            .padding(.vertical, 4)
                         }
-                    }
-                } header: {
-                    Text("Library")
-                } footer: {
-                    if config.library.tapToPlayPreferredPlayer {
-                        Text(
-                            "Tapping a book cover opens the preferred player if media is downloaded. Readaloud always takes priority. Long press to access book details via context menu."
-                        )
-                    } else {
-                        Text(
-                            "When enabled, tapping a book cover opens the preferred player instead of book details."
-                        )
-                    }
-                }
-
-                Section {
-                    Picker("Color Level", selection: $config.library.colorMode) {
-                        Text("Full").tag("full")
-                        Text("Medium").tag("medium")
-                        Text("Minimal").tag("minimal")
-                    }
-                    .pickerStyle(.segmented)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(
-                            "Color Intensity: \(Int((config.library.colorIntensity * 100).rounded()))%"
-                        )
-                        Slider(value: $config.library.colorIntensity, in: 0...1, step: 0.05)
-                            .disabled(config.library.colorMode == "minimal")
-                    }
-                    Toggle(
-                        "Tilt Covers When Not Synced",
-                        isOn: Binding(
-                            get: { config.library.doubleCoverAlignment != "straight" },
-                            set: {
-                                config.library.doubleCoverAlignment = $0 ? "auto" : "straight"
-                            },
-                        ),
-                    )
-                } header: {
-                    Text("Colorfulness")
-                } footer: {
-                    Text(
-                        "Controls how strongly book covers tint backgrounds and controls, and whether double covers tilt apart until a book is synced."
-                    )
-                }
-
-                Section("Book Sources") {
-                    NavigationLink {
-                        StorytellerServerSettingsView()
-                    } label: {
-                        Label("Book Sources", systemImage: "externaldrive")
-                    }
-                }
-
-                Section {
-                    NavigationLink {
-                        IOSDebugLogView()
-                    } label: {
-                        Label("Debug Log", systemImage: "doc.text")
-                    }
-                }
-
-                Section {
-                    Toggle("Enable Experimental Settings", isOn: $config.library.experimentalSettings)
-
-                    if config.library.experimentalSettings {
-                        Toggle(
-                            "Progress Badge Backdrop",
-                            isOn: $config.library.progressBadgeBackground,
-                        )
-                    }
+                    case .accounts: EmptyView()
                 }
             }
-            .navigationTitle("Settings")
+            .formStyle(.grouped)
+        }
+    }
+
+    private var shortcutColumns: [GridItem] {
+        #if os(macOS)
+        Array(repeating: GridItem(.flexible()), count: 3)
+        #else
+        [GridItem(.adaptive(minimum: 136))]
+        #endif
+    }
+
+    @ViewBuilder private var general: some View {
+        GeneralSettingsFields(sync: $config.sync)
+        Section {
+            #if os(macOS)
+            Button("Debug Log", systemImage: "doc.text") { openWindow(id: "DebugLog") }
+            #else
+            NavigationLink {
+                IOSDebugLogView()
+            } label: {
+                Label("Debug Log", systemImage: "doc.text")
+            }
+            #endif
+        }
+        Section("Experimental") {
+            Toggle("Enable Experimental Settings", isOn: $config.library.experimentalSettings)
+            if config.library.experimentalSettings {
+                Toggle("Progress Badge Backdrop", isOn: $config.library.progressBadgeBackground)
+            }
+        }
+    }
+
+    @ViewBuilder private var books: some View {
+        Section {
+            #if os(macOS)
+            Toggle("Double-Click to Play", isOn: $config.library.tapToPlayPreferredPlayer)
+            #else
+            Toggle("Tap Cover to Play", isOn: $config.library.tapToPlayPreferredPlayer)
+            #endif
+            if config.library.tapToPlayPreferredPlayer {
+                Picker(
+                    "When Both Available",
+                    selection: $config.library.preferAudioOverEbook,
+                ) {
+                    Text("Prefer Ebook").tag(false)
+                    Text("Prefer Audiobook").tag(true)
+                }
+            }
+        } header: {
+            #if os(macOS)
+            Text("Double-Click Behavior")
+            #else
+            Text("Cover Tap Behavior")
+            #endif
+        } footer: {
+            #if os(macOS)
+            Text("When enabled, double-clicking opens downloaded books in the preferred player. Readaloud takes priority. Right-click for book details.")
+            #else
+            if config.library.tapToPlayPreferredPlayer {
+                Text(
+                    "Tapping a book cover opens the preferred player if media is downloaded. Readaloud always takes priority. Long press to access book details via context menu."
+                )
+            } else {
+                Text(
+                    "When enabled, tapping a book cover opens the preferred player instead of book details."
+                )
+            }
+            #endif
+        }
+        #if os(iOS)
+        LiveReadingSyncSettingsSections()
+        #else
+        Section { MacLiveReadingSyncSettings() }
+        #endif
+    }
+
+    private var accentColor: Color {
+        Color(hex: config.library.accentColorHex) ?? .storytellerOrange
+    }
+
+    @ViewBuilder private var appearance: some View {
+        Section("App Theme") {
+            HStack(spacing: 8) {
+                ForEach(AppAppearance.allCases, id: \.self) { choice in
+                    let selected = choice == appAppearance
+                    Button {
+                        appAppearance = choice
+                    } label: {
+                        VStack(spacing: 6) {
+                            choice.icon.font(.title2).frame(height: 24)
+                            Text(choice.rawValue.capitalized)
+                                .font(.subheadline)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(selected ? accentColor.opacity(0.12) : Color.secondary.opacity(0.08))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 10).stroke(accentColor, lineWidth: 2)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+
+        #if os(iOS)
+        Section("Tab Bar") {
+            Picker("First Tab", selection: $config.library.tabBarSlot1) {
+                ForEach(ConfigurableTab.allCases) { tab in
+                    Text(tab.label).tag(tab.rawValue)
+                }
+            }
+            Picker("Second Tab", selection: $config.library.tabBarSlot2) {
+                ForEach(ConfigurableTab.allCases) { tab in
+                    Text(tab.label).tag(tab.rawValue)
+                }
+            }
+        }
+        #endif
+        Section("Grid Display") {
+            Toggle(
+                "Tilt Covers When Not Synced",
+                isOn: Binding(
+                    get: { config.library.doubleCoverAlignment != "straight" },
+                    set: {
+                        config.library.doubleCoverAlignment = $0 ? "auto" : "straight"
+                    },
+                ),
+            )
+        }
+        Section {
+            HStack(spacing: 18) {
+                ColorPicker("Accent Color", selection: Binding(
+                    get: { accentColor },
+                    set: { if let hex = $0.hexString() { config.library.accentColorHex = hex } }
+                ), supportsOpacity: false)
+                #if os(macOS)
+                Button("System") {
+                    if let hex = Color(nsColor: NSColor.controlAccentColor).hexString() {
+                        config.library.accentColorHex = hex
+                    }
+                }
+                #endif
+                Button("Reset") { config.library.accentColorHex = kDefaultAccentColorHex }
+                    .buttonStyle(.borderless)
+            }
+        }
+        Section {
+            Picker("Color Level", selection: $config.library.colorMode) {
+                Text("Full").tag("full")
+                Text("Medium").tag("medium")
+                Text("Minimal").tag("minimal")
+            }
+            .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(
+                    "Color Intensity: \(Int((config.library.colorIntensity * 100).rounded()))%"
+                )
+                Slider(value: $config.library.colorIntensity, in: 0...1, step: 0.05)
+                    .disabled(config.library.colorMode == "minimal")
+            }
+            ColorfulnessPreview(
+                mode: CoverColorMode(rawValue: config.library.colorMode) ?? .full,
+                intensity: config.library.colorIntensity
+            )
+        } header: {
+            Text("Colorfulness")
         }
     }
 }
 
+private struct ColorfulnessPreview: View {
+    let mode: CoverColorMode
+    let intensity: Double
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let ink = CoverRGB8(red: 106, green: 66, blue: 224)
+        let cover = Color(red: Double(ink.red) / 255, green: Double(ink.green) / 255, blue: Double(ink.blue) / 255)
+        let palette = CoverPaletteAdjustment.adjustedValues(
+            surfaceHSB: CoverColorAverager.surfaceHSB(primary: ink),
+            mode: mode,
+            intensity: intensity
+        )
+        let dark = colorScheme == .dark
+        let surface = CoverDerivedPalette.color(dark ? palette.surface : palette.lightSurface)
+        let accent = CoverDerivedPalette.color(dark ? palette.brightAccent : palette.deepAccent)
+        VStack(spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(cover)
+                    .brightness(-0.1)
+                    .frame(width: 100, height: 100)
+                    .offset(x: 12)
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(cover.gradient)
+                    .frame(width: 96, height: 144)
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                    .offset(x: -13)
+            }
+            .frame(width: 138, height: 168)
+            .background(surface)
+            .overlay(alignment: .topTrailing) {
+                Image("readalong")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(accent)
+                    .frame(width: 22, height: 22)
+                    .padding(6)
+            }
+            .overlay(alignment: .bottom) {
+                MediaProgressBar(progress: 0.4, backgroundOpacity: 0.2)
+                    .tint(accent)
+                    .frame(height: 5)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 13))
+            .accessibilityHidden(true)
+            Text("Book Title").font(.headline)
+        }
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+#if os(iOS)
 private struct IOSDebugLogView: View {
     @State private var logLines: [String] = []
     @State private var messageCount: Int = 0
@@ -530,300 +698,52 @@ private struct ShareSheet: UIViewControllerRepresentable {
 }
 #endif
 
-#if os(macOS)
-private enum SettingsTab: Hashable {
-    case general
-    case bookSources
-}
-
-private struct MacSettingsContainer<Content: View>: View {
-    let tab: SettingsTab
-    let content: Content
-
-    init(tab: SettingsTab, @ViewBuilder content: () -> Content) {
-        self.tab = tab
-        self.content = content()
-    }
+private struct AutomaticRewindFields: View {
+    @Binding var playback: StorytellerGlobalConfig.Playback
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                content
-            }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .scrollIndicators(.hidden)
-    }
-}
-
-private struct MacGeneralSettingsView: View {
-    @Binding var sync: StorytellerGlobalConfig.Sync
-    @Binding var library: StorytellerGlobalConfig.Library
-    @State private var showClearConfirmation = false
-    private let labelWidth: CGFloat = 180
-
-    private let syncIntervals: [Double] = [10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, -1]
-
-    var body: some View {
-        MacSettingsContainer(tab: .general) {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Storyteller Server Sync")
-                    .font(.headline)
-
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 18) {
-                    GridRow {
-                        label("Progress Sync Interval")
-                        HStack(spacing: 12) {
-                            Slider(
-                                value: Binding(
-                                    get: {
-                                        let index = indexForInterval(
-                                            sync.progressSyncIntervalSeconds
-                                        )
-                                        return index
-                                    },
-                                    set: { newIndex in
-                                        let newValue = syncIntervals[Int(newIndex)]
-                                        debugLog(
-                                            "[SettingsView] Progress Sync SET - index: \(newIndex) -> value: \(newValue)s"
-                                        )
-                                        sync.progressSyncIntervalSeconds = newValue
-                                    },
-                                ),
-                                in: 0...Double(syncIntervals.count - 1),
-                                step: 1,
-                            )
-                            .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
-                            Text(formatInterval(sync.progressSyncIntervalSeconds))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 60, alignment: .trailing)
-                        }
-                    }
-
-                    GridRow {
-                        label("Metadata Refresh Interval")
-                        HStack(spacing: 12) {
-                            Slider(
-                                value: Binding(
-                                    get: {
-                                        let index = indexForInterval(
-                                            sync.metadataRefreshIntervalSeconds
-                                        )
-                                        return index
-                                    },
-                                    set: { newIndex in
-                                        let newValue = syncIntervals[Int(newIndex)]
-                                        debugLog(
-                                            "[SettingsView] Metadata Refresh SET - index: \(newIndex) -> value: \(newValue)s"
-                                        )
-                                        sync.metadataRefreshIntervalSeconds = newValue
-                                    },
-                                ),
-                                in: 0...Double(syncIntervals.count - 1),
-                                step: 1,
-                            )
-                            .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
-                            Text(formatInterval(sync.metadataRefreshIntervalSeconds))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 60, alignment: .trailing)
-                        }
-                    }
-                }
-
-                Divider()
-                    .padding(.vertical, 8)
-
-                Toggle(
-                    "Auto-navigate to server position",
-                    isOn: $sync.autoSyncToNewerServerPosition,
-                )
-                .help(
-                    "When the server has a newer reading position (from another device), automatically jump to that position."
-                )
-
-                Divider()
-                    .padding(.vertical, 8)
-
-                MacLiveReadingSyncSettings()
-
-                Divider()
-                    .padding(.vertical, 8)
-
-                Text("Colorfulness")
-                    .font(.headline)
-
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 18) {
-                    GridRow {
-                        label("Color Level")
-                        Picker("", selection: $library.colorMode) {
-                            Text("Full").tag("full")
-                            Text("Medium").tag("medium")
-                            Text("Minimal").tag("minimal")
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(width: 280, alignment: .leading)
-                    }
-
-                    GridRow {
-                        label("Color Intensity")
-                        HStack(spacing: 12) {
-                            Slider(value: $library.colorIntensity, in: 0...1, step: 0.05)
-                                .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
-                                .disabled(library.colorMode == "minimal")
-                            Text("\(Int((library.colorIntensity * 100).rounded()))%")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 60, alignment: .trailing)
-                        }
-                    }
-                }
-                .help(
-                    "How strongly book covers tint backgrounds and controls in book views."
-                )
-
-                Toggle(
-                    "Tilt covers when not synced",
-                    isOn: Binding(
-                        get: { library.doubleCoverAlignment != "straight" },
-                        set: { library.doubleCoverAlignment = $0 ? "auto" : "straight" },
-                    ),
-                )
-                .help(
-                    "In the double-cover style, tilt the ebook and audiobook covers apart until the book has a synced readaloud alignment."
-                )
-
-                Divider()
-
-                Toggle(
-                    "Enable Experimental Settings",
-                    isOn: $library.experimentalSettings,
-                )
-
-                if library.experimentalSettings {
-                    Toggle(
-                        "Progress Badge Backdrop",
-                        isOn: $library.progressBadgeBackground,
-                    )
-                    .help(
-                        "Draw a shaded disc behind the circular progress badge on library covers."
-                    )
-                }
-
-            }
-
+        Toggle("Automatic Rewind", isOn: $playback.automaticRewindEnabled)
+        if playback.automaticRewindEnabled {
+            timing("After Interruption", $playback.automaticRewindAfterInterruption)
+            timing("After Long Break", $playback.automaticRewindAfterBreak)
+            Text("Pauses longer than five minutes count as long breaks.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
-    private func label(_ text: String) -> some View {
-        Text(text)
-            .frame(width: labelWidth, alignment: .trailing)
-            .foregroundStyle(.secondary)
-    }
-
-    private func indexForInterval(_ seconds: Double) -> Double {
-        if let index = syncIntervals.firstIndex(of: seconds) {
-            return Double(index)
-        }
-        if seconds < 0 {
-            return Double(syncIntervals.count - 1)
-        }
-        let closest = syncIntervals.enumerated().min(by: {
-            abs($0.element - seconds) < abs($1.element - seconds)
-        })
-        return Double(closest?.offset ?? 0)
-    }
-
-    private func formatInterval(_ seconds: Double) -> String {
-        if seconds < 0 {
-            return "Never"
-        }
-        let s = Int(seconds)
-        if s < 60 {
-            return "\(s)s"
-        } else if s < 3600 {
-            return "\(s / 60)m"
-        } else {
-            return "\(s / 3600)h"
+    private func timing(_ label: String, _ seconds: Binding<Double>) -> some View {
+        VStack(alignment: .leading) {
+            Text("\(label): \(Int(seconds.wrappedValue.rounded()))s")
+            Slider(value: seconds, in: 0...30, step: 1)
+                .accessibilityLabel(label)
         }
     }
 }
-
-private struct MacBookSourcesSettingsView: View {
-    var body: some View {
-        StorytellerServerSettingsView()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-#endif
 
 private struct GeneralSettingsFields: View {
     @Binding var sync: StorytellerGlobalConfig.Sync
-    @State private var showClearConfirmation = false
-
     private let syncIntervals: [Double] = [10, 30, 60, 120, 300, 600, 1800, 3600, 7200, 14400, -1]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Progress Sync Interval")
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-            HStack(spacing: 12) {
-                Picker(
-                    "",
-                    selection: Binding(
-                        get: { sync.progressSyncIntervalSeconds },
-                        set: { sync.progressSyncIntervalSeconds = $0 },
-                    ),
-                ) {
-                    ForEach(syncIntervals, id: \.self) { interval in
-                        Text(formatInterval(interval)).tag(interval)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-            }
+        Section {
+            interval("Progress Sync Interval", $sync.progressSyncIntervalSeconds)
+            interval("Metadata Refresh Interval", $sync.metadataRefreshIntervalSeconds)
+            Toggle("Auto-navigate to server position", isOn: $sync.autoSyncToNewerServerPosition)
+        } header: {
+            Text("Sync")
+        } footer: {
+            Text("When the server has a newer reading position from another device, automatically jump to that position.")
         }
-
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Metadata Refresh Interval")
-                .font(.subheadline)
-                .foregroundStyle(.primary)
-            HStack(spacing: 12) {
-                Picker(
-                    "",
-                    selection: Binding(
-                        get: { sync.metadataRefreshIntervalSeconds },
-                        set: { sync.metadataRefreshIntervalSeconds = $0 },
-                    ),
-                ) {
-                    ForEach(syncIntervals, id: \.self) { interval in
-                        Text(formatInterval(interval)).tag(interval)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-            }
-        }
-
     }
 
-    var autoNavigateSection: some View {
-        Section {
-            Toggle(
-                "Auto-navigate to server position",
-                isOn: $sync.autoSyncToNewerServerPosition,
-            )
-        } footer: {
-            Text(
-                "When the server has a newer reading position (from another device), automatically jump to that position."
-            )
+    private func interval(_ title: String, _ value: Binding<Double>) -> some View {
+        Picker(title, selection: value) {
+            ForEach(syncIntervals, id: \.self) { interval in
+                Text(formatInterval(interval)).tag(interval)
+            }
         }
+        .pickerStyle(.menu)
     }
 
     private func formatInterval(_ seconds: Double) -> String {

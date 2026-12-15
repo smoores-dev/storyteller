@@ -50,8 +50,6 @@ internal val creatorRoleLabels = mapOf(
 
 private sealed interface BulkMenuPage {
     data object Status : BulkMenuPage
-    data object AddCollection : BulkMenuPage
-    data object RemoveCollection : BulkMenuPage
     data object RemoveTags : BulkMenuPage
     data object AddCreators : BulkMenuPage
     data object RemoveCreatorRoles : BulkMenuPage
@@ -61,7 +59,7 @@ private sealed interface BulkMenuPage {
 private data class PendingNameEntry(val title: String, val role: String?)
 
 // Floating bar shown while the grid has a multi-selection, mirroring the iOS
-// BulkSelectionBar: status, collections, tags, creators, and delete actions with
+// BulkSelectionBar: status, tags, creators, and delete actions with
 // inline progress and error feedback.
 @Composable
 internal fun BulkSelectionBar(
@@ -165,28 +163,6 @@ internal fun BulkSelectionBar(
                                 statusUUID = status.uuid,
                                 statusName = status.name,
                             ))
-                        },
-                        onAddToCollection = { collection ->
-                            menuOpen = false
-                            collection.uuid?.let { uuid ->
-                                run("Could not add to ${collection.name}", BulkActionRequest(
-                                    action = "addToCollections",
-                                    books = selectedBooks,
-                                    sourceID = sourceID,
-                                    uuids = listOf(uuid),
-                                ))
-                            }
-                        },
-                        onRemoveFromCollection = { collection ->
-                            menuOpen = false
-                            collection.uuid?.let { uuid ->
-                                run("Could not remove from ${collection.name}", BulkActionRequest(
-                                    action = "removeFromCollections",
-                                    books = selectedBooks,
-                                    sourceID = sourceID,
-                                    uuids = listOf(uuid),
-                                ))
-                            }
                         },
                         onAddTags = {
                             menuOpen = false
@@ -319,8 +295,6 @@ private fun BulkActionsMenu(
     setPage: (BulkMenuPage?) -> Unit,
     options: BulkActionOptions,
     onSetStatus: (NamedUuid) -> Unit,
-    onAddToCollection: (NamedUuid) -> Unit,
-    onRemoveFromCollection: (NamedUuid) -> Unit,
     onAddTags: () -> Unit,
     onRemoveTag: (NamedUuid) -> Unit,
     onAddCreators: (String) -> Unit,
@@ -356,18 +330,6 @@ private fun BulkActionsMenu(
                     onClick = { setPage(BulkMenuPage.Status) },
                 )
             }
-            if (options.collections.isNotEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("Add to Collection") },
-                    onClick = { setPage(BulkMenuPage.AddCollection) },
-                )
-            }
-            if (options.removableCollections.isNotEmpty()) {
-                DropdownMenuItem(
-                    text = { Text("Remove from Collection") },
-                    onClick = { setPage(BulkMenuPage.RemoveCollection) },
-                )
-            }
             DropdownMenuItem(text = { Text("Add Tags...") }, onClick = onAddTags)
             if (options.removableTags.isNotEmpty()) {
                 DropdownMenuItem(
@@ -397,24 +359,6 @@ private fun BulkActionsMenu(
             backRow("Set Status")
             options.statuses.forEach { status ->
                 DropdownMenuItem(text = { Text(status.name) }, onClick = { onSetStatus(status) })
-            }
-        }
-        BulkMenuPage.AddCollection -> {
-            backRow("Add to Collection")
-            options.collections.forEach { collection ->
-                DropdownMenuItem(
-                    text = { Text(collection.name) },
-                    onClick = { onAddToCollection(collection) },
-                )
-            }
-        }
-        BulkMenuPage.RemoveCollection -> {
-            backRow("Remove from Collection")
-            options.removableCollections.forEach { collection ->
-                DropdownMenuItem(
-                    text = { Text(collection.name) },
-                    onClick = { onRemoveFromCollection(collection) },
-                )
             }
         }
         BulkMenuPage.RemoveTags -> {

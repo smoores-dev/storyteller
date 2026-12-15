@@ -400,7 +400,7 @@ public struct ReadingSidebarView: View {
             transportButton(
                 icon: "backward.end",
                 size: 44 * scale,
-                iconSize: 24 * scale,
+                iconSize: 25 * scale,
                 help: "Restart chapter / Previous chapter",
                 action: onPrevChapter,
             )
@@ -414,12 +414,11 @@ public struct ReadingSidebarView: View {
             )
 
             Button(action: onPlayPause) {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 32 * scale))
-                    .foregroundStyle(playIcon)
+                Image(systemName: model.isPlaying ? "pause.circle" : "play.circle")
+                    .font(.system(size: 36 * scale, weight: .light))
+                    .foregroundStyle(controlIcon)
                     .frame(width: 72 * scale, height: 72 * scale)
                     .contentShape(Circle())
-                    .background(Circle().fill(playFill))
             }
             .buttonStyle(.plain)
             .help("Play/pause")
@@ -435,7 +434,7 @@ public struct ReadingSidebarView: View {
             transportButton(
                 icon: "forward.end",
                 size: 44 * scale,
-                iconSize: 24 * scale,
+                iconSize: 25 * scale,
                 help: "Next chapter",
                 action: onNextChapter,
             )
@@ -516,6 +515,7 @@ public struct ReadingSidebarView: View {
             bookFraction: bookFraction,
             currentPage: data.flatMap { normalizedCurrentPage($0.chapterCurrentPage) },
             totalPages: data.flatMap { normalizedTotalPage($0.chapterTotalPages) },
+            scrollingPageText: data?.scrollingPageText,
             chapterIndex: chapters.firstIndex(where: { $0.id == selectedChapterId }),
             chapterCount: chapters.isEmpty ? nil : chapters.count,
             sleepTimerRemaining: model.sleepTimerActive ? model.sleepTimerRemaining : nil,
@@ -590,24 +590,12 @@ public struct ReadingSidebarView: View {
         return .secondary
     }
 
-    private var resolvedPalette: CoverDerivedPalette? {
-        palette?.resolved(for: colorScheme)
-    }
-
     private var controlIcon: Color {
         palette?.controlTint(for: colorScheme) ?? primaryColor
     }
 
     private var controlFill: Color {
         controlIcon.opacity(0.12)
-    }
-
-    private var playFill: Color {
-        palette != nil ? controlIcon : secondaryColor.opacity(0.2)
-    }
-
-    private var playIcon: Color {
-        resolvedPalette?.contentBackground ?? primaryColor
     }
 
     private var playbackRateDescription: String {

@@ -28,6 +28,10 @@ if (fixture === "bookmark") {
   book.sections[9].html = `<body>${"<p>Earlier paragraph.</p>".repeat(15)}
     <p>${"<span>Earlier sentence. </span>".repeat(7)}<span id="chapter2-s43">Bookmarked sentence.</span></p></body>`
 }
+const chapterBook = reflowBook({ chapterCount: 2 })
+chapterBook.sections.forEach((section, index) => {
+  section.id = `chapter-${index}.xhtml`
+})
 await page.evaluate(
   async (book) => {
     const handlers = window.webkit.messageHandlers
@@ -67,7 +71,11 @@ await page.evaluate(
     // The harness forwards these methods directly to the shipped FoliateManager.
     window.foliateManager = window.reader
   },
-  ["page-turns", "vertical", "bookmark"].includes(fixture) ? book : null,
+  fixture === "chapters"
+    ? chapterBook
+    : ["page-turns", "vertical", "bookmark"].includes(fixture)
+      ? book
+      : null,
 )
 send({ ready: true })
 
@@ -125,6 +133,50 @@ async function swipe(direction, canceled, repeatAfter) {
   }
 }
 
+let held = null
+async function hold(direction) {
+  if (held) throw new Error("A touch is already held")
+  const cdp = await page.context().newCDPSession(page)
+  const bounds = await page.locator("foliate-view").boundingBox()
+  const scrolling = await page.evaluate(
+    () => window.reader.readingSnapshot().location?.flow === "scrolled",
+  )
+  const extent = scrolling ? bounds.height : bounds.width
+  const start =
+    (scrolling ? bounds.y : bounds.x) + extent * (direction > 0 ? 0.7 : 0.3)
+  const point = (position) => ({
+    x: scrolling ? bounds.x + bounds.width / 2 : position,
+    y: scrolling ? position : bounds.y + bounds.height / 2,
+    id: 0,
+  })
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [point(start)],
+  })
+  for (let step = 1; step <= 4; step++) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [point(start - (extent * 0.2 * direction * step) / 4)],
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  held = cdp
+}
+
+async function release() {
+  if (!held) throw new Error("No touch is held")
+  const cdp = held
+  held = null
+  try {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    })
+  } finally {
+    await cdp.detach()
+  }
+}
+
 const input = createInterface({ input: process.stdin })
 input.on("line", async (line) => {
   const {
@@ -136,9 +188,17 @@ input.on("line", async (line) => {
     resizeHeld,
     dragBeforeResize,
     wheel,
+    hold: holdDirection,
+    release: releaseHeld,
   } = JSON.parse(line)
   try {
-    if (resizeHeld) {
+    if (holdDirection) {
+      await hold(Number(holdDirection))
+      send({ id, result: null })
+    } else if (releaseHeld) {
+      await release()
+      send({ id, result: null })
+    } else if (resizeHeld) {
       const cdp = await page.context().newCDPSession(page)
       try {
         const bounds = await page.locator("foliate-view").boundingBox()

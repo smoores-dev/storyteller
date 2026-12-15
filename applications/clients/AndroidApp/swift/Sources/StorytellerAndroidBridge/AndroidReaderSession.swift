@@ -339,7 +339,7 @@ final class AndroidReaderSession {
         settings.enableMarginClickNavigation = config.reading.enableMarginClickNavigation
         settings.readaloudDimOthers = config.reading.readaloudDimOthers
         settings.readaloudDimAmount = config.reading.readaloudDimAmount
-        settings.freeBrowseMode = config.playback.freeBrowseMode
+        settings.freeBrowseMode = "never"
         settings.doubleTapPlay = config.playback.doubleTapPlay
         settings.automaticRewindEnabled = config.playback.automaticRewindEnabled
         settings.automaticRewindAfterInterruption = config.playback.automaticRewindAfterInterruption
@@ -688,6 +688,12 @@ final class AndroidReaderSession {
                 prevChapter(session)
             case "nextChapter":
                 nextChapter(session)
+            case "toggleBookmark":
+                highlights = await session.toggleCurrentPageBookmark()
+            case "toggleFreeBrowse":
+                await session.toggleFreeBrowse()
+            case "returnToPlayhead":
+                await session.returnToPlayhead()
             case "togglePlayPause":
                 try? await session.togglePlayback()
             case "nextSentence":
@@ -706,17 +712,6 @@ final class AndroidReaderSession {
                 )
             case "cancelSleepTimer":
                 try? await session.control(.cancelSleepTimer)
-            case "updateReaderSettings":
-                try settings.apply(json: text)
-                try await persistDisplaySettings()
-            case "resetReaderSettings":
-                resetDisplaySettings()
-                try await persistDisplaySettings()
-            case "updateOverlayOptions":
-                try await applyOverlayOptions(json: text)
-            case "updateCustomization":
-                try await applyCustomization(json: text)
-                publishState(session)
             case "acceptServerPosition":
                 if let position = pendingServerPosition {
                     pendingServerPosition = nil
@@ -741,18 +736,6 @@ final class AndroidReaderSession {
                 try? await bridge?.sendJsClearSearchCommand()
             case "goToSearchResult":
                 try await bridge?.sendJsGoToCFICommand(cfi: text)
-            case "selectTheme":
-                try await selectTheme(id: text, dark: isDarkMode)
-            case "selectLightTheme":
-                try await selectTheme(id: text, dark: false)
-            case "selectDarkTheme":
-                try await selectTheme(id: text, dark: true)
-            case "saveTheme":
-                try await saveTheme(json: text)
-            case "deleteTheme":
-                try await deleteTheme(id: text)
-            case "resetTheme":
-                try await resetTheme(id: text)
             case "setTranslateAvailable":
                 translateAvailable = value != 0
                 try? await bridge?.sendJsSetTranslateAvailable(translateAvailable)
@@ -800,6 +783,36 @@ final class AndroidReaderSession {
                 await session.handleSceneBecameActive()
             case "sceneBackground":
                 await session.handleSceneEnteredBackground()
+            default:
+                try await applyPreference(command: command, text: text)
+                if command == "updateCustomization" { publishState(session) }
+        }
+    }
+
+    private func applyPreference(command: String, text: String) async throws {
+        switch command {
+            case "updateReaderSettings":
+                try settings.apply(json: text)
+                try await persistDisplaySettings()
+            case "resetReaderSettings":
+                resetDisplaySettings()
+                try await persistDisplaySettings()
+            case "updateOverlayOptions":
+                try await applyOverlayOptions(json: text)
+            case "updateCustomization":
+                try await applyCustomization(json: text)
+            case "selectTheme":
+                try await selectTheme(id: text, dark: isDarkMode)
+            case "selectLightTheme":
+                try await selectTheme(id: text, dark: false)
+            case "selectDarkTheme":
+                try await selectTheme(id: text, dark: true)
+            case "saveTheme":
+                try await saveTheme(json: text)
+            case "deleteTheme":
+                try await deleteTheme(id: text)
+            case "resetTheme":
+                try await resetTheme(id: text)
             default:
                 throw AndroidBridgeError.invalidReaderCommand(command)
         }
@@ -1737,6 +1750,7 @@ final class AndroidReaderSession {
         let chapterFraction: Double?
         let chapterCurrentPage: Int?
         let chapterTotalPages: Int?
+        let scrollingPageText: String?
         let isPlaying: Bool
         let playbackRate: Double
         let volume: Double
@@ -1750,6 +1764,27 @@ final class AndroidReaderSession {
         let sleepTimerEndOfChapter: Bool
         let overlayToggleCount: Int
         let keepScreenOn: Bool
+        let isBookmarked: Bool
+        let canSnapBack: Bool
+        let freeBrowseIndicatorActive: Bool
+        struct EditorPreferences: Encodable {
+            let playbackRate: Double
+            let backgroundColor: String
+            let foregroundColor: String
+            let activeThemeId: String
+            let selectedLightThemeId: String
+            let selectedDarkThemeId: String
+            let themes: [Theme]
+            let settings: DisplaySettings
+            let overlay: OverlayOptions
+            let miniPlayer: MiniPlayerState
+            let dock: DockState
+            let menuBar: MenuBarState
+            let fullPlayer: FullPlayerState
+            let playbackModes: PlaybackModes
+            let experimentalSettings: Bool
+        }
+
         let backgroundColor: String
         let foregroundColor: String
         let activeThemeId: String
@@ -1774,52 +1809,27 @@ final class AndroidReaderSession {
         let timelineForwardDescription: String?
     }
 
-    // Poll for display changes and deduplicate updates before crossing JNI.
-    private func startStatePublisher() {
-        statePublisher?.cancel()
-        statePublisher = Task { @StorytellerUIActor [weak self] in
-            while !Task.isCancelled {
-                guard let self, let session = self.session else { return }
-                self.publishState(session)
-                try? await Task.sleep(for: .milliseconds(250))
-            }
+    static func preferencesJSON(
+        dark: Bool, command: String, value: Double, text: String
+    ) async throws -> String {
+        let editor = AndroidReaderSession()
+        await editor.loadPersistedConfig()
+        editor.isDarkMode = dark
+        editor.applyActiveTheme()
+        switch command {
+            case "load": break
+            case "setRate":
+                try await SettingsActor.shared.updateConfig(defaultPlaybackSpeed: value)
+                editor.defaultPlaybackSpeed = value
+            default:
+                try await editor.applyPreference(command: command, text: text)
         }
+        return try encodeReaderJSON(editor.editorPreferences)
     }
 
-    private func publishState(_ session: ReadingSession) {
-        let reading = session
-        let state = ReaderState(
-            title: session.metadata.title,
-            author: session.metadata.authors?.first?.name ?? "",
-            hasAudioNarration: session.hasAudioNarration,
-            toc: session.tocEntries.map {
-                ReaderState.Toc(
-                    label: $0.label,
-                    href: $0.href,
-                    level: $0.level,
-                    sectionIndex: $0.sectionIndex,
-                )
-            },
-            selectedChapterId: reading.readerLocation?.sectionIndex,
-            chapterCount: session.bookStructure.count,
-            bookFraction: reading.readerLocation?.fraction,
-            chapterFraction: reading.readerChapterFraction,
-            chapterCurrentPage: reading.readerLocation?.pageIndex,
-            chapterTotalPages: reading.readerLocation?.totalPages,
-            isPlaying: reading.audioState?.isPlaying ?? false,
-            playbackRate: reading.audioState?.playbackRate ?? 1.0,
-            volume: reading.audioState?.volume ?? 1.0,
-            bookTimeRemaining: reading.bookTimeRemaining?.rounded(),
-            chapterTimeRemaining: reading.chapterTimeRemaining?.rounded(),
-            chapterElapsedSeconds: reading.audioState?.chapterElapsed.rounded(),
-            chapterTotalSeconds: reading.audioState?.chapterTotal.rounded(),
-            sleepTimerActive: reading.sleepTimerActive,
-            sleepTimerRemaining: reading.sleepTimerRemaining?.rounded(),
-            sleepTimerType: reading.sleepTimerType?.rawValue,
-            sleepTimerEndOfChapter: (reading.sleepTimerActive)
-                && reading.sleepTimerType == .endOfChapter,
-            overlayToggleCount: overlayToggleCount,
-            keepScreenOn: keepScreenOn,
+    private var editorPreferences: ReaderState.EditorPreferences {
+        ReaderState.EditorPreferences(
+            playbackRate: defaultPlaybackSpeed,
             backgroundColor: CoverReaderChrome.resolvedHex(
                 settings.backgroundColor,
                 role: .background,
@@ -1931,6 +1941,74 @@ final class AndroidReaderSession {
                 automaticRewindAfterBreak: settings.automaticRewindAfterBreak,
             ),
             experimentalSettings: experimentalSettings,
+        )
+    }
+
+    // Poll for display changes and deduplicate updates before crossing JNI.
+    private func startStatePublisher() {
+        statePublisher?.cancel()
+        statePublisher = Task { @StorytellerUIActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, let session = self.session else { return }
+                self.publishState(session)
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+
+    private func publishState(_ session: ReadingSession) {
+        let reading = session
+        let preferences = editorPreferences
+        let state = ReaderState(
+            title: session.metadata.title,
+            author: session.metadata.authors?.first?.name ?? "",
+            hasAudioNarration: session.hasAudioNarration,
+            toc: session.tocEntries.map {
+                ReaderState.Toc(
+                    label: $0.label,
+                    href: $0.href,
+                    level: $0.level,
+                    sectionIndex: $0.sectionIndex,
+                )
+            },
+            selectedChapterId: reading.readerLocation?.sectionIndex,
+            chapterCount: session.bookStructure.count,
+            bookFraction: reading.readerLocation?.fraction,
+            chapterFraction: reading.readerChapterFraction,
+            chapterCurrentPage: reading.readerLocation?.pageIndex,
+            chapterTotalPages: reading.readerLocation?.totalPages,
+            scrollingPageText: reading.scrollingPageText,
+            isPlaying: reading.audioState?.isPlaying ?? false,
+            playbackRate: reading.audioState?.playbackRate ?? 1.0,
+            volume: reading.audioState?.volume ?? 1.0,
+            bookTimeRemaining: reading.bookTimeRemaining?.rounded(),
+            chapterTimeRemaining: reading.chapterTimeRemaining?.rounded(),
+            chapterElapsedSeconds: reading.audioState?.chapterElapsed.rounded(),
+            chapterTotalSeconds: reading.audioState?.chapterTotal.rounded(),
+            sleepTimerActive: reading.sleepTimerActive,
+            sleepTimerRemaining: reading.sleepTimerRemaining?.rounded(),
+            sleepTimerType: reading.sleepTimerType?.rawValue,
+            sleepTimerEndOfChapter: (reading.sleepTimerActive)
+                && reading.sleepTimerType == .endOfChapter,
+            overlayToggleCount: overlayToggleCount,
+            keepScreenOn: keepScreenOn,
+            isBookmarked: !session.currentPageBookmarks(in: highlights).isEmpty,
+            canSnapBack: session.canSnapBack,
+            freeBrowseIndicatorActive: session.freeBrowseIndicatorActive,
+            backgroundColor: preferences.backgroundColor,
+            foregroundColor: preferences.foregroundColor,
+            activeThemeId: preferences.activeThemeId,
+            selectedLightThemeId: preferences.selectedLightThemeId,
+            selectedDarkThemeId: preferences.selectedDarkThemeId,
+            themes: preferences.themes,
+            settings: preferences.settings,
+            overlay: preferences.overlay,
+            miniPlayer: preferences.miniPlayer,
+            dock: preferences.dock,
+            menuBar: preferences.menuBar,
+            fullPlayer: preferences.fullPlayer,
+            playbackModes: preferences.playbackModes,
+            experimentalSettings: preferences.experimentalSettings,
             search: ReaderState.Search(
                 query: searchQuery,
                 isSearching: isSearching,
@@ -1996,7 +2074,7 @@ private enum SlotRegion {
 }
 
 private enum SlotLayout {
-    static func slotCount(for region: SlotRegion) -> Int {
+    static func slotCount(for region: SlotRegion) -> Int? {
         switch region {
             case .miniContentRow: return 5
             case .miniStatBand: return 4
@@ -2005,7 +2083,7 @@ private enum SlotLayout {
             case .dockLeading: return 2
             case .dockTrailing: return 2
             case .dockCenter: return 3
-            case .menuBar: return 6
+            case .menuBar: return nil
             case .fullPlayerStats: return 6
             case .fullPlayerControls: return 6
         }
@@ -2041,7 +2119,7 @@ private enum SlotLayout {
             ]
         }
         return [
-            .chapters, .bookmarks, .readingTimeline, .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
             .sleepTimer, .mirror, .scrollMode, .freeBrowseLock, .orientationLock,
         ]
     }
@@ -2089,7 +2167,7 @@ private enum SlotLayout {
         _ slots: [PlayerComplication],
         for region: SlotRegion,
     ) -> [PlayerComplication] {
-        let count = slotCount(for: region)
+        guard let count = slotCount(for: region) else { return slots }
         var result = Array(slots.prefix(count))
         while result.count < count { result.append(.none) }
         return result

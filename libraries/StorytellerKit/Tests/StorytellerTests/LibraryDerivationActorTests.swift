@@ -68,3 +68,52 @@ private func makeLibraryDerivationBook(id: BookID, title: String) -> BookMetadat
         rating: nil,
     )
 }
+
+@Test func staticShelfOrderSurvivesFilteringAndCanUseLibrarySorting() async {
+    let books = [
+        makeLibraryDerivationBook(id: BookID(sourceID: "server", uuid: "z"), title: "Zeta book"),
+        makeLibraryDerivationBook(id: BookID(sourceID: "server", uuid: "a"), title: "Alpha book"),
+        makeLibraryDerivationBook(id: BookID(sourceID: "server", uuid: "m"), title: "Middle"),
+    ]
+    var request = MediaGridRenderRequest(
+        mediaKind: .ebook,
+        selectedFormatFilter: .all,
+        selectedTag: nil,
+        selectedSeries: nil,
+        selectedCollection: nil,
+        selectedAuthor: nil,
+        selectedNarrator: nil,
+        selectedTranslator: nil,
+        selectedPublicationYear: nil,
+        selectedRating: nil,
+        selectedStatus: nil,
+        selectedLocation: .all,
+        selectedSourceID: nil,
+        selectedSourceName: nil,
+        searchText: "book",
+        sortOption: .titleAZ,
+        filteredItems: books,
+        preserveFilteredOrder: true,
+        includeFilterOptions: false,
+    )
+    let actor = LibraryDerivationActor()
+    let ordered = await actor.deriveMediaGridSnapshot(
+        from: MediaGridRenderInput(
+            request: request,
+            metadata: books,
+            paths: [:],
+            folderSourceBookIds: [],
+        )
+    )
+    #expect(ordered.displayItems.map(\.title) == ["Zeta book", "Alpha book"])
+    request.preserveFilteredOrder = false
+    let alphabetical = await actor.deriveMediaGridSnapshot(
+        from: MediaGridRenderInput(
+            request: request,
+            metadata: books,
+            paths: [:],
+            folderSourceBookIds: [],
+        )
+    )
+    #expect(alphabetical.displayItems.map(\.title) == ["Alpha book", "Zeta book"])
+}

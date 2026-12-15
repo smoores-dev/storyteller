@@ -80,6 +80,7 @@ public struct BookMetadataCandidate: Sendable, Encodable {
     public let imageHeight: Int?
     public let rawJSON: String?
     /// Client-side import staging only; deliberately kept out of CodingKeys.
+    public let importedCommunityRatings: [CommunityRatingImport]
     public let importedIdentifiers: [BookImportedIdentifier]
 
     /// Lists every encoded field so `rawJSON` stays out: it is already-serialized provider JSON and
@@ -113,6 +114,7 @@ public struct BookMetadataCandidate: Sendable, Encodable {
         imageHeight: Int? = nil,
         rawJSON: String? = nil,
         importedIdentifiers: [BookImportedIdentifier] = [],
+        importedCommunityRatings: [CommunityRatingImport] = [],
     ) {
         self.provider = provider
         self.id = id
@@ -135,6 +137,7 @@ public struct BookMetadataCandidate: Sendable, Encodable {
         self.imageHeight = imageHeight
         self.rawJSON = rawJSON
         self.importedIdentifiers = importedIdentifiers
+        self.importedCommunityRatings = importedCommunityRatings
     }
 }
 

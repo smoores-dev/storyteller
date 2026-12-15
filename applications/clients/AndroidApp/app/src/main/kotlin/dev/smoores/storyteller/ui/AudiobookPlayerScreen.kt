@@ -3,7 +3,6 @@ package dev.smoores.storyteller.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,13 +35,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -227,7 +226,7 @@ internal fun AudiobookPlayerScreen(
         )
     }
 
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = LocalAppDark.current
     val coverBitmap = remember(artwork) {
         artwork?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
     }
@@ -402,44 +401,43 @@ private fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportButton(
-            icon = Icons.Filled.SkipPrevious,
+            icon = Icons.Outlined.SkipPrevious,
             contentDescription = "Restart or previous chapter",
             size = 44.dp,
-            iconSize = 22.dp,
+            iconSize = 34.dp,
             palette = palette,
             onClick = previousChapter,
         )
         TransportButton(
-            icon = Icons.Filled.Replay,
+            icon = Icons.Outlined.Replay,
             contentDescription = "Back 15 seconds",
             size = 54.dp,
-            iconSize = 30.dp,
+            iconSize = 34.dp,
             palette = palette,
             onClick = skipBackward,
         )
         TransportButton(
-            icon = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            icon = if (state.isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline,
             contentDescription = if (state.isPlaying) "Pause" else "Play",
             size = 72.dp,
-            iconSize = 34.dp,
+            iconSize = 42.dp,
             palette = palette,
             onClick = togglePlayPause,
-            primary = true,
         )
         TransportButton(
-            icon = Icons.Filled.Replay,
+            icon = Icons.Outlined.Replay,
             contentDescription = "Forward 15 seconds",
             size = 54.dp,
-            iconSize = 30.dp,
+            iconSize = 34.dp,
             palette = palette,
             onClick = skipForward,
             mirrored = true,
         )
         TransportButton(
-            icon = Icons.Filled.SkipNext,
+            icon = Icons.Outlined.SkipNext,
             contentDescription = "Next chapter",
             size = 44.dp,
-            iconSize = 22.dp,
+            iconSize = 34.dp,
             palette = palette,
             onClick = nextChapter,
         )
@@ -463,6 +461,7 @@ internal fun SecondaryControl(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     compactLabel: Boolean = false,
+    compactLabelLines: Int = 1,
 ) {
     val accent = palette.controlTint
     Column(
@@ -493,9 +492,9 @@ internal fun SecondaryControl(
             },
             color = palette.controlTintSecondary,
             textAlign = TextAlign.Center,
-            maxLines = if (compactLabel) 1 else Int.MAX_VALUE,
+            maxLines = if (compactLabel) compactLabelLines else Int.MAX_VALUE,
             overflow = TextOverflow.Ellipsis,
-            softWrap = !compactLabel,
+            softWrap = !compactLabel || compactLabelLines > 1,
         )
     }
 }
@@ -509,7 +508,6 @@ internal fun TransportButton(
     palette: CoverBackgroundPalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    primary: Boolean = false,
     mirrored: Boolean = false,
 ) {
     val accent = palette.controlTint
@@ -517,16 +515,14 @@ internal fun TransportButton(
         onClick = onClick,
         modifier = modifier.size(size),
         shape = CircleShape,
-        color = if (primary) accent else Color.Transparent,
-        contentColor = if (primary) palette.contentBackground else accent,
+        color = Color.Transparent,
+        contentColor = accent,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 icon,
                 contentDescription,
-                modifier = Modifier
-                    .size(iconSize)
-                    .graphicsLayer { if (mirrored) scaleX = -1f },
+                modifier = Modifier.size(iconSize).graphicsLayer { if (mirrored) scaleX = -1f },
             )
         }
     }
@@ -709,7 +705,7 @@ private fun ChaptersDialog(
         ) {
             Column(Modifier.padding(vertical = 16.dp)) {
                 Text(
-                    "Chapters",
+                    PlayerComplication.CHAPTERS.displayName,
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )

@@ -8,9 +8,6 @@ struct iOSBookDetailView: View {
 
     @Environment(MediaViewModel.self) private var mediaViewModel
     @Environment(\.editMetadataAction) private var editMetadataAction
-    @State private var selectedStatusName: String?
-    @State private var isUpdatingStatus = false
-    @State private var showOfflineError = false
     @State private var showingOptionsSheet = false
     @State private var relatedBook: BookMetadata?
     @State private var inlineEdit = InlineMetadataEditModel()
@@ -23,10 +20,6 @@ struct iOSBookDetailView: View {
         let requestedItem = relatedBook ?? item
         return mediaViewModel.library.bookMetaData.first { $0.id == requestedItem.id }
             ?? requestedItem
-    }
-
-    private var sortedStatuses: [BookStatus] {
-        mediaViewModel.availableStatusesBySourceID[currentItem.sourceID] ?? []
     }
 
     var body: some View {
@@ -69,10 +62,6 @@ struct iOSBookDetailView: View {
         .sheet(isPresented: $showingOptionsSheet) {
             BookOptionsSheet(
                 item: currentItem,
-                availableStatuses: sortedStatuses,
-                selectedStatusName: $selectedStatusName,
-                isUpdatingStatus: $isUpdatingStatus,
-                showOfflineError: $showOfflineError,
                 editMetadataAction: editMetadataAction,
                 quickEditAction: quickEditAction,
             )
@@ -80,16 +69,7 @@ struct iOSBookDetailView: View {
             .presentationDragIndicator(.visible)
         }
         .onAppear {
-            selectedStatusName = currentItem.status?.name
             mediaViewModel.prioritizeFullCovers(for: currentItem)
-        }
-        .onChange(of: currentItem.status?.name) { _, newValue in
-            selectedStatusName = newValue
-        }
-        .alert("Cannot Change Status", isPresented: $showOfflineError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Please connect to the server to change the book status.")
         }
         .navigationDestination(for: SeriesNavIdentifier.self) { series in
             MediaGridView(
@@ -127,10 +107,6 @@ struct iOSBookDetailView: View {
 
 private struct BookOptionsSheet: View {
     let item: BookMetadata
-    let availableStatuses: [BookStatus]
-    @Binding var selectedStatusName: String?
-    @Binding var isUpdatingStatus: Bool
-    @Binding var showOfflineError: Bool
     let editMetadataAction: MetadataEditorAction?
     let quickEditAction: (() -> Void)?
 
@@ -143,37 +119,9 @@ private struct BookOptionsSheet: View {
         mediaViewModel.library.bookMetaData.first { $0.id == item.id } ?? item
     }
 
-    private var sortedStatuses: [BookStatus] {
-        availableStatuses.sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
-    }
-
     var body: some View {
         NavigationStack {
             List {
-                NavigationLink {
-                    StatusPickerView(
-                        item: item,
-                        availableStatuses: sortedStatuses,
-                        selectedStatusName: $selectedStatusName,
-                        isUpdatingStatus: $isUpdatingStatus,
-                        showOfflineError: $showOfflineError,
-                    )
-                } label: {
-                    HStack {
-                        Label("Status", systemImage: "bookmark")
-                        Spacer()
-                        if isUpdatingStatus {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text(selectedStatusName ?? "-")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
                 if let quickEditAction {
                     Button {
                         dismiss()
@@ -245,11 +193,6 @@ private struct BookOptionsSheet: View {
                 }
             }
         }
-        .onAppear {
-            if selectedStatusName == nil {
-                selectedStatusName = currentItem.status?.name
-            }
-        }
     }
 
     private func openInWeb() async {
@@ -262,69 +205,6 @@ private struct BookOptionsSheet: View {
         url.append(path: "books/\(item.id.uuid)")
         openURL(url)
         dismiss()
-    }
-}
-
-private struct StatusPickerView: View {
-    let item: BookMetadata
-    let availableStatuses: [BookStatus]
-    @Binding var selectedStatusName: String?
-    @Binding var isUpdatingStatus: Bool
-    @Binding var showOfflineError: Bool
-
-    @Environment(\.dismiss) private var dismiss
-
-    private var sortedStatuses: [BookStatus] {
-        availableStatuses.sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
-    }
-
-    var body: some View {
-        List {
-            ForEach(sortedStatuses, id: \.name) { status in
-                Button {
-                    Task { await updateStatus(to: status.name) }
-                } label: {
-                    HStack {
-                        Text(status.name)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if status.name == selectedStatusName {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(Color.accentColor)
-                        }
-                    }
-                }
-                .disabled(isUpdatingStatus)
-            }
-        }
-        .navigationTitle("Status")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func updateStatus(to statusName: String) async {
-        guard statusName != selectedStatusName else { return }
-        let sourceID = item.sourceID
-        guard
-            await BookServiceActor.shared.connectionStatus(sourceID: sourceID) == .connected
-        else {
-            showOfflineError = true
-            return
-        }
-
-        isUpdatingStatus = true
-        defer { isUpdatingStatus = false }
-
-        let success = await BookServiceActor.shared.updateStatus(
-            forBooks: [item.id],
-            toStatusNamed: statusName,
-        )
-
-        if success {
-            selectedStatusName = statusName
-            dismiss()
-        }
     }
 }
 

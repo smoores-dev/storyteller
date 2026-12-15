@@ -77,9 +77,9 @@ final class MetadataEditorViewModel {
         var creators: [EditableCreator]
         var series: [EditableSeries]
         var tags: [String]
-        var collectionUuids: [String]
 
         var dirtyFields: Set<String> = []
+        var communityRatingImports: [CommunityRatingImport] = []
         var hardcoverImports: [HardcoverImportSource: BookMetadataCandidate] = [:]
         var identifiers: [EditableIdentifier] = []
         var originalIdentifiers: [EditableIdentifier] = []
@@ -112,20 +112,21 @@ final class MetadataEditorViewModel {
                         uuid: creator.uuid,
                     )
                 } ?? []
-            self.series =
-                metadata.series?.map { s in
-                    EditableSeries(
-                        name: s.name,
-                        position: s.position.map {
-                            $0.truncatingRemainder(dividingBy: 1) == 0
-                                ? String(Int($0)) : String($0)
-                        } ?? "",
-                        featured: s.featured == 1,
-                        uuid: s.uuid,
-                    )
-                } ?? []
+            self.series = Self.seriesDrafts(from: metadata)
             self.tags = metadata.tags?.map { $0.name } ?? []
-            self.collectionUuids = metadata.collections?.compactMap { $0.uuid } ?? []
+        }
+
+        static func seriesDrafts(from metadata: BookMetadata) -> [EditableSeries] {
+            let series = metadata.series ?? []
+            let featuredIndex = series.firstIndex { $0.featured == 1 }
+            return series.enumerated().map { index, s in
+                EditableSeries(
+                    name: s.name,
+                    position: InlineMetadataParsing.positionString(s.position),
+                    featured: index == featuredIndex,
+                    uuid: s.uuid,
+                )
+            }
         }
 
         static func dateOnly(_ isoDate: String?) -> String? {
@@ -157,12 +158,6 @@ final class MetadataEditorViewModel {
 
     }
 
-    struct CollectionChoice: Identifiable, Hashable {
-        let id: Int
-        let uuid: String
-        let name: String
-    }
-
     struct FieldDiffDisplay {
         let original: String
         let current: String
@@ -179,9 +174,7 @@ final class MetadataEditorViewModel {
     var libraryNarratorNames: [String] = []
     var libraryCreatorNamesByRole: [String: [String]] = [:]
     var libraryTagNames: [String] = []
-    var libraryCollectionsBySourceID: [BookSourceID: [BookCollectionSummary]] = [:]
     var availableStatusesBySourceID: [BookSourceID: [BookStatus]] = [:]
-    var deletedCollectionUuidsBySourceID: [BookSourceID: Set<String>] = [:]
     var identifierTypesBySourceID: [BookSourceID: [IdentifierType]] = [:]
     // Nil until probed; false when the server 404s the identifier endpoints.
     var identifierSupportBySourceID: [BookSourceID: Bool] = [:]
@@ -201,7 +194,6 @@ final class MetadataEditorViewModel {
         updateLibraryNarrators(from: library)
         updateLibraryCreators(from: library)
         updateLibraryTags(from: library)
-        updateLibraryCollections(from: library)
 
         for id in ids {
             guard !books.contains(where: { $0.id == id }) else { continue }
@@ -306,146 +298,6 @@ final class MetadataEditorViewModel {
         }
     }
 
-    private func updateLibraryCollections(from library: BookLibrary) {
-        var collectionsBySourceAndKey: [BookSourceID: [String: BookCollectionSummary]] = [:]
-        for book in library.bookMetaData {
-            for collection in book.collections ?? [] {
-                if let uuid = collection.uuid,
-                    deletedCollectionUuidsBySourceID[book.id.sourceID, default: []].contains(uuid)
-                {
-                    continue
-                }
-                let key = collection.uuid ?? collection.name.lowercased()
-                if collectionsBySourceAndKey[book.id.sourceID]?[key] == nil {
-                    collectionsBySourceAndKey[book.id.sourceID, default: [:]][key] = collection
-                }
-            }
-        }
-        libraryCollectionsBySourceID = collectionsBySourceAndKey.mapValues { collections in
-            collections.values.sorted {
-                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-            }
-        }
-    }
-
-    func refreshLibraryCollectionsFromServer(for bookId: BookID) async {
-        let sourceID = bookId.sourceID
-        guard let collections = await BookServiceActor.shared.fetchCollections(sourceID: sourceID)
-        else { return }
-
-        libraryCollectionsBySourceID[sourceID] =
-            collections
-            .filter { !deletedCollectionUuidsBySourceID[sourceID, default: []].contains($0.uuid) }
-            .map {
-                BookCollectionSummary(
-                    uuid: $0.uuid,
-                    name: $0.name,
-                    description: $0.description,
-                    isPublic: $0.isPublic,
-                    importPath: $0.importPath,
-                    createdAt: $0.createdAt,
-                    updatedAt: $0.updatedAt,
-                )
-            }
-    }
-
-    func createCollection(named name: String, for bookId: BookID) async -> String? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let sourceID = bookId.sourceID
-
-        let created = await BookServiceActor.shared.createCollection(
-            StorytellerCollectionCreatePayload(
-                name: trimmed,
-                description: "",
-                isPublic: false,
-                users: nil,
-            ),
-            sourceID: sourceID,
-        )
-        guard let created else { return nil }
-
-        upsertLibraryCollection(
-            sourceID: sourceID,
-            uuid: created.uuid,
-            name: created.name,
-            description: created.description,
-            isPublic: created.isPublic,
-            importPath: created.importPath,
-            createdAt: created.createdAt,
-            updatedAt: created.updatedAt,
-        )
-        deletedCollectionUuidsBySourceID[sourceID, default: []].remove(created.uuid)
-        await BookServiceActor.shared.fetchLibraryInformation()
-        return created.uuid
-    }
-
-    func deleteCollection(uuid: String, for bookId: BookID) async -> Bool {
-        let sourceID = bookId.sourceID
-        guard await BookServiceActor.shared.deleteCollection(uuid: uuid, sourceID: sourceID)
-        else { return false }
-
-        deletedCollectionUuidsBySourceID[sourceID, default: []].insert(uuid)
-        removeLibraryCollection(sourceID: sourceID, uuid: uuid)
-        for index in books.indices where books[index].id.sourceID == sourceID {
-            books[index].collectionUuids.removeAll { $0 == uuid }
-        }
-        await BookServiceActor.shared.fetchLibraryInformation()
-        return true
-    }
-
-    private func upsertLibraryCollection(
-        sourceID: BookSourceID,
-        uuid: String,
-        name: String,
-        description: String?,
-        isPublic: Bool?,
-        importPath: String?,
-        createdAt: String?,
-        updatedAt: String?,
-    ) {
-        let summary = BookCollectionSummary(
-            uuid: uuid,
-            name: name,
-            description: description,
-            isPublic: isPublic,
-            importPath: importPath,
-            createdAt: createdAt,
-            updatedAt: updatedAt,
-        )
-        libraryCollectionsBySourceID[sourceID, default: []].removeAll { $0.uuid == uuid }
-        libraryCollectionsBySourceID[sourceID, default: []].append(summary)
-        sortLibraryCollections(sourceID: sourceID)
-    }
-
-    private func removeLibraryCollection(sourceID: BookSourceID, uuid: String) {
-        libraryCollectionsBySourceID[sourceID, default: []].removeAll { $0.uuid == uuid }
-    }
-
-    private func sortLibraryCollections(sourceID: BookSourceID) {
-        libraryCollectionsBySourceID[sourceID, default: []].sort {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
-    }
-
-    func libraryCollectionNamesByUuid(for bookID: BookID) -> [String: String] {
-        Dictionary(
-            uniqueKeysWithValues: libraryCollectionsBySourceID[bookID.sourceID, default: []]
-                .compactMap { collection in
-                    guard let uuid = collection.uuid else { return nil }
-                    return (uuid, collection.name)
-                }
-        )
-    }
-
-    func libraryCollectionChoices(for bookID: BookID) -> [CollectionChoice] {
-        libraryCollectionsBySourceID[bookID.sourceID, default: []]
-            .enumerated().compactMap { index, collection in
-                guard let uuid = collection.uuid else { return nil }
-                return CollectionChoice(id: index, uuid: uuid, name: collection.name)
-            }
-    }
-
     func availableStatuses(for bookID: BookID) -> [BookStatus] {
         availableStatusesBySourceID[bookID.sourceID] ?? []
     }
@@ -526,8 +378,8 @@ final class MetadataEditorViewModel {
                             || edited.featured != (original.featured == 1)
                     }
                 }
-            case "collections":
-                isChanged = book.collectionUuids != (orig.collections?.compactMap { $0.uuid } ?? [])
+            case "communityRatings":
+                isChanged = !book.communityRatingImports.isEmpty
             case "identifiers":
                 isChanged =
                     book.identifiers.map { [$0.typeName, $0.value, $0.scope.rawValue] }
@@ -596,8 +448,6 @@ final class MetadataEditorViewModel {
                         )
                     } ?? []
                 )
-            case "collections":
-                return displayList(original.collections?.map(\.name) ?? [])
             case "identifiers":
                 return displayList(book.originalIdentifiers.map(\.displayText))
             default:
@@ -643,13 +493,6 @@ final class MetadataEditorViewModel {
                             position: series.position,
                             featured: series.featured,
                         )
-                    }
-                )
-            case "collections":
-                let namesByUuid = libraryCollectionNamesByUuid(for: book.id)
-                return displayList(
-                    book.collectionUuids.map { uuid in
-                        namesByUuid[uuid] ?? uuid
                     }
                 )
             case "identifiers":
@@ -878,9 +721,6 @@ final class MetadataEditorViewModel {
         if book.dirtyFields.contains("tags") {
             payload.tags = Self.normalizedTags(book.tags)
         }
-        if book.dirtyFields.contains("collections") {
-            payload.collections = book.collectionUuids
-        }
 
         return payload
     }
@@ -898,6 +738,13 @@ final class MetadataEditorViewModel {
                     books[index].originalMetadata = updatedMetadata
                     if result.metadataSaved {
                         books[index].dirtyFields.removeAll()
+                    }
+                    if result.communityRatingsSaved {
+                        books[index].communityRatingImports = []
+                        books[index].dirtyFields.remove("communityRatings")
+                    } else {
+                        books[index].dirtyFields.insert("communityRatings")
+                        saveError = result.communityRatingError ?? "Could not import community ratings."
                     }
                     if result.coversSaved {
                         books[index].replacementEbookCover = nil
@@ -940,6 +787,13 @@ final class MetadataEditorViewModel {
                 if result.metadataSaved {
                     books[index].dirtyFields.removeAll()
                 }
+                if result.communityRatingsSaved {
+                    books[index].communityRatingImports = []
+                    books[index].dirtyFields.remove("communityRatings")
+                } else {
+                    books[index].dirtyFields.insert("communityRatings")
+                    saveError = result.communityRatingError ?? "Could not import community ratings."
+                }
                 if result.coversSaved {
                     books[index].replacementEbookCover = nil
                     books[index].replacementAudiobookCover = nil
@@ -970,6 +824,8 @@ final class MetadataEditorViewModel {
         let textCoverSaved: Bool
         let audioCoverSaved: Bool
         let identifiersSaved: Bool
+        let communityRatingsSaved: Bool
+        let communityRatingError: String?
 
         var coversSaved: Bool {
             textCoverSaved || audioCoverSaved
@@ -980,10 +836,10 @@ final class MetadataEditorViewModel {
         let covers = coverUploads(for: book)
         // Identifiers save through their own PUT; an update call with nothing but
         // them dirty would send an empty field mask, which updateBook rejects.
-        let hasMetadataChanges = !book.dirtyFields.subtracting(["identifiers"]).isEmpty
+        let hasMetadataChanges = !book.dirtyFields.subtracting(["identifiers", "communityRatings"]).isEmpty
         let needsUpdateCall = hasMetadataChanges || covers.text != nil || covers.audio != nil
 
-        let result: BookMetadata?
+        var result: BookMetadata?
         if needsUpdateCall {
             let payload =
                 buildPayload(for: book) ?? StorytellerBookUpdatePayload(uuid: book.id.uuid)
@@ -1011,12 +867,31 @@ final class MetadataEditorViewModel {
                 identifiersSaved = false
             }
         }
+        var communityRatingsSaved = !book.dirtyFields.contains("communityRatings")
+        var communityRatingError: String?
+        if result != nil, identifiersSaved, !communityRatingsSaved {
+            if let imported = await BookServiceActor.shared.importCommunityRatings(
+                for: book.id, sources: book.communityRatingImports
+            ) {
+                result = imported
+                communityRatingsSaved = true
+            } else {
+                communityRatingError = await BookServiceActor.shared.lastUpdateBookError(sourceID: book.id.sourceID)
+                    ?? "Could not import community ratings."
+            }
+            if let index = books.firstIndex(where: { $0.id == book.id }) {
+                books[index].identifiersLoaded = false
+                await loadIdentifiers(for: book.id)
+            }
+        }
         return SaveBookResult(
             metadata: result,
             metadataSaved: hasMetadataChanges && result != nil,
             textCoverSaved: covers.text != nil && result != nil,
             audioCoverSaved: covers.audio != nil && result != nil,
             identifiersSaved: identifiersSaved,
+            communityRatingsSaved: communityRatingsSaved,
+            communityRatingError: communityRatingError,
         )
     }
 
@@ -1268,6 +1143,10 @@ final class MetadataEditorViewModel {
         guard let index = books.firstIndex(where: { $0.id == bookId }) else { return }
 
         books[index].hardcoverImports[source] = details
+        if source == .text, fields.contains("communityRatings") {
+            books[index].communityRatingImports = details.importedCommunityRatings.filter(\.isValid)
+            markDirty(field: "communityRatings", for: bookId)
+        }
 
         let shouldApplyToCurrent = { (field: String) -> Bool in
             fields.contains(field) && Self.defaultHardcoverSource(for: field) == source
@@ -1336,13 +1215,13 @@ final class MetadataEditorViewModel {
         }
 
         if shouldApplyToCurrent("series"), !details.series.isEmpty {
-            let newSeries = details.series.map { s -> EditableSeries in
-                let posStr: String =
-                    s.position.map {
-                        $0.truncatingRemainder(dividingBy: 1) == 0
-                            ? String(Int($0)) : String($0)
-                    } ?? ""
-                return EditableSeries(name: s.name, position: posStr, featured: s.featured)
+            let featuredIndex = details.series.firstIndex(where: \.featured)
+            let newSeries = details.series.enumerated().map { index, s -> EditableSeries in
+                EditableSeries(
+                    name: s.name,
+                    position: InlineMetadataParsing.positionString(s.position),
+                    featured: index == featuredIndex,
+                )
             }
             let oldKey = books[index].series.map { "\($0.name)|\($0.position)|\($0.featured)" }
             let newKey = newSeries.map { "\($0.name)|\($0.position)|\($0.featured)" }
@@ -1513,22 +1392,11 @@ final class MetadataEditorViewModel {
                         )
                     } ?? []
             case "series":
-                books[index].series =
-                    orig.series?.map { s in
-                        EditableSeries(
-                            name: s.name,
-                            position: s.position.map {
-                                $0.truncatingRemainder(dividingBy: 1) == 0
-                                    ? String(Int($0)) : String($0)
-                            } ?? "",
-                            featured: s.featured == 1,
-                            uuid: s.uuid,
-                        )
-                    } ?? []
+                books[index].series = EditableBook.seriesDrafts(from: orig)
             case "tags":
                 books[index].tags = Self.normalizedTags(orig.tags?.map { $0.name } ?? [])
-            case "collections":
-                books[index].collectionUuids = orig.collections?.compactMap { $0.uuid } ?? []
+            case "communityRatings":
+                books[index].communityRatingImports = []
             case "identifiers":
                 books[index].identifiers = books[index].originalIdentifiers
             default:
@@ -1540,6 +1408,7 @@ final class MetadataEditorViewModel {
 
     func revertAllFields(for bookId: BookID) {
         guard let index = books.firstIndex(where: { $0.id == bookId }) else { return }
+        books[index].communityRatingImports = []
         let orig = books[index].originalMetadata
         books[index].title = orig.title
         books[index].subtitle = orig.subtitle ?? ""
@@ -1559,20 +1428,8 @@ final class MetadataEditorViewModel {
                     uuid: creator.uuid,
                 )
             } ?? []
-        books[index].series =
-            orig.series?.map { s in
-                EditableSeries(
-                    name: s.name,
-                    position: s.position.map {
-                        $0.truncatingRemainder(dividingBy: 1) == 0
-                            ? String(Int($0)) : String($0)
-                    } ?? "",
-                    featured: s.featured == 1,
-                    uuid: s.uuid,
-                )
-            } ?? []
+        books[index].series = EditableBook.seriesDrafts(from: orig)
         books[index].tags = Self.normalizedTags(orig.tags?.map { $0.name } ?? [])
-        books[index].collectionUuids = orig.collections?.compactMap { $0.uuid } ?? []
         books[index].identifiers = books[index].originalIdentifiers
         books[index].dirtyFields.removeAll()
         books[index].replacementEbookCover = nil
@@ -1581,4 +1438,21 @@ final class MetadataEditorViewModel {
 
 }
 
+extension Binding where Value == [MetadataEditorViewModel.EditableSeries] {
+    @MainActor
+    func featuredSeries(_ id: UUID, onChange: @escaping @MainActor () -> Void = {}) -> Binding<Bool> {
+        Binding<Bool>(
+            get: { wrappedValue.first { $0.id == id }?.featured ?? false },
+            set: { selected in
+                var rows = wrappedValue
+                guard rows.contains(where: { $0.id == id }) else { return }
+                for index in rows.indices {
+                    rows[index].featured = selected && rows[index].id == id
+                }
+                wrappedValue = rows
+                onChange()
+            },
+        )
+    }
+}
 #endif

@@ -39,6 +39,7 @@ struct SmartShelvesView: View {
     @Environment(MediaViewModel.self) private var mediaViewModel
     @State private var settingsViewModel = SettingsViewModel()
     @State private var navigationPath = NavigationPath()
+    @State private var selectedSourceID: BookSourceID?
     @State private var showCreator = false
     @State private var editingShelf: SmartShelf?
     @AppStorage("viewLayout.smartShelves") private var layoutStyleRaw: String = CategoryLayoutStyle
@@ -69,7 +70,7 @@ struct SmartShelvesView: View {
     private var categoryGroups: [CategoryGroup] {
         let shelves = filteredShelves()
         return shelves.map { shelf in
-            let books = mediaViewModel.booksForShelf(shelf)
+            let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
             return CategoryGroup(
                 id: shelf.id.uuidString,
                 name: shelf.name,
@@ -77,6 +78,10 @@ struct SmartShelvesView: View {
                 pinId: SidebarPinHelper.pinId(forSmartShelf: shelf.id),
             )
         }
+    }
+
+    private var sourceFilter: some View {
+        LibrarySourceFilterMenu(sources: mediaViewModel.bookSources, selectedSourceID: $selectedSourceID)
     }
 
     private func handleNavigation(_ group: CategoryGroup, _ book: BookMetadata?) {
@@ -107,11 +112,22 @@ struct SmartShelvesView: View {
     #endif
 
     var body: some View {
+        Group {
+            #if os(macOS)
+            macOSBody
+            #else
+            iOSBody
+            #endif
+        }
         #if os(macOS)
-        macOSBody
-        #else
-        iOSBody
+        .environment(\.compactLibraryControls, true)
         #endif
+        .onChange(of: selectedSourceID) {
+            navigationPath = NavigationPath()
+            #if os(macOS)
+            selectedGroupId = nil
+            #endif
+        }
     }
 }
 
@@ -263,7 +279,7 @@ extension SmartShelvesView {
                                         $0.id == shelfId
                                     })
                                 {
-                                    let books = mediaViewModel.booksForShelf(shelf)
+                                    let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
                                     SmartShelfDetailView(
                                         shelf: shelf,
                                         books: books,
@@ -287,19 +303,9 @@ extension SmartShelvesView {
                                     ),
                                     showBookCountBadge: $showBookCountBadge,
                                 )
+                                sourceFilter
+                                createShelfButton
                             },
-                            headerAccessory: AnyView(
-                                HStack {
-                                    Button {
-                                        showCreator = true
-                                    } label: {
-                                        Label("Create New Shelf", systemImage: "plus.circle")
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .fixedSize()
-                                    Spacer()
-                                }
-                            ),
                             contextMenuBuilder: shelfContextMenu,
                         )
                     case .fan, .grid:
@@ -389,24 +395,26 @@ extension SmartShelvesView {
                     ),
                     showBookCountBadge: $showBookCountBadge,
                 )
-
-                Spacer()
-            }
-            .font(.callout)
-
-            HStack {
-                Button {
-                    showCreator = true
-                } label: {
-                    Label("Create New Shelf", systemImage: "plus.circle")
-                }
+                sourceFilter
                 #if os(macOS)
-                .buttonStyle(.borderless)
+                createShelfButton
                 #endif
                 Spacer()
             }
             .font(.callout)
+
+            #if os(iOS)
+            HStack { createShelfButton; Spacer() }.font(.callout)
+            #endif
         }
+    }
+
+    private var createShelfButton: some View {
+        Button { showCreator = true } label: {
+            Label("Create New Shelf", systemImage: "plus.circle")
+        }
+        .buttonStyle(.borderless)
+        .compactLibraryControl("Create New Shelf")
     }
 
     fileprivate func filteredShelves() -> [SmartShelf] {
@@ -422,7 +430,7 @@ extension SmartShelvesView {
         -> some View
     {
         if let shelf = mediaViewModel.smartShelves.first(where: { $0.id == shelfId }) {
-            let books = mediaViewModel.booksForShelf(shelf)
+            let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
             SmartShelfDetailView(
                 shelf: shelf,
                 books: books,

@@ -40,6 +40,7 @@ final class UnifiedMetadataImportViewModel {
     /// Per scalar field, which column supplies its value. Every field defaults to `.current`
     /// (a no-op import) until the user picks another source.
     var fieldSource: [String: Column] = [:]
+    var selectedRatingColumns: Set<Column> = []
 
     /// Rows expanded to show full (untruncated) values, keyed by field id.
     var expandedFields: Set<String> = []
@@ -175,6 +176,25 @@ final class UnifiedMetadataImportViewModel {
         hardcoverSelectionKey = "edition-\(edition.id)"
     }
 
+    func communityRatingImport(for column: Column) -> CommunityRatingImport? {
+        guard let candidate = candidate(for: column), let rating = candidate.rating,
+            rating.isFinite, (0...5).contains(rating)
+        else { return nil }
+        switch column {
+            case .current: return nil
+            case .hardcover:
+                guard let id = candidate.id else { return nil }
+                return CommunityRatingImport(provider: .hardcover, id: String(id), slug: candidate.slug, rating: rating)
+            case .audnexus:
+                guard let asin = audnexus.selectedAsin else { return nil }
+                return CommunityRatingImport(provider: .audnexus, id: asin, region: audnexus.region, rating: rating)
+        }
+    }
+
+    var selectedCommunityRatings: [CommunityRatingImport] {
+        Self.pickerColumns.filter { selectedRatingColumns.contains($0) }.compactMap(communityRatingImport)
+    }
+
     func value(_ field: String, from column: Column) -> String {
         switch column {
             case .current:
@@ -218,6 +238,11 @@ final class UnifiedMetadataImportViewModel {
             } else if hasValue(field, from: column) {
                 fieldSource[field] = column
             }
+        }
+        if column == .current {
+            selectedRatingColumns.removeAll()
+        } else if communityRatingImport(for: column) != nil {
+            selectedRatingColumns.insert(column)
         }
         selectAllTags(column: column)
         selectAllIdentifiers(column: column)
@@ -419,6 +444,7 @@ final class UnifiedMetadataImportViewModel {
                 return column != .current && hasValue(field, from: column)
             }
         )
+        if !selectedCommunityRatings.isEmpty { ids.insert("communityRatings") }
         if tagsChanged { ids.insert("tags") }
         if identifiersChanged { ids.insert("identifiers") }
         return ids
@@ -445,6 +471,7 @@ final class UnifiedMetadataImportViewModel {
             series: pick("series")?.series ?? [],
             tags: selectedTagNames().map { BookMetadataTag(name: $0, count: 0, category: nil) },
             editions: [],
+            importedCommunityRatings: selectedCommunityRatings,
         )
     }
 

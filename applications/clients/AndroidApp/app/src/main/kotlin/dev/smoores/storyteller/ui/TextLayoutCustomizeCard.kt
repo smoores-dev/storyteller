@@ -33,6 +33,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -224,16 +227,17 @@ internal fun TextLayoutCustomizeCard(
                     checked = settings.scrollingMode,
                     onToggle = { onCommit(settings.copy(scrollingMode = it)) },
                 )
-                SettingSwitch(
-                    label = if (settings.scrollingMode) {
-                        "Disable scroll animation"
-                    } else {
-                        "Disable page turn animation"
-                    },
-                    checked = systemReduceMotion || settings.disableReaderAnimations,
-                    enabled = !systemReduceMotion,
-                    onToggle = { onCommit(settings.copy(disableReaderAnimations = it)) },
-                )
+                val instant = systemReduceMotion || settings.disableReaderAnimations
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf("Smooth Swipe", "Instant").forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = instant == (index == 1),
+                            enabled = !systemReduceMotion,
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            onClick = { onCommit(settings.copy(disableReaderAnimations = index == 1)) },
+                        ) { Text(label) }
+                    }
+                }
                 SettingSwitch(
                     label = "Single Column",
                     checked = settings.singleColumnMode || settings.scrollingMode,

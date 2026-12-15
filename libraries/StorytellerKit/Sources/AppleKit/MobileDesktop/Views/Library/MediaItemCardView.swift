@@ -14,6 +14,20 @@ extension EnvironmentValues {
 }
 #endif
 
+#if os(macOS)
+extension MediaViewModel {
+    func handleBookDoubleClick(_ item: BookMetadata, showInfo: (BookMetadata) -> Void) {
+        if cachedConfig.library.tapToPlayPreferredPlayer,
+            preferredDownloadedCategory(for: item) != nil
+        {
+            pendingOpenBookID = item.id
+        } else {
+            showInfo(item)
+        }
+    }
+}
+#endif
+
 struct MediaItemCardMetrics {
     let tileWidth: CGFloat
     let cardPadding: CGFloat
@@ -630,7 +644,7 @@ struct MediaItemCardView: View {
                 .simultaneousGesture(
                     TapGesture(count: 2)
                         .onEnded { _ in
-                            onInfo(item)
+                            mediaViewModel.handleBookDoubleClick(item, showInfo: onInfo)
                         }
                 )
         }

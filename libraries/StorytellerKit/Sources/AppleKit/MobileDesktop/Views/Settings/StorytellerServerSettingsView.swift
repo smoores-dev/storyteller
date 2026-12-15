@@ -73,7 +73,11 @@ public struct StorytellerServerSettingsView: View {
     @Environment(\.openWindow) private var openWindow
     #endif
 
-    public init() {}
+    private let title: String
+
+    public init(title: String = "Book Sources") {
+        self.title = title
+    }
 
     public var body: some View {
         Form {
@@ -125,7 +129,7 @@ public struct StorytellerServerSettingsView: View {
         .modifier(SoftScrollEdgeModifier())
         .frame(maxWidth: 700)
         .frame(maxWidth: .infinity, alignment: .center)
-        .navigationTitle("Book Sources")
+        .navigationTitle(title)
         .task {
             await loadSources()
         }

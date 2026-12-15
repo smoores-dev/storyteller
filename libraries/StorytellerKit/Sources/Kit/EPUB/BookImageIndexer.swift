@@ -127,7 +127,7 @@ public enum BookImageIndexer {
         return items
     }
 
-    private static func pageBreakLabel(for element: Element) -> String? {
+    static func pageBreakLabel(for element: Element) -> String? {
         let epubType = (try? element.attr("epub:type")) ?? ""
         let role = (try? element.attr("role")) ?? ""
         guard

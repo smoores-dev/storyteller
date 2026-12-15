@@ -68,6 +68,10 @@ public final class ReadingSession {
     public var hasAudioNarration = false
     public var extractedEbookPath: URL?
     public var originalEbookURL: URL?
+    var printPageIndex: EPUBPageIndex?
+    var printChapter: EPUBPageIndex.Chapter?
+    @ObservationIgnored var requestedPrintChapter: String?
+    @ObservationIgnored var printChapterTask: Task<Void, Never>?
     public var ebookFileFormat: EbookFileFormat = .epub
     public private(set) var lastPrepareError: Error?
     public internal(set) var content = ReadingContent(text: nil, audio: nil)
@@ -78,7 +82,27 @@ public final class ReadingSession {
     let playback = ReadingPlayback()
     let navigation = ReadingNavigation()
     var isEnded = false
+    var bookmarkToggleInFlight = false
     public var isBrowsing: Bool { navigation.browseLocation != nil }
+    public var isFreeBrowsing: Bool { navigation.freeBrowseExplicit || navigation.freeBrowseFromScroll }
+    public var freeBrowseIndicatorActive: Bool {
+        isFreeBrowsing || canSnapBack(in: navigation.settledSnapshot)
+    }
+    public var canSnapBack: Bool { canSnapBack(in: navigation.snapshot) }
+
+    private func canSnapBack(in snapshot: ReaderSnapshot?) -> Bool {
+        let target = isAudioPlaying ? playback.accepted : navigation.lastPlayedLocator
+        guard let saved = target, isFreeBrowsing || saved != playback.accepted,
+            let snapshot, snapshot.ready, !snapshot.navigationBlocked,
+            let visibleSection = snapshot.location?.sectionIndex,
+            let savedSection = findSectionIndex(for: saved.href, in: bookStructure)
+        else { return false }
+        if savedSection != visibleSection { return true }
+        guard let fragment = saved.locations?.fragments?.first,
+            let visibleIDs = snapshot.visibleIDs
+        else { return false }
+        return !visibleIDs.contains(fragment)
+    }
     public var offeredProgress: IncomingServerPosition? { playback.offered }
     public internal(set) var lastSyncResult: ReadingSyncResult = .deferred("Not prepared")
     @ObservationIgnored private var closingTask: Task<Void, Never>?
@@ -129,6 +153,7 @@ public final class ReadingSession {
                     guard !isEnded else { return }
                     extractedEbookPath = prepared.readerURL
                     originalEbookURL = prepared.originalURL
+                    printPageIndex = EPUBPageIndex(url: prepared.originalURL)
                     ebookFileFormat = EbookFileFormat(fileURL: prepared.originalURL)
                     content = ReadingContent(text: prepared.readerURL, audio: nil)
                     if ebookFileFormat == .cbz {
@@ -202,6 +227,7 @@ public final class ReadingSession {
                 self.navigation.revision &+= 1
                 self.navigation.pending = nil
                 self.navigation.followTimer?.cancel()
+                self.navigation.freeBrowseCooldown?.cancel()
             }
             self.navigation.snapshot = state
             self.scheduleReconciliation(reason: "reader event")
@@ -320,6 +346,8 @@ public final class ReadingSession {
             return
         }
         isEnded = true
+        printChapterTask?.cancel()
+        navigation.freeBrowseCooldown?.cancel()
         navigation.revision &+= 1
         let task = Task { @StorytellerUIActor in
             nativeLoadingTask?.cancel()

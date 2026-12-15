@@ -201,4 +201,6 @@ import Testing
 
     #expect(book.matchesCollection("Cafe Reads"))
     #expect(book.matchesCollection("provider-specific-id"))
+    #expect(book.matchesCollection(collection.libraryID(sourceID: "source")))
+    #expect(!book.matchesCollection(collection.libraryID(sourceID: "other-server")))
 }

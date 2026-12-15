@@ -110,6 +110,20 @@ struct ReadingSessionBrowserTests {
         }
     }
 
+    private func chapterEntries() -> [SMILEntry] {
+        (0..<240).map { (index: Int) -> SMILEntry in
+            let begin = Double(index) * 10
+            return SMILEntry(
+                textId: "sentence-\(index % 120)",
+                textHref: "chapter-\(index / 120).xhtml",
+                audioFile: "audio",
+                begin: begin,
+                end: begin + 10,
+                cumSumAtEnd: begin + 10,
+            )
+        }
+    }
+
     @Test(arguments: [false, true])
     func physicalSwipesCommitOnlyChangedPagesAndPreserveVisibleAudio(playing: Bool) async throws {
         let h = try await ProtocolTestSession.make(audio: true, audioEntries: pageTurnEntries())
@@ -177,6 +191,23 @@ struct ReadingSessionBrowserTests {
             #expect(h.session.playback.accepted?.locations?.fragments == [expected])
             #expect(await h.engine.getCurrentState()?.isPlaying == playing)
             if playing { #expect(try await reader.highlightedID() == expected) }
+            if !playing, direction == 1 {
+                #expect(h.session.canSnapBack)
+                let receive = bridge.onReadingState
+                defer { bridge.onReadingState = receive }
+                var samples = 0
+                bridge.onReadingState = { snapshot in
+                    receive?(snapshot)
+                    samples += 1
+                    #expect(h.session.freeBrowseIndicatorActive)
+                }
+                try await reader.swipe(-1, canceled: true)
+                try await reader.waitUntil("canceled swipe settles away from audio") {
+                    let snapshot = try await bridge.readingSnapshot()
+                    return samples > 0 && snapshot.gesture == nil && h.session.navigation.syncTask == nil
+                }
+                #expect(h.session.freeBrowseIndicatorActive)
+            }
         }
 
         h.settings.freeBrowseMode = "always"
@@ -385,7 +416,9 @@ struct ReadingSessionBrowserTests {
             #expect(try await reader.visibleArea(id) > 0)
             await h.factory.player.advance(to: Double(index) * 10 + 1)
             try await reader.waitUntil("audio follows \(id)") {
+                // The highlight lands before reconciliation is scheduled; wait for the scroll.
                 try await reader.highlightedID() == id
+                    && h.session.navigation.confirmed?.target.textId == id
                     && h.session.navigation.pending == nil
                     && h.session.navigation.syncTask == nil
             }
@@ -411,7 +444,6 @@ struct ReadingSessionBrowserTests {
     func scrollingFreeBrowseHoldsTheViewportWhileAudioContinues(browser: String) async throws {
         let h = try await ProtocolTestSession.make(
             audio: true,
-            freeBrowse: "always",
             audioEntries: pageTurnEntries(),
         )
         let reader = try SessionBrowser(browser: browser, fixture: "page-turns")
@@ -445,6 +477,8 @@ struct ReadingSessionBrowserTests {
             return h.session.isBrowsing && snapshot.gesture == nil
                 && h.session.navigation.syncTask == nil
         }
+        #expect(h.session.navigation.freeBrowseFromScroll)
+        #expect(try await reader.evaluate("String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))") == "true")
         let gesture = try #require(try await reader.lastCompletedGesture())
         #expect(h.session.readerLocation?.cfi == gesture.location?.cfi)
         await h.factory.player.advance(to: 411)
@@ -458,6 +492,7 @@ struct ReadingSessionBrowserTests {
 
         await h.session.returnToPlayhead()
         #expect(!h.session.isBrowsing)
+        #expect(try await reader.evaluate("String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))") == "false")
         #expect(try await reader.visibleArea("sentence-41") > 0)
         #expect(await h.factory.player.seeks.count == seeks)
         #expect(reader.errors.isEmpty)
@@ -577,7 +612,12 @@ struct ReadingSessionBrowserTests {
                     """
                 )
             )
-            #expect(await h.engine.getBackgroundSyncData()?.fragment == firstVisibleSentence)
+            if playing {
+                #expect(h.session.isFreeBrowsing)
+                #expect(await h.engine.getBackgroundSyncData()?.fragment == "sentence-40")
+            } else {
+                #expect(await h.engine.getBackgroundSyncData()?.fragment == firstVisibleSentence)
+            }
             #expect(await h.engine.getCurrentState()?.isPlaying == playing)
         }
         #expect(reader.errors.isEmpty)
@@ -813,6 +853,138 @@ struct ReadingSessionBrowserTests {
         await h.close()
     }
 
+    private func startPlayback(
+        _ h: ProtocolTestSession,
+        _ reader: SessionBrowser,
+        scrolling: Bool,
+        at time: TimeInterval,
+    ) async throws -> ReaderBridge {
+        try await reader.waitUntil("browser loads") { reader.ready }
+        if scrolling { _ = try await reader.evaluate("window.reader.scrollingMode()") }
+        let bridge = ReaderBridge(js: reader)
+        reader.bridge = bridge
+        h.session.attachBridge(bridge)
+        try await h.engine.seek(to: time)
+        await h.session.acceptAudioPosition()
+        _ = await h.session.ensureSynced(reason: "playback setup")
+        await h.session.installPlaybackObservation()
+        try await h.session.play()
+        try await reader.waitUntil("playback settles") {
+            let snapshot = try await bridge.readingSnapshot()
+            return h.session.lastSyncResult == .synced && h.session.navigation.pending == nil
+                && h.session.navigation.syncTask == nil && !snapshot.navigationBlocked
+        }
+        return bridge
+    }
+
+    @Test(arguments: ["webkit", "chromium"])
+    func scrollModeMovesTheHighlightBeforeTheFollowScroll(browser: String) async throws {
+        let h = try await ProtocolTestSession.make(audio: true, audioEntries: pageTurnEntries())
+        let reader = try SessionBrowser(browser: browser, fixture: "page-turns")
+        defer {
+            reader.close()
+            Task { await h.close() }
+        }
+        let bridge = try await startPlayback(h, reader, scrolling: true, at: 401)
+        #expect(try await reader.highlightedID() == "sentence-40")
+        #expect(try await reader.visibleArea("sentence-80") == 0)
+
+        // Record visibility when the highlight lands. Polling could miss that moment.
+        _ = try await reader.evaluate(
+            """
+            (() => {
+                const target = window.reader.document().getElementById('sentence-80');
+                window.visibleAtHighlight = null;
+                new MutationObserver((_, observer) => {
+                    if (!target.classList.contains('epub-media-overlay-active')) return;
+                    window.visibleAtHighlight = window.reader.measure('sentence-80').visibleArea;
+                    observer.disconnect();
+                }).observe(target, { attributes: true, attributeFilter: ['class'] });
+            })()
+            """
+        )
+        await h.factory.player.advance(to: 801)
+        try await reader.waitUntil("follow scroll reveals the new sentence") {
+            let snapshot = try await bridge.readingSnapshot()
+            return try await reader.visibleArea("sentence-80") > 0 && !snapshot.navigationBlocked
+                && h.session.navigation.pending == nil && h.session.navigation.syncTask == nil
+        }
+        #expect(try await reader.evaluate("String(window.visibleAtHighlight)") == "0")
+        #expect(try await reader.highlightedID() == "sentence-80")
+        #expect(reader.errors.isEmpty)
+        await h.close()
+    }
+
+    @Test(arguments: [false, true])
+    func highlightAdvancesWhileATouchHoldsTheViewport(scrolling: Bool) async throws {
+        let h = try await ProtocolTestSession.make(audio: true, audioEntries: pageTurnEntries())
+        let reader = try SessionBrowser(browser: "chromium", fixture: "page-turns")
+        defer {
+            reader.close()
+            Task { await h.close() }
+        }
+        let bridge = try await startPlayback(h, reader, scrolling: scrolling, at: 401)
+        #expect(try await reader.highlightedID() == "sentence-40")
+
+        try await reader.holdTouch(1)
+        try await reader.waitUntil("touch owns the viewport") {
+            try await bridge.readingSnapshot().gesture?.active == true
+        }
+        for (time, sentence) in [(411.0, "sentence-41"), (421.0, "sentence-42")] {
+            await h.factory.player.advance(to: time)
+            try await reader.waitUntil("\(sentence) is highlighted under the held touch") {
+                try await reader.highlightedID() == sentence
+            }
+            #expect(try await bridge.readingSnapshot().gesture?.active == true)
+        }
+
+        try await reader.releaseTouch()
+        try await reader.waitUntil("touch settles") {
+            let snapshot = try await bridge.readingSnapshot()
+            return snapshot.gesture == nil && !snapshot.navigationBlocked
+                && h.session.navigation.syncTask == nil
+        }
+        #expect(await h.engine.getCurrentState()?.isPlaying == true)
+        #expect(reader.errors.isEmpty)
+        await h.close()
+    }
+
+    @Test(arguments: [false, true])
+    func narrationEnteringTheNextChapterUnderATouchClearsTheHighlight(scrolling: Bool)
+        async throws
+    {
+        let h = try await ProtocolTestSession.make(audio: true, audioEntries: chapterEntries())
+        let reader = try SessionBrowser(browser: "chromium", fixture: "chapters")
+        defer {
+            reader.close()
+            Task { await h.close() }
+        }
+        let bridge = try await startPlayback(h, reader, scrolling: scrolling, at: 1191)
+        #expect(try await reader.highlightedID() == "sentence-119")
+
+        try await reader.holdTouch(1)
+        try await reader.waitUntil("touch owns the viewport") {
+            try await bridge.readingSnapshot().gesture?.active == true
+        }
+        await h.factory.player.advance(to: 1201)
+        try await reader.waitUntil("the old chapter's highlight clears") {
+            try await reader.highlightedID() == nil
+        }
+        let snapshot = try await bridge.readingSnapshot()
+        #expect(snapshot.gesture?.active == true)
+        #expect(snapshot.location?.sectionIndex == 0)
+
+        // The destination depends on whether the drag commits.
+        try await reader.releaseTouch()
+        try await reader.waitUntil("touch settles") {
+            let snapshot = try await bridge.readingSnapshot()
+            return snapshot.gesture == nil && !snapshot.navigationBlocked
+                && h.session.navigation.syncTask == nil
+        }
+        #expect(reader.errors.isEmpty)
+        await h.close()
+    }
+
     @Test(arguments: ["webkit", "chromium"])
     func splitSentenceTurnsTheRealPageAndContinuesHighlighting(browser: String) async throws {
         let h = try await ProtocolTestSession.make(audio: true)
@@ -901,6 +1073,10 @@ private final class SessionBrowser: JSEvaluating {
         _ = try await request(["resizeHeld": String(height), "dragBeforeResize": String(dragging)])
     }
     func wheel(_ pixels: Int) async throws { _ = try await request(["wheel": String(pixels)]) }
+    func holdTouch(_ direction: Int) async throws {
+        _ = try await request(["hold": String(direction)])
+    }
+    func releaseTouch() async throws { _ = try await request(["release": "true"]) }
 
     private func request(_ values: [String: String]) async throws -> String? {
         let id = UUID().uuidString

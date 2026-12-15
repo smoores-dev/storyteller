@@ -26,6 +26,7 @@ data class Book(
     val createdAtDisplay: String,
     val updatedAtDisplay: String,
     val rating: Double?,
+    val communityRatings: List<CommunityRating> = emptyList(),
     val progress: Double,
     val pageCount: Int?,
     val durationDisplay: String,
@@ -40,6 +41,8 @@ data class Book(
     val sortPublicationDate: String,
     val publicationYear: String,
     val status: String?,
+    val statusLabel: String? = null,
+    val statusUUID: String? = null,
     val fileSizeBytes: Long,
     val coverVersion: String,
     val media: List<BookMedia>,
@@ -64,6 +67,8 @@ data class BookDetails(
 data class BookSeries(
     val name: String,
     val position: Double?,
+    val uuid: String? = null,
+    val featured: Boolean = false,
 )
 
 data class BookMedia(
@@ -113,11 +118,29 @@ data class AppSettings(
     val metadataRefreshIntervalSeconds: Double,
     val autoSyncToNewerServerPosition: Boolean,
     val liveReadingSyncEnabled: Boolean,
+    val automaticRewindEnabled: Boolean = true,
+    val automaticRewindAfterInterruption: Double = 3.0,
+    val automaticRewindAfterBreak: Double = 10.0,
+    val tapToPlayPreferredPlayer: Boolean = false,
+    val preferAudioOverEbook: Boolean = false,
+    val accentColorHex: String = "#EB722F",
     val colorMode: String = "full",
     val colorIntensity: Double = 0.65,
     val doubleCoverAlignment: String = "auto",
     val experimentalSettings: Boolean = false,
-)
+) {
+    fun coverPlaybackMode(media: List<BookMedia>): String? {
+        if (!tapToPlayPreferredPlayer) return null
+        fun downloaded(category: String) = media.any { it.downloaded && it.category == category }
+        return when {
+            downloaded("synced") -> "synced"
+            preferAudioOverEbook && downloaded("audio") -> "audio"
+            downloaded("ebook") -> "ebook"
+            downloaded("audio") -> "audio"
+            else -> null
+        }
+    }
+}
 
 data class StorytellerSettings(
     val configured: Boolean = false,
@@ -166,6 +189,7 @@ data class RatingSaveResult(
 data class NamedUuid(
     val uuid: String?,
     val name: String,
+    val label: String? = null,
 )
 
 data class IdentifierDisplayRow(
@@ -290,8 +314,7 @@ data class QuickEditFields(
     val description: String? = null,
     val authors: String? = null,
     val narrators: String? = null,
-    val seriesName: String? = null,
-    val seriesPosition: String? = null,
+    val series: List<SeriesDraft>? = null,
     val publicationDate: String? = null,
     val tags: String? = null,
 )
@@ -420,7 +443,7 @@ data class ReaderTheme(
     val userHighlightColors: List<String>,
     val userHighlightLabels: List<String>,
     val customCSS: String?,
-    val readaloudHighlightFade: Double = 0.0,
+    val readaloudHighlightFade: Double = 0.75,
     val coverStrengthBackground: Double = 0.2,
     val coverStrengthForeground: Double = 0.2,
     val coverStrengthHighlight: Double = 0.2,
@@ -578,6 +601,7 @@ data class ReaderState(
     val chapterFraction: Double?,
     val chapterCurrentPage: Int?,
     val chapterTotalPages: Int?,
+    val scrollingPageText: String?,
     val isPlaying: Boolean,
     val playbackRate: Double,
     val volume: Double,
@@ -591,6 +615,9 @@ data class ReaderState(
     val sleepTimerEndOfChapter: Boolean,
     val overlayToggleCount: Int,
     val keepScreenOn: Boolean,
+    val isBookmarked: Boolean = false,
+    val canSnapBack: Boolean = false,
+    val freeBrowseIndicatorActive: Boolean = false,
     val backgroundColor: String?,
     val foregroundColor: String?,
     val activeThemeId: String?,
@@ -614,3 +641,23 @@ data class ReaderState(
     val timelineBackDescription: String? = null,
     val timelineForwardDescription: String? = null,
 )
+
+internal fun Book.seriesDrafts(): List<SeriesDraft> =
+    series.sortedByDescending { it.featured }.mapIndexed { index, entry ->
+        val position = entry.position?.let { value ->
+            if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+        }
+        SeriesDraft(entry.uuid, entry.name, position.orEmpty(), index == 0 && entry.featured)
+    }
+
+internal fun List<SeriesDraft>.withFeaturedSeries(index: Int?): List<SeriesDraft> =
+    mapIndexed { i, entry -> entry.copy(featured = i == index) }
+
+data class SeriesDraft(
+    val uuid: String?,
+    val name: String,
+    val position: String,
+    val featured: Boolean,
+)
+
+data class CommunityRating(val sourceName: String, val value: String, val url: String?)

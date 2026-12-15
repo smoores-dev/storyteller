@@ -16,6 +16,7 @@ struct MiniPlayerDisplayModel {
     var bookFraction: Double?
     var currentPage: Int?
     var totalPages: Int?
+    var scrollingPageText: String?
     var chapterIndex: Int?
     var chapterCount: Int?
     var sleepTimerRemaining: TimeInterval?
@@ -29,6 +30,9 @@ struct MiniPlayerDisplayModel {
     var supportsMiniPlayerLayout: Bool { hasAudioNarration || isComicBook }
     var isScrollingMode: Bool = false
     var freeBrowseMode: String = kDefaultFreeBrowseMode
+    var isBookmarked = false
+    var readerThemeMode = "device"
+    var keepAwake = true
 
     var chapterTimeRemaining: TimeInterval? {
         guard let elapsed = chapterElapsedSeconds, let total = chapterTotalSeconds,
@@ -75,6 +79,9 @@ struct MiniPlayerActions {
     var onLeadingTap: () -> Void = {}
     var onChapterSelected: (ChapterItem) -> Void = { _ in }
     var onOpenBookmarks: () -> Void = {}
+    var onToggleBookmark: () -> Void = {}
+    var onCycleReaderTheme: () -> Void = {}
+    var onToggleKeepAwake: () -> Void = {}
     var onOpenReadingTimeline: () -> Void = {}
     var onOpenImageGallery: () -> Void = {}
     var onOpenSearch: () -> Void = {}
@@ -277,7 +284,20 @@ struct PlayerComplicationView: View {
             case .chapters:
                 chaptersControl
             case .bookmarks:
-                controlButton(systemName: "bookmark", action: actions.onOpenBookmarks)
+                controlButton(systemName: "append.page", action: actions.onOpenBookmarks)
+                    .accessibilityLabel("Annotations")
+            case .bookmarkToggle:
+                controlButton(systemName: display.isBookmarked ? "bookmark.fill" : "bookmark", action: actions.onToggleBookmark)
+                    .accessibilityLabel(display.isBookmarked ? "Remove bookmark" : "Bookmark page")
+            case .readerTheme:
+                controlButton(
+                    systemName: display.readerThemeMode == "light" ? "sun.max"
+                        : display.readerThemeMode == "dark" ? "moon" : "DeviceTheme",
+                    action: actions.onCycleReaderTheme,
+                )
+                .accessibilityLabel("Reader theme: \(display.readerThemeMode)")
+            case .keepAwake:
+                keepAwakeButton
             case .readingTimeline:
                 controlButton(
                     systemName: "clock.arrow.circlepath",
@@ -327,6 +347,15 @@ struct PlayerComplicationView: View {
         )
     }
 
+    private var keepAwakeButton: some View {
+        controlButton(
+            systemName: display.keepAwake ? "cup.and.heat.waves.fill" : "ColdCup",
+            action: actions.onToggleKeepAwake,
+        )
+        .accessibilityLabel("Keep awake")
+        .accessibilityValue(display.keepAwake ? "On" : "Off")
+    }
+
     private var freeBrowseLockButton: some View {
         let browsing = display.freeBrowseMode == "always"
         return complicationButtonStyle(
@@ -364,6 +393,7 @@ struct PlayerComplicationView: View {
                 }
             }
         )
+        .accessibilityLabel(browsing ? "Snap back to audio" : "Free browse")
     }
 
     #if os(iOS)
@@ -465,13 +495,22 @@ struct PlayerComplicationView: View {
         }
     }
 
+    @ViewBuilder
+    private func controlSymbol(_ name: String) -> some View {
+        if name == "ColdCup" || name == "DeviceTheme" {
+            Image(name)
+        } else {
+            Image(systemName: name)
+        }
+    }
+
     private func controlButton(systemName: String, action: @escaping () -> Void) -> some View {
         complicationButtonStyle(
             Button(action: action) {
                 if isNativeToolbar {
-                    Image(systemName: systemName)
+                    controlSymbol(systemName)
                 } else {
-                    Image(systemName: systemName)
+                    controlSymbol(systemName)
                         .font(.system(size: controlGlyphSize))
                         .foregroundStyle(controlStyle)
                         .frame(width: controlSize, height: controlSize)
@@ -611,6 +650,7 @@ struct PlayerComplicationView: View {
     }
 
     private var pageText: String {
+        if let text = display.scrollingPageText { return text }
         guard let current = display.currentPage, let total = display.totalPages, total > 0 else {
             return "Page - of -"
         }
@@ -629,37 +669,37 @@ struct PlayerComplicationView: View {
     private var playPauseLabel: some View {
         switch style {
             case .macToolbar:
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause.circle" : "play.circle")
             case .miniRow(let compact):
                 // The editing preview is narrower than the real card, so
-                // the full-size circle would spill out of its slot box.
+                // the full-size button would spill out of its slot box.
                 let diameter: CGFloat = editingPreview ? 36 : (compact ? 48 : 54)
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause" : "play")
                     .font(editingPreview ? .title3 : (compact ? .title2 : .title))
                     .frame(width: diameter, height: diameter)
-                    .background(Circle().fill(Color.primary.opacity(0.1)))
+                    .contentShape(Circle())
             case .scrubRow:
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause.circle" : "play.circle")
                     .font(.body)
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
             case .dock(let transparency):
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause" : "play")
                     .font(.system(size: 20))
                     .foregroundStyle(.gray.opacity(transparency))
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             case .menuBar(let tint), .fullPlayer(let tint):
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause.circle" : "play.circle")
                     .font(.system(size: 20))
                     .foregroundStyle(tint)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             case .statBand, .pickerThumb:
-                Image(systemName: display.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: display.isPlaying ? "pause.circle" : "play.circle")
                     .font(.callout)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(Color.primary.opacity(0.1)))
+                    .contentShape(Circle())
         }
     }
 

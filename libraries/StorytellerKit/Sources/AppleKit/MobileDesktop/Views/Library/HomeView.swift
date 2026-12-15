@@ -48,6 +48,7 @@ struct HomeView: View {
     }
 
     struct SectionFilter: Hashable {
+        let destination: String
         let title: String
         let mediaKind: MediaKind
         let tagFilter: String?
@@ -57,6 +58,7 @@ struct HomeView: View {
 
     @State private var selection: Selection? = nil
     @State private var isSidebarVisible: Bool = false
+    @State private var shelves: [BookSourceID: [UserShelf]] = [:]
     @State private var sections: [HomeSection] = []
     @State private var loadSectionsTask: Task<Void, Never>?
     @State private var loadSectionsGeneration: Int = 0
@@ -378,6 +380,16 @@ struct HomeView: View {
             try? await Task.sleep(for: .seconds(0.5))
             allowEmptyStateDisplay = true
         }
+        .task(id: mediaViewModel.bookSources.filter { $0.kind == .storyteller }.map(\.id)) {
+            let sources = mediaViewModel.bookSources.filter { $0.kind == .storyteller }
+            shelves = shelves.filter { id, _ in sources.contains { $0.id == id } }
+            for source in sources {
+                let list = try? await StaticShelfService.list(sourceID: source.id)
+                guard !Task.isCancelled else { return }
+                if let list { shelves[source.id] = list }
+            }
+            loadSections(source: "shelves")
+        }
         .onChange(of: selection) { _, _ in
             reconcileSidebarVisibility()
         }
@@ -419,7 +431,8 @@ struct HomeView: View {
         debugLog(
             "[PerfTrace][HomeLoad] loadSections start source=\(source) libraryVersion=\(mediaViewModel.libraryVersion) books=\(mediaViewModel.library.bookMetaData.count)"
         )
-        let visibleSectionIDs = HomeSectionConfigHelper.config.filter(\.visible).map(\.id)
+        let config = HomeSectionConfigHelper.config
+        let shelves = self.shelves
         let context = mediaViewModel.libraryRenderContext()
         let search = searchText
         loadSectionsGeneration += 1
@@ -427,7 +440,7 @@ struct HomeView: View {
         loadSectionsTask?.cancel()
         loadSectionsTask = Task.detached(priority: .userInitiated) {
             let newSections = Self.deriveHomeSections(
-                visibleSectionIDs: visibleSectionIDs,
+                config: config, shelves: shelves,
                 context: context,
                 searchText: search,
             )
@@ -445,10 +458,11 @@ struct HomeView: View {
     }
 
     private static nonisolated func deriveHomeSections(
-        visibleSectionIDs: [String],
+        config: [HomeSectionConfigItem], shelves: [BookSourceID: [UserShelf]],
         context: MediaViewModel.LibraryRenderContext,
         searchText: String,
     ) -> [HomeSection] {
+        let visibleSectionIDs = config.filter(\.visible).map(\.id)
         let builtInKinds = visibleSectionIDs.compactMap(HomeSectionKind.init(rawValue:))
         let builtInSections = Dictionary(
             HomeSectionDeriver.sections(
@@ -460,19 +474,58 @@ struct HomeView: View {
             uniquingKeysWith: { first, _ in first },
         )
 
-        return visibleSectionIDs.compactMap { itemID in
-            if let kind = HomeSectionKind(rawValue: itemID),
-                let snapshot = builtInSections[kind]
-            {
-                return makeBuiltInSection(snapshot)
+        var collections: [String: (title: String, books: [BookMetadata])] = [:]
+        var books: [BookID: BookMetadata] = [:]
+        for book in context.metadata {
+            books[book.id] = book
+            for collection in book.collections ?? [] {
+                let id = SidebarPinHelper.pinId(forCollection: collection.libraryID(sourceID: book.sourceID))
+                collections[id, default: (collection.name, [])].books.append(book)
             }
-            return makePinnedSection(
-                pinId: itemID,
-                context: context,
-                searchText: searchText,
+        }
+        var groups: [String: HomeSection] = [:]
+        func addGroup(_ id: String, title: String, items: [BookMetadata]) {
+            let preview = items.lazy.filter {
+                HomeSectionDeriver.matchesSearchText($0, searchText: searchText)
+            }.prefix(12)
+            guard !preview.isEmpty else { return }
+            groups[id] = HomeSection(
+                title: title, mediaKind: .ebook, items: Array(preview), destination: id,
+                tagFilter: nil, statusFilter: nil, sortOrder: nil,
             )
         }
+        for (id, group) in collections {
+            addGroup(id, title: group.title, items: group.books)
+        }
+        for (source, list) in shelves {
+            for shelf in list {
+                let id = SidebarPinHelper.pinId(forStaticShelf: shelf, sourceID: source)
+                let ids = shelf.orderedVisibleBookUUIDs(shelf.books.map(\.bookUuid))
+                let members = ids.compactMap { books[BookID(sourceID: source, uuid: $0)] }
+                addGroup(id, title: shelf.name, items: members)
+            }
+        }
+        let configured = Set(config.map(\.id))
+        var result: [HomeSection] = []
+        for itemID in visibleSectionIDs {
+            if let kind = HomeSectionKind(rawValue: itemID), let snapshot = builtInSections[kind] {
+                result.append(makeBuiltInSection(snapshot))
+            } else if itemID == "collections" || itemID == "shelves" {
+                let prefix = itemID == "collections" ? "pin.serverCollection:" : "pin.staticShelf:"
+                let rows = groups.values.filter {
+                    $0.destination.hasPrefix(prefix) && !configured.contains($0.destination)
+                        && !(itemID == "collections" && configured.contains("pin.collection:" + $0.title))
+                }
+                result += rows.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            } else if let group = groups[itemID] {
+                result.append(group)
+            } else if let section = makePinnedSection(pinId: itemID, context: context, searchText: searchText) {
+                result.append(section)
+            }
+        }
+        return result
     }
+
 
     private var selectedItem: BookMetadata? {
         guard let selection else { return nil }
@@ -699,15 +752,6 @@ struct HomeView: View {
             let value = String(pinId.dropFirst("pin.rating:".count))
             title = RatingDisplayHelper.label(for: value)
             matched = allBooks.filter { $0.matchesRating(value) }
-        } else if pinId.hasPrefix("pin.smartShelf:") {
-            let uuidString = String(pinId.dropFirst("pin.smartShelf:".count))
-            guard let uuid = UUID(uuidString: uuidString),
-                let shelf = context.smartShelves.first(where: { $0.id == uuid })
-            else {
-                return nil
-            }
-            title = shelf.name
-            matched = booksForShelf(shelf, context: context)
         } else if pinId.hasPrefix("pin.sidebar:") {
             let stableId = String(pinId.dropFirst("pin.sidebar:".count))
             guard let item = SidebarConfigHelper.defaultItemLookup[stableId] else { return nil }
@@ -733,6 +777,8 @@ struct HomeView: View {
                     if config.locationFilter == .downloaded {
                         matched = matched.filter { isDownloaded($0, context: context) }
                     }
+                case .staticShelves, .collectionsView, .smartShelves, .smartShelfDetail:
+                    return nil
                 case .downloaded:
                     matched = allBooks.filter { isDownloaded($0, context: context) }
                 default:
@@ -756,23 +802,6 @@ struct HomeView: View {
         )
     }
 
-    private static nonisolated func booksForShelf(
-        _ shelf: SmartShelf,
-        context: MediaViewModel.LibraryRenderContext,
-    ) -> [BookMetadata] {
-        context.metadata.filter { book in
-            let progress = context.progress[book.id]?.progressFraction ?? book.progress
-            let isLocal = context.folderSourceBookIds.contains(book.id)
-            let locationInfo = ShelfLocationInfo(
-                isDownloaded: isDownloaded(book, context: context) && !isLocal,
-                isLocalStandalone: isLocal,
-            )
-            return shelf.matchesAll(book, progress: progress, locationInfo: locationInfo)
-        }.sorted {
-            $0.title.articleStrippedCompare($1.title) == .orderedAscending
-        }
-    }
-
     private static nonisolated func isDownloaded(
         _ book: BookMetadata,
         context: MediaViewModel.LibraryRenderContext,
@@ -784,6 +813,7 @@ struct HomeView: View {
 
     private func navigateToSection(_ section: HomeSection) {
         let filter = SectionFilter(
+            destination: section.destination,
             title: section.title,
             mediaKind: section.mediaKind,
             tagFilter: section.tagFilter,
@@ -795,6 +825,19 @@ struct HomeView: View {
 
     @ViewBuilder
     private func sectionFilterView(for filter: SectionFilter) -> some View {
+        if let shelf = SidebarPinHelper.staticShelfPin(filter.destination) {
+            StaticShelfPinnedView(sourceID: shelf.sourceID, uuid: shelf.uuid)
+        } else if let prefix = ["pin.serverCollection:", "pin.collection:"].first(where: { filter.destination.hasPrefix($0) }) {
+            MediaGridView(
+                title: filter.title, mediaKind: .ebook, viewOptionsKey: "collectionsView.ebook",
+                collectionFilter: String(filter.destination.dropFirst(prefix.count)),
+            )
+        } else {
+            standardSectionView(for: filter)
+        }
+    }
+
+    private func standardSectionView(for filter: SectionFilter) -> some View {
         #if os(iOS)
         MediaGridView(
             title: filter.title,

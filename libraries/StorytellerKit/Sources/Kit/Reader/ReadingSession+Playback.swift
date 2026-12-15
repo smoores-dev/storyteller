@@ -177,6 +177,11 @@ extension ReadingSession {
     func observedPlayback(_ state: SMILPlaybackState) async {
         guard !isEnded, state.bookID == bookID else { return }
         let paused = playback.wasPlaying && !state.isPlaying
+        if paused {
+            navigation.freeBrowseCooldown?.cancel()
+            navigation.freeBrowseCooldown = nil
+            if navigation.lastPlayedLocator == nil { navigation.lastPlayedLocator = await currentAudioLocator() }
+        }
         let fragmentChanged = playback.lastObservedFragment != state.currentFragment
         playback.lastObservedFragment = state.currentFragment
         let playingChanged = playback.wasPlaying != state.isPlaying
@@ -189,6 +194,8 @@ extension ReadingSession {
             await acceptAudioPosition()
             playback.origin = .playback
         }
+        // Reconciliation can be blocked by a gesture or scroll animation.
+        if fragmentChanged { await paintAdvancedPlayhead() }
         if paused { await saveProgressLocallyAndRequestUpload(reason: .userPausedPlayback) }
         if fragmentChanged || playingChanged {
             scheduleReconciliation(reason: "playback changed")
@@ -291,7 +298,8 @@ extension ReadingSession {
     }
 
     func audioFollowsUserNavigation() async -> Bool {
-        switch FreeBrowseMode(rawValue: settings.freeBrowseMode) ?? .never {
+        if isFreeBrowsing { return false }
+        return switch FreeBrowseMode(rawValue: settings.freeBrowseMode) ?? .never {
             case .never: true
             case .paused: await engine.getCurrentState()?.isPlaying == true
             case .always: false
@@ -320,6 +328,11 @@ extension ReadingSession {
         guard !isEnded else { return }
         playback.playbackRequestID = UUID()
         playback.resumeAfterInterruption = false
+        navigation.freeBrowseCooldown?.cancel()
+        navigation.freeBrowseCooldown = nil
+        if isAudioPlaying || navigation.lastPlayedLocator == nil {
+            navigation.lastPlayedLocator = await currentAudioLocator()
+        }
         await engine.pause()
         if playback.acceptedAudio, navigation.audioOperation == nil { await acceptAudioPosition() }
         await saveProgressLocallyAndRequestUpload(reason: .userPausedPlayback)
@@ -343,6 +356,8 @@ extension ReadingSession {
             throw CancellationError()
         }
         if let error = lastPrepareError { throw error }
+        try await adoptBrowsePositionBeforePlay()
+        guard !isEnded, playback.playbackRequestID == request else { throw CancellationError() }
         let peer = navigation.peer
         let revision = beginAudioNavigation()
         defer { finishAudioNavigation(revision) }
@@ -360,6 +375,8 @@ extension ReadingSession {
         guard navigation.revision == revision, playback.playbackRequestID == request, !isEnded
         else { throw CancellationError() }
         navigation.peer = nil
+        clearFreeBrowseState()
+        navigation.lastPlayedLocator = nil
         if settings.freeBrowseMode != "always" { navigation.browseLocation = nil }
         try await engine.play(automaticRewind: peer == nil)
         guard playback.playbackRequestID == request, !isEnded else { return }
@@ -412,6 +429,8 @@ extension ReadingSession {
         guard !isEnded, navigation.revision == revision else { return }
         await acceptAudioPosition()
         guard !isEnded, navigation.revision == revision else { return }
+        clearFreeBrowseState()
+        navigation.lastPlayedLocator = nil
         finishAudioNavigation(revision)
         await saveProgressLocally(reason: .userDraggedSeekBar)
         navigation.peer = nil
@@ -533,6 +552,8 @@ extension ReadingSession {
         } else {
             playback.acceptedAudio = false
         }
+        clearFreeBrowseState()
+        navigation.lastPlayedLocator = nil
         playback.accepted = position.locator
         playback.acceptedAt = position.timestamp
         playback.savedAt = position.timestamp

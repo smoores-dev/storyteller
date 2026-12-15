@@ -207,6 +207,8 @@ public final class LocalLibraryManager: Sendable {
                 ?? metadata.alignedByStorytellerVersion,
             alignedWith: existing.alignedWith ?? metadata.alignedWith,
             source: existing.source ?? metadata.source,
+            identifiers: existing.identifiers ?? metadata.identifiers,
+            externalData: existing.externalData ?? metadata.externalData,
         )
         metadataList[index] = merged
     }
@@ -338,6 +340,8 @@ public final class LocalLibraryManager: Sendable {
             alignedByStorytellerVersion: metadata.alignedByStorytellerVersion,
             alignedWith: metadata.alignedWith,
             source: metadata.source,
+            identifiers: metadata.identifiers,
+            externalData: metadata.externalData,
         )
     }
 

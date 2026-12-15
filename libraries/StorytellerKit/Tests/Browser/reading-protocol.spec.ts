@@ -602,3 +602,47 @@ test("logical forward navigation respects RTL and skips nonlinear spine entries"
       ?.sectionIndex,
   ).toBe(2)
 })
+
+test("a highlight for an unloaded chapter clears the old one until it loads", async ({
+  reader,
+}) => {
+  await reader.open({ book: reflowBook({ chapterCount: 2 }) })
+  const { documentID } = await reader.page.evaluate(() =>
+    window.reader.readingSnapshot(),
+  )
+  const present = (sectionIndex: number) =>
+    reader.page.evaluate(
+      ([documentID, sectionIndex]) =>
+        window.reader.presentReading({
+          documentID,
+          playing: true,
+          highlight: true,
+          follow: false,
+          anchor: { sectionIndex, textId: "sentence-0" },
+        }),
+      [documentID, sectionIndex] as const,
+    )
+  // Both chapters reuse sentence IDs, so a stale highlight would look current.
+  const highlighted = () =>
+    reader.page.evaluate(
+      () =>
+        window.reader.document().querySelector(".epub-media-overlay-active")
+          ?.id ?? null,
+    )
+
+  expect(await present(0)).toBe(true)
+  expect(await highlighted()).toBe("sentence-0")
+
+  expect(await present(1)).toBe(true)
+  expect(await highlighted()).toBeNull()
+
+  await reader.page.evaluate(() => window.reader.navigate("chapter-2.xhtml"))
+  await expect
+    .poll(() =>
+      reader.page.evaluate(
+        () => window.reader.readingSnapshot().location?.sectionIndex,
+      ),
+    )
+    .toBe(1)
+  await expect.poll(highlighted).toBe("sentence-0")
+})

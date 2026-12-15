@@ -349,6 +349,8 @@ public actor LocalMediaActor: GlobalActor {
                     alignedByStorytellerVersion: existing.alignedByStorytellerVersion,
                     alignedWith: existing.alignedWith,
                     source: existing.source,
+                    identifiers: existing.identifiers,
+                    externalData: existing.externalData,
                 )
                 sourceCacheMetadata[index] = updatedMetadata
                 debugLog("[LocalMediaActor] updateBookProgress: updated source-cache metadata")

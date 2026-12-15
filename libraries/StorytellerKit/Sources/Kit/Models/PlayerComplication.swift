@@ -23,6 +23,9 @@ public enum PlayerComplication: String, Codable, CaseIterable, Equatable, Sendab
     case statBattery
     case chapters
     case bookmarks
+    case bookmarkToggle
+    case readerTheme
+    case keepAwake
     case readingTimeline
     case imageGallery
     case search
@@ -43,7 +46,7 @@ public enum PlayerComplication: String, Codable, CaseIterable, Equatable, Sendab
                 return true
             case .none, .statPercent, .statPage, .statPagesLeft, .statChapterOf,
                 .statChapterPercent, .statSessionTime, .statClock, .statBattery,
-                .chapters, .bookmarks, .readingTimeline, .imageGallery, .search, .textSettings,
+                .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
                 .titleBlock,
                 .mirror, .scrollMode, .orientationLock:
                 return false
@@ -78,8 +81,11 @@ public enum PlayerComplication: String, Codable, CaseIterable, Equatable, Sendab
             case .statSessionTime: return "Session Time"
             case .statClock: return "Clock"
             case .statBattery: return "Battery"
-            case .chapters: return "Chapters"
-            case .bookmarks: return "Bookmarks"
+            case .chapters: return "Table of Contents"
+            case .bookmarks: return "Annotations"
+            case .bookmarkToggle: return "Bookmark"
+            case .readerTheme: return "Reader Theme"
+            case .keepAwake: return "Keep Awake"
             case .readingTimeline: return "Reading Timeline"
             case .imageGallery: return "Images"
             case .search: return "Search"
@@ -89,7 +95,7 @@ public enum PlayerComplication: String, Codable, CaseIterable, Equatable, Sendab
             case .titleBlock: return "Title Block"
             case .mirror: return "Swap Hands"
             case .scrollMode: return "Page/Scroll"
-            case .freeBrowseLock: return "Free Browse Lock"
+            case .freeBrowseLock: return "Free Browse"
             case .orientationLock: return "Orientation Lock"
         }
     }

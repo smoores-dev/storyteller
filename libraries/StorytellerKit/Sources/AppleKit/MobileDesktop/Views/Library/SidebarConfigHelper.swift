@@ -87,6 +87,15 @@ enum SidebarConfigHelper {
                 SidebarConfigItem(id: "bookReports", permanent: true)
             )
         }
+        if !normalized.contains(where: { $0.items.contains(where: { $0.id == "staticShelves" }) }),
+            let index = normalized.firstIndex(where: {
+                $0.items.contains(where: {
+                    $0.id == "collectionsView.ebook" || $0.id == "smartShelves"
+                })
+            })
+        {
+            normalized[index].items.append(SidebarConfigItem(id: "staticShelves"))
+        }
         return normalized
     }
 

@@ -204,7 +204,7 @@ struct MediaCompactCardView: View {
         .simultaneousGesture(
             TapGesture(count: 2)
                 .onEnded { _ in
-                    onInfo(item)
+                    mediaViewModel.handleBookDoubleClick(item, showInfo: onInfo)
                 }
         )
         .onHover { hovering in

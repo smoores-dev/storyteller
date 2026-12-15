@@ -32,12 +32,17 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.core.view.WindowCompat
+import dev.smoores.storyteller.data.AppAppearance
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -78,6 +85,8 @@ private enum class Screen {
     Reader,
     BookReports,
 }
+
+internal val LocalAppDark = compositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,6 +139,9 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
     val automaticUiScale = remember { UiScale.automatic(appContext) }
     val activity = LocalActivity.current
     val rootView = LocalView.current
+    var readerKeepAwake by rememberSaveable {
+        mutableStateOf(rootView.context.getSharedPreferences("readerControls", android.content.Context.MODE_PRIVATE).getBoolean("keepAwake", true))
+    }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     val screen = Screen.valueOf(screenName)
@@ -147,12 +159,40 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
     }
     val categoryKind = LibraryCategoryKind.entries
         .firstOrNull { it.name == categoryKindName }
+    val sourceID = state.settings.sourceID
+    var shelves by remember(sourceID) { mutableStateOf(emptyList<PersonalShelf>()) }
+    var shelfError by remember(sourceID) { mutableStateOf(false) }
+    val browsingShelves = screen == Screen.Category && categoryKind == LibraryCategoryKind.Shelves
+    val shelfID = categoryGroup.takeIf { browsingShelves && it.isNotEmpty() }
+    val refreshing = state.libraryBusy || state.refreshingLibrary
+    LaunchedEffect(sourceID, refreshing, browsingShelves, shelfID) {
+        if (sourceID != null && !refreshing) {
+            try {
+                shelves = viewModel.loadShelves(sourceID, shelfID)
+                shelfError = false
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                shelfError = true
+            }
+        }
+    }
+    val groups = remember(state.books, shelves) { libraryGroups(state.books, shelves) }
     val selectedBookSummary = state.books.firstOrNull { it.id == selectedBookID }
     val selectedBook = selectedBookSummary?.let { book ->
         state.bookDetails[book.id]
             ?.takeIf { it.version == book.coverVersion }
             ?.let(book::withDetails)
             ?: book
+    }
+    val bookActions = BookTileActions(state.appSettings) { book, mode ->
+        selectedBookID = book.id
+        if (mode == null) {
+            screenName = Screen.Details.name
+        } else {
+            readerMode = mode
+            screenName = Screen.Reader.name
+        }
     }
     val canNavigateBack = screen == Screen.Details || screen == Screen.Reader ||
         screen == Screen.Category || screen == Screen.BookReports ||
@@ -239,9 +279,9 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
     LaunchedEffect(screen, selectedBookSummary?.id, selectedBookSummary?.coverVersion) {
         if (screen == Screen.Details) selectedBookSummary?.let(viewModel::loadBookDetails)
     }
-    LaunchedEffect(screen, readerMode, state.downloadsActive) {
+    LaunchedEffect(screen, readerMode, state.downloadsActive, readerKeepAwake) {
         val readingEbook = screen == Screen.Reader && readerMode != "audio"
-        rootView.keepScreenOn = readingEbook || state.downloadsActive
+        rootView.keepScreenOn = (readingEbook && readerKeepAwake) || state.downloadsActive
     }
     var handledSettingsSaves by rememberSaveable { mutableIntStateOf(state.successfulSettingsSaves) }
     LaunchedEffect(state.successfulSettingsSaves) {
@@ -281,9 +321,26 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
 
     KeepPlaybackServiceConnected(active = state.session != null)
 
-    CompositionLocalProvider(LocalEink provides einkUiState) {
+    val appDark = when (displayOptions.appearance) {
+        AppAppearance.Light -> false
+        AppAppearance.Dark -> true
+        AppAppearance.Device -> isSystemInDarkTheme()
+    }
+    LaunchedEffect(activity, appDark) {
+        val window = activity?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, rootView).apply {
+            isAppearanceLightStatusBars = !appDark
+            isAppearanceLightNavigationBars = !appDark
+        }
+    }
+    CompositionLocalProvider(LocalEink provides einkUiState, LocalAppDark provides appDark) {
+    val scheme = if (appDark) darkColorScheme() else lightColorScheme()
+    val accent = parseHexColor(state.appSettings?.accentColorHex) ?: scheme.primary
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+        colorScheme = scheme.copy(
+            primary = accent,
+            onPrimary = if (accent.luminance() > 0.18f) Color.Black else Color.White,
+        ),
     ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -336,8 +393,8 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                                 when (screen) {
                                     Screen.Library -> "Library"
                                     Screen.Category ->
-                                        categoryGroup.ifEmpty { categoryKind?.label ?: "" }
-                                    Screen.Settings -> "Server settings"
+                                        groups[categoryKind]?.get(categoryGroup)?.name ?: if (categoryKind == LibraryCategoryKind.Shelves) categoryKind.label else categoryGroup.ifEmpty { categoryKind?.label ?: "" }
+                                    Screen.Settings -> "Settings"
                                     Screen.Details -> ""
                                     Screen.Reader -> if (readerMode == "audio") "Player" else "Reader"
                                     Screen.BookReports -> "Book Reports"
@@ -359,9 +416,16 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                 }
             },
         ) { padding ->
+            var miniPlayerHeight by remember(state.session?.bookID) { mutableIntStateOf(0) }
             Box(modifier = Modifier.fillMaxSize()) {
             when (screen) {
                 Screen.Library -> LibraryScreen(
+                    groups = groups,
+                    openGroup = { kind, id ->
+                        categoryKindName = kind.name
+                        categoryGroup = id
+                        screenName = Screen.Category.name
+                    },
                     state = state,
                     tab = libraryTab,
                     searchText = librarySearchText,
@@ -377,10 +441,7 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                     },
                     modifier = Modifier.padding(padding),
                     configure = { screenName = Screen.Settings.name },
-                    select = { book ->
-                        selectedBookID = book.id
-                        screenName = Screen.Details.name
-                    },
+                    bookActions = bookActions,
                     coverRevision = state.coverRevision,
                     cover = viewModel::cover,
                     cachedCover = viewModel::cachedCover,
@@ -402,13 +463,12 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                 )
                 Screen.Category -> categoryKind?.let { kind ->
                     CategoryBrowserScreen(
+                        libraryGroups = groups[kind],
+                        shelfError = kind == LibraryCategoryKind.Shelves && shelfError,
                         kind = kind,
                         group = categoryGroup.ifEmpty { null },
                         books = state.books,
-                        select = { book ->
-                            selectedBookID = book.id
-                            screenName = Screen.Details.name
-                        },
+                        bookActions = bookActions,
                         selectGroup = { categoryGroup = it },
                         coverRevision = state.coverRevision,
                         cover = viewModel::cover,
@@ -418,12 +478,29 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                             ?: LibraryViewOptions(),
                     )
                 }
+
                 Screen.Settings -> SettingsScreen(
+                    keepAwake = readerKeepAwake,
+                    updateKeepAwake = {
+                        readerKeepAwake = it
+                        rootView.context.getSharedPreferences("readerControls", android.content.Context.MODE_PRIVATE)
+                            .edit().putBoolean("keepAwake", it).apply()
+                    },
+                    readerPreferences = state.readerPreferences,
+                    editReader = viewModel::readerPreferences,
+                    updateCoverPlayback = { enabled, audio ->
+                        viewModel.updateAppSettings(tapToPlayPreferredPlayer = enabled, preferAudioOverEbook = audio)
+                    },
+                    updateAccent = { viewModel.updateAppSettings(accentColorHex = it) },
                     settings = state.settings,
                     settingsLoaded = state.settingsLoaded,
                     saving = state.savingSettings,
                     appSettings = state.appSettings,
-                    modifier = Modifier.padding(padding),
+                    modifier = Modifier.padding(padding).padding(
+                        bottom = with(LocalDensity.current) {
+                            (miniPlayerHeight.toDp() - padding.calculateBottomPadding()).coerceAtLeast(0.dp)
+                        },
+                    ),
                     startBrowserLogin = { serverURL ->
                         drawerScope.launch {
                             runCatching { viewModel.browserLoginURL(serverURL) }
@@ -437,6 +514,13 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                             progressSyncIntervalSeconds = progress,
                             metadataRefreshIntervalSeconds = metadata,
                             autoSyncToNewerServerPosition = autoNavigate,
+                        )
+                    },
+                    updateRewind = { enabled, interruption, longBreak ->
+                        viewModel.updateAppSettings(
+                            automaticRewindEnabled = enabled,
+                            automaticRewindAfterInterruption = interruption,
+                            automaticRewindAfterBreak = longBreak,
                         )
                     },
                     updateLibrarySettings = { colorMode, colorIntensity, doubleCoverAlignment ->
@@ -494,6 +578,7 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                 )
                 Screen.Details -> selectedBook?.let { book ->
                     BookDetailsScreen(
+                        shelves = shelves.filter { book.id.sourceID == it.sourceID && book.id.uuid in it.members },
                         book = book,
                         library = state.books,
                         pendingDownloads = state.pendingDownloads,
@@ -522,6 +607,15 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                                 it.isNotEmpty() && book.id.sourceID == state.settings.sourceID
                             }
                             ?.let { "$it/books/${book.id.uuid}" },
+                        loadStatuses = { target -> viewModel.bulkActionOptions(listOf(target)).statuses },
+                        saveStatus = { target, status ->
+                            viewModel.bulkAction(
+                                action = if (status == null) "clearStatus" else "setStatus",
+                                books = listOf(target),
+                                statusUUID = status?.uuid,
+                                statusName = status?.name,
+                            )
+                        },
                         loadRatingContext = viewModel::ratingContext,
                         prioritizeCovers = viewModel::prioritizeCovers,
                         saveRating = viewModel::saveRating,
@@ -570,6 +664,7 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                         )
                     } else {
                         ReaderScreen(
+                            onKeepAwakeChanged = { readerKeepAwake = it },
                             book = book,
                             mode = readerMode,
                             openResult = state.readerOpen,
@@ -613,7 +708,8 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                     coverRevision = state.coverRevision,
                     cover = viewModel::cover,
                     cachedCover = viewModel::cachedCover,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .onSizeChanged { miniPlayerHeight = it.height },
                 )
             }
             if (showViewOptions) {

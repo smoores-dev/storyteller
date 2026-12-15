@@ -9,11 +9,12 @@ struct HomeSectionConfigItem: Codable, Identifiable, Equatable {
 enum HomeSectionConfigHelper {
     private static let key = "home.sectionConfig"
 
-    static let builtInIds = Set(HomeSectionKind.allCases.map(\.rawValue))
+    static let groupIDs = ["collections", "shelves"]
+    static let builtInIds = Set(HomeSectionKind.allCases.map(\.rawValue) + groupIDs)
 
     static let defaultConfig = HomeSectionKind.allCases.map {
         HomeSectionConfigItem(id: $0.rawValue, visible: true)
-    }
+    } + groupIDs.map { HomeSectionConfigItem(id: $0, visible: true) }
 
     static var config: [HomeSectionConfigItem] {
         guard let json = UserDefaults.standard.string(forKey: key),
@@ -23,7 +24,8 @@ enum HomeSectionConfigHelper {
         else {
             return defaultConfig
         }
-        return items
+        return items + groupIDs.filter { id in !items.contains { $0.id == id } }
+            .map { HomeSectionConfigItem(id: $0, visible: true) }
     }
 
     static func save(_ items: [HomeSectionConfigItem]) {
@@ -50,17 +52,25 @@ enum HomeSectionConfigHelper {
 
         current.removeAll { staleIds.contains($0.id) }
         for pinId in newIds {
-            current.append(HomeSectionConfigItem(id: pinId, visible: false))
+            let visible = current.contains { item in
+                item.visible && (
+                    (item.id == "collections" && pinId.hasPrefix("pin.serverCollection:"))
+                    || (item.id == "shelves" && pinId.hasPrefix("pin.staticShelf:"))
+                )
+            }
+            current.append(HomeSectionConfigItem(id: pinId, visible: visible))
         }
         save(current)
     }
 
     static func displayName(for id: String) -> String {
-        HomeSectionKind(rawValue: id)?.title ?? pinDisplayName(for: id) ?? id
+        if groupIDs.contains(id) { return id.capitalized }
+        return HomeSectionKind(rawValue: id)?.title ?? pinDisplayName(for: id) ?? id
     }
 
     static func systemImage(for id: String) -> String {
         switch id {
+            case "collections", "shelves": return "rectangle.stack"
             case "currentlyReading": return "book"
             case "startReading": return "bookmark"
             case "recentlyAdded": return "clock"
@@ -71,6 +81,9 @@ enum HomeSectionConfigHelper {
     }
 
     private static func pinDisplayName(for id: String) -> String? {
+        if SidebarPinHelper.staticShelfPin(id) != nil {
+            return UserDefaults.standard.string(forKey: id) ?? "My Shelf"
+        }
         if id.hasPrefix("pin.sidebar:") {
             let stableId = String(id.dropFirst("pin.sidebar:".count))
             return SidebarConfigHelper.defaultItemLookup[stableId]?.name
@@ -92,6 +105,7 @@ enum HomeSectionConfigHelper {
     }
 
     private static func pinSystemImage(for id: String) -> String? {
+        if SidebarPinHelper.staticShelfPin(id) != nil || id.hasPrefix("pin.serverCollection:") { return "rectangle.stack" }
         if id.hasPrefix("pin.sidebar:") {
             let stableId = String(id.dropFirst("pin.sidebar:".count))
             return SidebarConfigHelper.defaultItemLookup[stableId]?.systemImage
@@ -224,8 +238,21 @@ enum SidebarPinHelper {
         HomeSectionConfigHelper.save(homeConfig)
     }
 
+    static func pinId(forStaticShelf shelf: UserShelf, sourceID: String) -> String {
+        let data = try! JSONEncoder().encode([sourceID, shelf.uuid])
+        return "pin.staticShelf:" + data.base64EncodedString()
+    }
+
+    static func staticShelfPin(_ id: String) -> (sourceID: String, uuid: String)? {
+        guard id.hasPrefix("pin.staticShelf:"),
+            let data = Data(base64Encoded: String(id.dropFirst("pin.staticShelf:".count))),
+            let parts = try? JSONDecoder().decode([String].self, from: data), parts.count == 2
+        else { return nil }
+        return (parts[0], parts[1])
+    }
+
     static func pinId(forSeries name: String) -> String { "pin.series:\(name)" }
-    static func pinId(forCollection name: String) -> String { "pin.collection:\(name)" }
+    static func pinId(forCollection id: String) -> String { "pin.serverCollection:\(id)" }
     static func pinId(forAuthor name: String) -> String { "pin.author:\(name)" }
     static func pinId(forNarrator name: String) -> String { "pin.narrator:\(name)" }
     static func pinId(forTranslator name: String) -> String { "pin.translator:\(name)" }

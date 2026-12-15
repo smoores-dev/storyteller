@@ -341,6 +341,7 @@ func cycleComponentDisplayText(
         case .author:
             return display.authorName ?? ""
         case .statPage:
+            if let text = display.scrollingPageText { return text }
             if let current = display.currentPage, let total = display.totalPages, total > 0 {
                 return "pg. \(current) / \(total)"
             }

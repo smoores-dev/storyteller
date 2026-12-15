@@ -13,8 +13,7 @@ func menuRowLabel(text: String, isSelected: Bool) -> some View {
 }
 
 /// The card-appearance options shared by the library grids and the home shelves.
-/// `header` and `footer` carry the sections unique to one caller.
-struct LibraryViewOptions<Header: View, Footer: View>: View {
+struct LibraryViewOptions<Header: View>: View {
     @Binding var coverPrefRaw: String
     @Binding var coverSizeValue: Double
     @Binding var gridSpacingRaw: String
@@ -24,10 +23,10 @@ struct LibraryViewOptions<Header: View, Footer: View>: View {
     @Binding var progressStyleRaw: String
     @Binding var showOnItemRaw: String
     var showsSizeOptions = true
+    var showsSpacing = true
     var showsShowOnItem = true
     var onReset: () -> Void = {}
     @ViewBuilder var header: () -> Header
-    @ViewBuilder var footer: () -> Footer
 
     @State private var lastProgressStyle: ProgressIndicatorStyle = .circle
 
@@ -46,15 +45,13 @@ struct LibraryViewOptions<Header: View, Footer: View>: View {
 
             if showsSizeOptions {
                 coverSizeSection
-                spacingSection
+                if showsSpacing { spacingSection }
                 displaySection
             }
 
             if showsShowOnItem {
                 showOnItemSection
             }
-
-            footer()
 
             Divider()
 
@@ -242,7 +239,7 @@ struct LibraryViewOptions<Header: View, Footer: View>: View {
     }
 }
 
-extension LibraryViewOptions where Header == EmptyView, Footer == EmptyView {
+extension LibraryViewOptions where Header == EmptyView {
     init(
         coverPrefRaw: Binding<String>,
         coverSizeValue: Binding<Double>,
@@ -263,7 +260,6 @@ extension LibraryViewOptions where Header == EmptyView, Footer == EmptyView {
             progressStyleRaw: progressStyleRaw,
             showOnItemRaw: showOnItemRaw,
             header: { EmptyView() },
-            footer: { EmptyView() },
         )
     }
 }

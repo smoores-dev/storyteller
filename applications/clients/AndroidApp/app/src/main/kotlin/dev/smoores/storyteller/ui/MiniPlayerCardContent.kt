@@ -461,7 +461,7 @@ internal fun cycleComponentDisplayText(
     MiniPlayerCycleComponent.BOOK_TITLE -> display.bookTitle ?: ""
     MiniPlayerCycleComponent.CHAPTER_TITLE -> display.chapterTitle ?: display.bookTitle ?: ""
     MiniPlayerCycleComponent.AUTHOR -> display.authorName ?: ""
-    MiniPlayerCycleComponent.STAT_PAGE -> {
+    MiniPlayerCycleComponent.STAT_PAGE -> display.scrollingPageText ?: run {
         val current = display.currentPage
         val total = display.totalPages
         if (current != null && total != null && total > 0) {

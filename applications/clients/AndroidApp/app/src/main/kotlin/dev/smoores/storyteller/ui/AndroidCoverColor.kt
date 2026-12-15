@@ -125,13 +125,34 @@ internal fun coverBackgroundPalette(
     darkTheme: Boolean,
     book: Book? = null,
     audio: Boolean = false,
+): CoverBackgroundPalette = paletteFromPixels(
+    sampledRgbaBase64(bitmap), darkTheme, CoverColorSettings.colorMode, CoverColorSettings.colorIntensity, book, audio,
+)
+
+internal fun previewCoverPalette(cover: Color, dark: Boolean, mode: String, intensity: Double): CoverBackgroundPalette {
+    val pixel = byteArrayOf(
+        (cover.red * 255).toInt().toByte(),
+        (cover.green * 255).toInt().toByte(),
+        (cover.blue * 255).toInt().toByte(),
+        -1,
+    )
+    return paletteFromPixels(Base64.encodeToString(pixel, Base64.NO_WRAP), dark, mode, intensity, null, false)
+}
+
+private fun paletteFromPixels(
+    rgba: String,
+    darkTheme: Boolean,
+    mode: String,
+    intensity: Double,
+    book: Book?,
+    audio: Boolean,
 ): CoverBackgroundPalette {
     val palette = JSONObject(
         StorytellerAndroidBridge.coverPaletteJSON(
-            sampledRgbaBase64(bitmap),
+            rgba,
             darkTheme,
-            CoverColorSettings.colorMode,
-            CoverColorSettings.colorIntensity,
+            mode,
+            intensity,
             book?.id?.uuid ?: "",
             book?.id?.sourceID ?: "",
             audio,

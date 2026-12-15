@@ -10,7 +10,6 @@ struct BulkSelectionBar: View {
     let items: [BookMetadata]
     @Environment(MediaViewModel.self) private var mediaViewModel
 
-    @State private var collections: [StorytellerCollection] = []
     @State private var showAddTagsSheet = false
     @State private var addCreatorTarget: CreatorRoleSheetTarget?
     @State private var showDeleteConfirmation = false
@@ -59,14 +58,6 @@ struct BulkSelectionBar: View {
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
         .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
-        .task(id: singleServerSourceID) {
-            guard let sourceID = singleServerSourceID else {
-                collections = []
-                return
-            }
-            collections =
-                await BookServiceActor.shared.fetchCollections(sourceID: sourceID) ?? []
-        }
         .sheet(isPresented: $showAddTagsSheet) {
             BulkNameEntrySheet(
                 title: "Add Tags",
@@ -118,7 +109,6 @@ struct BulkSelectionBar: View {
         Menu {
             if let sourceID = singleServerSourceID {
                 statusMenu(sourceID: sourceID)
-                collectionMenus(sourceID: sourceID)
                 tagMenus(sourceID: sourceID)
                 creatorMenus(sourceID: sourceID)
                 Divider()
@@ -159,48 +149,6 @@ struct BulkSelectionBar: View {
                 }
             } label: {
                 Label("Set Status", systemImage: "bookmark")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func collectionMenus(sourceID: BookSourceID) -> some View {
-        if !collections.isEmpty {
-            Menu {
-                ForEach(collections, id: \.uuid) { collection in
-                    Button(collection.name) {
-                        let ids = selectedBookIDs
-                        run("Could not add to \(collection.name)") {
-                            await BookServiceActor.shared.addBooks(
-                                ids,
-                                toCollectionUUIDs: [collection.uuid],
-                                sourceID: sourceID,
-                            )
-                        }
-                    }
-                }
-            } label: {
-                Label("Add to Collection", systemImage: "folder.badge.plus")
-            }
-        }
-
-        let removable = removableCollections
-        if !removable.isEmpty {
-            Menu {
-                ForEach(removable, id: \.uuid) { collection in
-                    Button(collection.name) {
-                        let ids = selectedBookIDs
-                        run("Could not remove from \(collection.name)") {
-                            await BookServiceActor.shared.removeBooks(
-                                ids,
-                                fromCollectionUUIDs: [collection.uuid],
-                                sourceID: sourceID,
-                            )
-                        }
-                    }
-                }
-            } label: {
-                Label("Remove from Collection", systemImage: "folder.badge.minus")
             }
         }
     }
@@ -279,21 +227,6 @@ struct BulkSelectionBar: View {
         let uuid: String
         let name: String
         var id: String { uuid }
-    }
-
-    /// Union of collections (with server uuids) across the selected books.
-    private var removableCollections: [NamedUUID] {
-        var byUUID: [String: String] = [:]
-        for book in selectedBooks {
-            for summary in book.collections ?? [] {
-                if let uuid = summary.uuid {
-                    byUUID[uuid] = summary.name
-                }
-            }
-        }
-        return byUUID
-            .map { NamedUUID(uuid: $0.key, name: $0.value) }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     /// Union of tags (with server uuids) across the selected books.

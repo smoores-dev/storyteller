@@ -134,15 +134,19 @@ public actor StorytellerActor {
     }
 
     private func logStorytellerError(_ message: String, error: Error) {
+        logRequestError(message, error: error)
+        Task {
+            await self.recordNetworkError(error)
+        }
+    }
+
+    private func logRequestError(_ message: String, error: Error) {
         if let urlError = error as? URLError {
             debugLog(
                 "[StorytellerActor] \(message): \(urlError.code.rawValue) \(urlError.localizedDescription) host=\(apiBaseURL?.host ?? "?")"
             )
         } else {
             debugLog("[StorytellerActor] \(message): \(error)")
-        }
-        Task {
-            await self.recordNetworkError(error)
         }
     }
 
@@ -949,7 +953,8 @@ public actor StorytellerActor {
             debugLog(
                 "[MetadataCoverRefresh] StorytellerActor fetchCoverImage error bookID=\(bookId) error=\(error)"
             )
-            logStorytellerError("fetchCoverImage", error: error)
+            logRequestError("fetchCoverImage", error: error)
+            _ = await recordNetworkError(error)
             return nil
         }
     }
@@ -3407,8 +3412,6 @@ public actor StorytellerActor {
         }
     }
 
-    /// Appends books to a shelf's manual list via `/api/v2/shelves/{uuid}/books`.
-    /// Server implementation: `storyteller/web/src/app/api/v2/shelves/[uuid]/books/route.ts` (POST handler).
     public func addBooksToShelf(uuid: String, bookUUIDs: [String]) async -> Bool {
         await mutateShelfBooks(
             uuid: uuid,
@@ -3418,8 +3421,6 @@ public actor StorytellerActor {
         )
     }
 
-    /// Removes books from a shelf's manual list via `/api/v2/shelves/{uuid}/books`.
-    /// Server implementation: `storyteller/web/src/app/api/v2/shelves/[uuid]/books/route.ts` (DELETE handler).
     public func removeBooksFromShelf(uuid: String, bookUUIDs: [String]) async -> Bool {
         await mutateShelfBooks(
             uuid: uuid,
@@ -3436,48 +3437,11 @@ public actor StorytellerActor {
         methodName: String,
     ) async -> Bool {
         guard !bookUUIDs.isEmpty else { return true }
-        guard let (baseURL, token) = await ensureAuthentication() else { return false }
-        let url =
-            baseURL
-            .appendingPathComponent("shelves")
-            .appendingPathComponent(uuid)
-            .appendingPathComponent("books")
-
-        struct ShelfBooksBody: Encodable {
-            let books: [String]
-        }
-
-        do {
-            let body = try Self.plainJSONEncoder().encode(ShelfBooksBody(books: bookUUIDs))
-            let headers = jsonRequestHeaders(for: token, hasBody: true)
-            let allowed = Self.allowedStatuses(500)
-            let response: HTTPResponse
-            if remove {
-                response = try await httpDelete(
-                    url.absoluteString,
-                    headers: headers,
-                    body: body,
-                    session: urlSession,
-                    allowedStatusCodes: allowed,
-                )
-            } else {
-                response = try await httpPost(
-                    url.absoluteString,
-                    headers: headers,
-                    body: body,
-                    session: urlSession,
-                    allowedStatusCodes: allowed,
-                )
-            }
-            return evaluateResponse(
-                response,
-                methodName: methodName,
-                context: "shelf books \(uuid)",
-            ) == .success
-        } catch {
-            logStorytellerError(methodName, error: error)
-            return false
-        }
+        // Membership writes require the current book list via PUT /shelves/{uuid}.
+        guard let shelf = await fetchShelf(uuid: uuid), shelf.isStatic else { return false }
+        var payload = UserShelfUpdatePayload()
+        payload.books = shelf.updatingMembership(bookUUIDs, removing: remove)
+        return await updateShelf(uuid: uuid, with: payload) != nil
     }
 
     /// Fetches a book's alignment report via `/api/v2/books/{bookId}/alignment-report`.
@@ -3676,6 +3640,50 @@ public actor StorytellerActor {
 
     /// Lists the library's identifier types via `/api/v2/identifiers`.
     /// Server implementation: `storyteller/web/src/app/api/v2/identifiers/route.ts` (GET handler).
+    public func importCommunityRatings(bookUUID: String, sources: [CommunityRatingImport]) async -> BookMetadata? {
+        lastUpdateBookError = nil
+        guard !sources.isEmpty, sources.allSatisfy(\.isValid) else {
+            lastUpdateBookError = "Select a valid community rating to import."
+            return nil
+        }
+        guard let original = await fetchBookDetails(for: bookUUID),
+            let (baseURL, token) = await ensureAuthentication()
+        else {
+            lastUpdateBookError = "Could not load the book before importing community ratings."
+            return nil
+        }
+        do {
+            let url = baseURL.appendingPathComponent("books").appendingPathComponent(bookUUID)
+                .appendingPathComponent("metadata-import")
+            let response = try await httpPost(
+                url.absoluteString,
+                headers: jsonRequestHeaders(for: token, hasBody: true),
+                body: try Self.plainJSONEncoder().encode(CommunityRatingImportRequest(sources: sources)),
+                session: urlSession,
+                allowedStatusCodes: Self.allowedStatuses(400, 404, 405, 500, 502, 503),
+            )
+            guard (200..<300).contains(response.statusCode) else {
+                lastUpdateBookError = [404, 405].contains(response.statusCode)
+                    ? "This server does not support community rating imports. Update the server and retry."
+                    : "Community rating import failed (HTTP \(response.statusCode)). Check server metadata provider settings."
+                return nil
+            }
+            let metadata = try decoder.decode(StorytellerBookMetadataPayload.self, from: response.data)
+                .scoped(to: sourceRecordValue.id)
+            let failed = sources.filter {
+                !$0.wasRefreshed(from: original.externalData ?? [], to: metadata.externalData ?? [])
+            }
+            guard failed.isEmpty else {
+                lastUpdateBookError = "The server did not import \(failed.map(\.sourceName).joined(separator: ", ")). Check its metadata provider credentials and retry."
+                return nil
+            }
+            return metadata
+        } catch {
+            lastUpdateBookError = "Could not import community ratings: \(error.localizedDescription)"
+            return nil
+        }
+    }
+
     public func fetchIdentifierTypes() async -> [IdentifierType]? {
         guard let (baseURL, token) = await ensureAuthentication() else { return nil }
         let url = baseURL.appendingPathComponent("identifiers")
@@ -4085,20 +4093,15 @@ public actor StorytellerActor {
     /// Server implementation: `storyteller/web/src/app/api/v2/books/status/route.ts` (PUT handler).
     public func updateStatus(
         forBooks bookIds: [String],
-        toStatusUUID statusUUID: String,
+        toStatusUUID statusUUID: String?,
     ) async -> Bool {
         guard !bookIds.isEmpty else { return true }
         guard let (baseURL, token) = await ensureAuthentication() else { return false }
         let url = baseURL.appendingPathComponent("books/status")
 
-        struct StatusBody: Encodable {
-            let books: [String]
-            let status: String
-        }
-
         do {
             let body = try Self.plainJSONEncoder().encode(
-                StatusBody(books: bookIds, status: statusUUID)
+                StorytellerBookStatusUpdate(books: bookIds, status: statusUUID)
             )
             let response = try await httpPut(
                 url.absoluteString,

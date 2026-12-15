@@ -90,3 +90,81 @@ private func encodeToJSONObject(_ value: some Encodable) throws -> [String: Any]
     #expect(object["description"] is NSNull)
     #expect(object["books"] as? [String] == ["b-1", "b-2"])
 }
+
+@Test func staticShelfMembershipPreservesUnrelatedBooksAndOrder() throws {
+    let shelf = try decode(
+        UserShelf.self,
+        from: """
+            {"uuid":"s","name":"Mine","filter":null,"books":[
+              {"bookUuid":"c","position":2},{"bookUuid":"a","position":0},
+              {"bookUuid":"b","position":1}]}
+            """,
+    )
+    #expect(shelf.isStatic)
+    #expect(shelf.updatingMembership(["b", "d", "d"], removing: false) == ["a", "b", "c", "d"])
+    #expect(shelf.updatingMembership(["b", "missing"], removing: true) == ["a", "c"])
+    #expect(shelf.updatingMembership([], removing: true) == ["a", "b", "c"])
+}
+
+@Test func smartServerShelvesAreNotManualShelves() throws {
+    let shelf = try decode(
+        UserShelf.self,
+        from: """
+            {"uuid":"s","name":"Filtered","filter":{"and":[]},"books":[]}
+            """,
+    )
+    #expect(!shelf.isStatic)
+}
+
+@Test func staticShelfRejectsCrossSourceBooksBeforeWriting() async throws {
+    do {
+        _ = try await StaticShelfService.save(
+            sourceID: "server-a",
+            name: "Mine",
+            description: "",
+            bookIDs: [BookID(sourceID: "server-b", uuid: "same-uuid")],
+        )
+        Issue.record("Cross-source membership must be rejected")
+    } catch StaticShelfService.Failure.invalidSource {}
+    do {
+        try await StaticShelfService.setMembership(
+            uuid: "shelf",
+            sourceID: "server-a",
+            bookIDs: [BookID(sourceID: "server-b", uuid: "same-uuid")],
+            included: true,
+        )
+        Issue.record("Cross-source membership must be rejected")
+    } catch StaticShelfService.Failure.invalidSource {}
+}
+
+@Test func staticShelfRejectsEmptyNamesBeforeWriting() async throws {
+    do {
+        _ = try await StaticShelfService.save(sourceID: "server-a", name: "  \n ", description: "")
+        Issue.record("Whitespace-only shelf names must be rejected")
+    } catch StaticShelfService.Failure.invalidName {}
+}
+
+@Test func staticShelfReorderingPreservesMembershipAndClampsEdges() throws {
+    let shelf = try decode(
+        UserShelf.self,
+        from: """
+            {"uuid":"s","name":"Mine","books":[
+              {"bookUuid":"a","position":0},{"bookUuid":"b","position":1},
+              {"bookUuid":"c","position":2}]}
+            """,
+    )
+    #expect(shelf.movingBook("b", by: -1) == ["b", "a", "c"])
+    #expect(shelf.movingBook("a", by: -1) == ["a", "b", "c"])
+    #expect(shelf.movingBook("c", by: 1) == ["a", "b", "c"])
+    #expect(shelf.movingBook("missing", by: 1) == ["a", "b", "c"])
+}
+
+@Test func staticShelfUsesExplicitPositionsWithoutExposingInvisibleBooks() throws {
+    let shelf = try decode(UserShelf.self, from: """
+        {"uuid":"s","name":"Mine","orderBy":"position","orderDirection":"asc","books":[
+          {"bookUuid":"c","position":0},{"bookUuid":"a","position":1},
+          {"bookUuid":"hidden","position":2},{"bookUuid":"b","position":3}]}
+        """)
+    #expect(shelf.orderedVisibleBookUUIDs(["a", "b", "c"]) == ["c", "a", "b"])
+    #expect(shelf.orderedVisibleBookUUIDs([]).isEmpty)
+}

@@ -59,27 +59,35 @@ struct MediaGridSortAndFilterBar: View {
     #endif
 
     var body: some View {
+        #if os(macOS)
         HStack(spacing: barSpacing) {
-            if showSortOption {
-                sortMenu
+            ViewThatFits(in: .horizontal) {
+                controlRow
+                controlRow.labelStyle(.iconOnly)
             }
+            contentSearchField
+                .layoutPriority(1)
+        }
+        .font(.callout)
+        #else
+        controlRow.font(.callout)
+        #endif
+    }
+
+    private var controlRow: some View {
+        HStack(spacing: barSpacing) {
+            if showSortOption { sortMenu }
             formatMenu
-            Spacer()
+            Spacer(minLength: 0)
             #if os(iOS)
             selectModeButton
             #endif
             addBookButton
             #if os(macOS)
-            if isTableLayout, columnCustomization != nil {
-                columnsMenu
-            }
+            if isTableLayout, columnCustomization != nil { columnsMenu }
             #endif
             viewOptionsButton
-            #if os(macOS)
-            contentSearchField
-            #endif
         }
-        .font(.callout)
     }
 
     #if os(macOS)
@@ -104,6 +112,7 @@ struct MediaGridSortAndFilterBar: View {
                 #if os(iOS)
                 Label("Add Book", systemImage: "plus.circle")
                     .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
                 #else
                 Label("Add Book", systemImage: "plus")
                 #endif
@@ -131,6 +140,7 @@ struct MediaGridSortAndFilterBar: View {
                     systemImage: isSelectModeActive ? "checkmark.circle.fill" : "checklist",
                 )
                 .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
             }
         }
     }
@@ -149,6 +159,7 @@ struct MediaGridSortAndFilterBar: View {
                 )
             }
             .libraryBarMenu()
+            .help("Sort: \(selectedSortOption.sortField.label)")
 
             Button {
                 selectedSortOption = selectedSortOption.toggled
@@ -164,12 +175,15 @@ struct MediaGridSortAndFilterBar: View {
                 sortMenuContent
             } label: {
                 Label("Sort", systemImage: "arrow.up.arrow.down")
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
             }
 
             Button {
                 selectedSortOption = selectedSortOption.toggled
             } label: {
                 Image(systemName: selectedSortOption.isAscending ? "arrow.up" : "arrow.down")
+                    .frame(width: 44, height: 44)
             }
             .help("Reverse sort direction")
         }
@@ -233,6 +247,8 @@ struct MediaGridSortAndFilterBar: View {
         } label: {
             #if os(iOS)
             Label("Filters", systemImage: "line.3.horizontal.decrease")
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
             #else
             Label(
                 "Filters: \(filtersSummaryText)",
@@ -242,6 +258,7 @@ struct MediaGridSortAndFilterBar: View {
         }
         #if os(macOS)
         .libraryBarMenu()
+        .help("Filters: \(filtersSummaryText)")
         #endif
     }
 
@@ -656,6 +673,8 @@ struct MediaGridSortAndFilterBar: View {
             Label("View Options", systemImage: LibraryBarIcon.viewOptions)
             #else
             Label("View Options", systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
             #endif
         }
         #if os(macOS)
@@ -686,6 +705,7 @@ struct MediaGridSortAndFilterBar: View {
             progressStyleRaw: $progressStyleRaw,
             showOnItemRaw: $showOnItemRaw,
             showsSizeOptions: !isTableLayout,
+            showsSpacing: showsGridSpacing,
             showsShowOnItem: layoutStyle == .grid,
             onReset: { layoutStyle = .grid },
             header: {
@@ -693,53 +713,15 @@ struct MediaGridSortAndFilterBar: View {
                     layoutPopoverSection
                 }
             },
-            footer: { accentColorPopoverSection },
         )
     }
 
-    @ViewBuilder
-    private var accentColorPopoverSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Accent Color")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                ColorPicker(
-                    "",
-                    selection: Binding(
-                        get: {
-                            Color(hex: mediaViewModel.cachedConfig.library.accentColorHex)
-                                ?? .storytellerOrange
-                        },
-                        set: { newColor in
-                            if let hex = newColor.hexString() {
-                                persistAccentColor(hex)
-                            }
-                        },
-                    ),
-                    supportsOpacity: false,
-                )
-                .labelsHidden()
-                #if os(macOS)
-                Button("System") {
-                    if let hex = Color(nsColor: NSColor.controlAccentColor).hexString() {
-                        persistAccentColor(hex)
-                    }
-                }
-                .controlSize(.small)
-                #endif
-                Button("Reset") {
-                    persistAccentColor(kDefaultAccentColorHex)
-                }
-                .controlSize(.small)
-            }
-        }
-    }
-
-    private func persistAccentColor(_ hex: String) {
-        Task {
-            try? await SettingsActor.shared.updateConfig(accentColorHex: hex)
-        }
+    private var showsGridSpacing: Bool {
+        #if os(iOS)
+        false
+        #else
+        true
+        #endif
     }
 
     @ViewBuilder

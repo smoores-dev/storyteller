@@ -6,7 +6,7 @@ extension SlotRef: Identifiable {
 }
 
 enum SlotLayout {
-    static func slotCount(for region: SlotRegion) -> Int {
+    static func slotCount(for region: SlotRegion) -> Int? {
         switch region {
             case .miniContentRow: return 5
             case .miniStatBand: return 4
@@ -15,7 +15,7 @@ enum SlotLayout {
             case .dockLeading: return 2
             case .dockTrailing: return 2
             case .dockCenter: return 3
-            case .menuBar: return 6
+            case .menuBar: return nil
             case .fullPlayerStats: return 6
             case .fullPlayerControls: return 6
         }
@@ -60,12 +60,12 @@ enum SlotLayout {
         }
         #if os(iOS)
         return [
-            .chapters, .bookmarks, .readingTimeline, .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
             .sleepTimer, .mirror, .scrollMode, .freeBrowseLock, .orientationLock,
         ]
         #else
         return [
-            .chapters, .bookmarks, .readingTimeline, .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
             .sleepTimer, .scrollMode, .freeBrowseLock,
         ]
         #endif
@@ -123,7 +123,7 @@ enum SlotLayout {
         _ slots: [PlayerComplication],
         for region: SlotRegion,
     ) -> [PlayerComplication] {
-        let count = slotCount(for: region)
+        guard let count = slotCount(for: region) else { return slots }
         var result = Array(slots.prefix(count))
         while result.count < count { result.append(.none) }
         return result
@@ -174,8 +174,10 @@ extension SettingsViewModel {
 
     func setSlotComplication(_ comp: PlayerComplication, at slot: SlotRef) {
         var slots = SlotLayout.padded(slotArray(for: slot.region), for: slot.region)
-        guard slot.index >= 0 && slot.index < slots.count else { return }
+        if slot.region == .menuBar, slot.index == slots.count { slots.append(.none) }
+        guard slots.indices.contains(slot.index) else { return }
         slots[slot.index] = comp
+        if slot.region == .menuBar { slots.removeAll { $0 == .none } }
         setSlotArray(slots, for: slot.region)
         save()
     }

@@ -144,10 +144,9 @@ struct FullPlayerCustomizeCard: View {
         HStack(spacing: 16) {
             Image(systemName: "backward.end.fill")
             Image(systemName: "gobackward")
-            Image(systemName: "play.fill")
+            Image(systemName: "play.circle")
                 .font(.title3)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(Color.primary.opacity(0.1)))
             Image(systemName: "goforward")
             Image(systemName: "forward.end.fill")
         }

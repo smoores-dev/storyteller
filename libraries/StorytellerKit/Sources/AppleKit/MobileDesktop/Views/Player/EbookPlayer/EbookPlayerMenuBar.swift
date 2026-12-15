@@ -73,7 +73,7 @@ struct EbookPlayerMenuBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 8) {
+            HStack(alignment: .center, spacing: 0) {
                 Button {
                     onDismiss()
                 } label: {
@@ -85,18 +85,15 @@ struct EbookPlayerMenuBar: View {
                 .buttonStyle(.plain)
                 .frame(width: 44, height: 44)
 
-                Spacer(minLength: 0)
+                ComplicationOverflowRow(
+                    slots: visibleSlots,
+                    display: display,
+                    actions: toolbarActions,
+                    tint: toolbarForegroundColor
+                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
 
                 HStack(spacing: 0) {
-                    ForEach(Array(visibleSlots.enumerated()), id: \.offset) { _, comp in
-                        PlayerComplicationView(
-                            complication: comp,
-                            display: display,
-                            actions: toolbarActions,
-                            style: .menuBar(tint: toolbarForegroundColor),
-                        )
-                    }
-
                     if isPad {
                         Button {
                             withAnimation(.easeInOut) { showAudioSidebar.toggle() }
@@ -287,48 +284,12 @@ struct CustomizeMenuContent: View {
 
     var body: some View {
         Section("Customize:") {
-            Button {
-                customizeCard = .textLayout
-            } label: {
-                Label("Text & Layout", systemImage: "textformat.size")
-            }
-            Button {
-                customizeCard = .readaloud
-            } label: {
-                Label("Readaloud", systemImage: "highlighter")
-            }
-            Button {
-                customizeCard = .theme
-            } label: {
-                Label("Theme", systemImage: "paintpalette")
-            }
-            Button {
-                customizeCard = .menuBar
-            } label: {
-                Label(
-                    "Menu Bar",
-                    systemImage: "rectangle.tophalf.inset.filled",
-                )
-            }
-            #if os(iOS)
-            Button {
-                customizeCard = .miniplayer
-            } label: {
-                Label("Miniplayer", systemImage: "play.rectangle")
-            }
-            #endif
-            Button {
-                customizeCard = .dock
-            } label: {
-                Label(
-                    "Dock",
-                    systemImage: "rectangle.bottomhalf.inset.filled",
-                )
-            }
-            Button {
-                customizeCard = .fullPlayer
-            } label: {
-                Label("Full Player", systemImage: "play.square.stack")
+            ForEach(CustomizeCard.allCases) { card in
+                Button {
+                    customizeCard = card
+                } label: {
+                    Label(card.title, systemImage: card.icon)
+                }
             }
         }
         #if os(macOS)

@@ -11,6 +11,7 @@ public actor CoverCacheActor {
     nonisolated(unsafe) public static var deriveColorsFromData:
         (@Sendable (_ bookID: BookID, _ audio: Bool, _ data: Data) async -> Void)?
 
+    private let service: BookServiceActor
     private let colorStoreURL: URL
     private var colors: [String: [OkmainColor]] = [:]
     private var colorsLoaded = false
@@ -18,7 +19,8 @@ public actor CoverCacheActor {
 
     private static let maxPersistedColorEntries = 20_000
 
-    public init(directory: URL? = nil) {
+    public init(directory: URL? = nil, service: BookServiceActor = .shared) {
+        self.service = service
         let base =
             directory
             ?? StorytellerPlatform.applicationSupportDirectory()
@@ -66,14 +68,14 @@ public actor CoverCacheActor {
             if let sized = await cachedSizedCoverData(for: bookID, audio: audio) {
                 return .cached(sized)
             }
-            if await BookServiceActor.shared.sourceKind(for: bookID.sourceID) == .localFolder {
+            if await service.sourceKind(for: bookID.sourceID) == .localFolder {
                 guard let cover = await fetchFull(for: bookID, audio: audio, version: version)
                 else { return .missing }
                 return .fetched(cover)
             }
         }
 
-        guard allowNetwork else { return .skippedOffline }
+        guard allowNetwork, await canFetch(bookID) else { return .skippedOffline }
 
         switch ask {
             case .full:
@@ -81,7 +83,7 @@ public actor CoverCacheActor {
                     return .fetched(cover)
                 }
             case .sized(let width, let height):
-                if let cover = await BookServiceActor.shared.fetchCoverImage(
+                if let cover = await service.fetchCoverImage(
                     for: bookID,
                     audio: audio,
                     width: width,
@@ -95,7 +97,12 @@ public actor CoverCacheActor {
                     return .fetched(cover)
                 }
         }
-        return .missing
+        return await canFetch(bookID) ? .missing : .skippedOffline
+    }
+
+    private func canFetch(_ bookID: BookID) async -> Bool {
+        if await service.sourceKind(for: bookID.sourceID) == .localFolder { return true }
+        return await service.connectionStatus(sourceID: bookID.sourceID) == .connected
     }
 
     public func cachedSizedCoverData(for bookID: BookID, audio: Bool) async -> Data? {
@@ -139,15 +146,16 @@ public actor CoverCacheActor {
         audio: Bool,
         version: String?,
     ) async -> BookCover? {
-        var cover = await BookServiceActor.shared.fetchCoverImage(
+        guard await canFetch(bookID) else { return nil }
+        var cover = await service.fetchCoverImage(
             for: bookID,
             audio: audio,
             width: nil,
             height: nil,
             version: version,
         )
-        if cover == nil {
-            cover = await BookServiceActor.shared.fetchCoverImage(
+        if cover == nil, await canFetch(bookID) {
+            cover = await service.fetchCoverImage(
                 for: bookID,
                 audio: audio,
                 width: 1600,
@@ -189,14 +197,25 @@ public actor CoverCacheActor {
         }
     }
 
-    private var priorityFullQueue: [CrawlItem] = []
-    private var sizedQueue: [CrawlItem] = []
+    private final class CrawlQueue {
+        var priority: [CrawlItem] = []
+        var sized: [CrawlItem] = []
+        var full: [CrawlItem] = []
+    }
+
+    private var queues: [BookSourceID: CrawlQueue] = [:]
     private var sizedQueuedKeys: Set<String> = []
     private var sizedAttempted: Set<String> = []
-    private var crawlQueue: [CrawlItem] = []
     private var crawlQueuedKeys: Set<String> = []
     private var crawlAttempted: Set<String> = []
-    private var crawlDraining = false
+
+    private func queue(for sourceID: BookSourceID) -> CrawlQueue {
+        if let queue = queues[sourceID] { return queue }
+        let queue = CrawlQueue()
+        queues[sourceID] = queue
+        Task(priority: .utility) { await self.drainCrawl(sourceID) }
+        return queue
+    }
 
     public nonisolated func noteLibrary(books: [BookMetadata]) {
         Task(priority: .utility) { await self.enqueue(books) }
@@ -205,6 +224,7 @@ public actor CoverCacheActor {
     private func enqueue(_ books: [BookMetadata]) {
         ensureColorsLoaded()
         for book in books {
+            let queue = queue(for: book.sourceID)
             var variants: [Bool] = []
             if book.hasAvailableEbook || !book.hasAvailableAudiobook {
                 variants.append(false)
@@ -216,41 +236,37 @@ public actor CoverCacheActor {
                 let item = CrawlItem(bookID: book.id, audio: audio, version: book.updatedAt)
                 if !sizedAttempted.contains(item.key), !sizedQueuedKeys.contains(item.key) {
                     sizedQueuedKeys.insert(item.key)
-                    sizedQueue.append(item)
+                    queue.sized.append(item)
                 }
                 guard !crawlAttempted.contains(item.key), !crawlQueuedKeys.contains(item.key)
                 else { continue }
                 crawlQueuedKeys.insert(item.key)
-                crawlQueue.append(item)
+                queue.full.append(item)
             }
         }
-        guard !crawlDraining, !sizedQueue.isEmpty || !crawlQueue.isEmpty else { return }
-        crawlDraining = true
-        Task(priority: .utility) { await self.drainCrawl() }
     }
 
-    private func drainCrawl() async {
-        while !priorityFullQueue.isEmpty || !sizedQueue.isEmpty || !crawlQueue.isEmpty {
-            if !priorityFullQueue.isEmpty {
-                let item = priorityFullQueue.removeFirst()
-                crawlQueuedKeys.remove(item.key)
+    private func drainCrawl(_ sourceID: BookSourceID) async {
+        guard let queue = queues[sourceID] else { return }
+        while true {
+            if !queue.priority.isEmpty {
+                let item = queue.priority.removeFirst()
                 await crawlFull(item)
-                continue
-            }
-
-            if !sizedQueue.isEmpty {
-                let item = sizedQueue.removeFirst()
-                sizedQueuedKeys.remove(item.key)
+                crawlQueuedKeys.remove(item.key)
+            } else if !queue.sized.isEmpty {
+                let item = queue.sized.removeFirst()
                 await crawlSized(item)
-                continue
+                sizedQueuedKeys.remove(item.key)
+            } else if !queue.full.isEmpty {
+                let item = queue.full.removeFirst()
+                await crawlFull(item)
+                crawlQueuedKeys.remove(item.key)
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            } else {
+                queues[sourceID] = nil
+                return
             }
-
-            let item = crawlQueue.removeFirst()
-            crawlQueuedKeys.remove(item.key)
-            await crawlFull(item)
-            try? await Task.sleep(nanoseconds: 200_000_000)
         }
-        crawlDraining = false
     }
 
     private func crawlFull(_ item: CrawlItem) async {
@@ -260,18 +276,12 @@ public actor CoverCacheActor {
             return
         }
 
-        if await BookServiceActor.shared.sourceKind(for: item.bookID.sourceID) != .localFolder {
-            guard
-                await BookServiceActor.shared.connectionStatus(
-                    sourceID: item.bookID.sourceID
-                ) == .connected
-            else { return }
-        }
-
         let cover = await fetchFull(for: item.bookID, audio: item.audio, version: item.version)
-        crawlAttempted.insert(item.key)
         if let cover {
+            crawlAttempted.insert(item.key)
             await deriveIfNeeded(item, data: cover.data)
+        } else if await canFetch(item.bookID) {
+            crawlAttempted.insert(item.key)
         }
     }
 
@@ -285,18 +295,18 @@ public actor CoverCacheActor {
             return
         }
 
-        guard await BookServiceActor.shared.sourceKind(for: item.bookID.sourceID) != .localFolder
+        guard await service.sourceKind(for: item.bookID.sourceID) != .localFolder
         else {
             sizedAttempted.insert(item.key)
             return
         }
         guard
-            await BookServiceActor.shared.connectionStatus(
+            await service.connectionStatus(
                 sourceID: item.bookID.sourceID
             ) == .connected
         else { return }
 
-        if let cover = await BookServiceActor.shared.fetchCoverImage(
+        if let cover = await service.fetchCoverImage(
             for: item.bookID,
             audio: item.audio,
             width: 209,
@@ -304,8 +314,10 @@ public actor CoverCacheActor {
             version: item.version,
         ) {
             await persistSizedCover(bookID: item.bookID, audio: item.audio, data: cover.data)
+            sizedAttempted.insert(item.key)
+        } else if await canFetch(item.bookID) {
+            sizedAttempted.insert(item.key)
         }
-        sizedAttempted.insert(item.key)
     }
 
     private func deriveIfNeeded(_ item: CrawlItem, data: Data) async {
@@ -327,14 +339,12 @@ public actor CoverCacheActor {
     ) {
         ensureColorsLoaded()
         let item = CrawlItem(bookID: bookID, audio: audio, version: version)
-        crawlQueue.removeAll { $0.key == item.key }
-        priorityFullQueue.removeAll { $0.key == item.key }
+        let queue = queue(for: bookID.sourceID)
+        queue.full.removeAll { $0.key == item.key }
+        queue.priority.removeAll { $0.key == item.key }
         crawlQueuedKeys.insert(item.key)
         crawlAttempted.remove(item.key)
-        priorityFullQueue.insert(item, at: 0)
-        guard !crawlDraining else { return }
-        crawlDraining = true
-        Task(priority: .utility) { await self.drainCrawl() }
+        queue.priority.insert(item, at: 0)
     }
 
     public func hasFullCover(for bookID: BookID, audio: Bool) async -> Bool {

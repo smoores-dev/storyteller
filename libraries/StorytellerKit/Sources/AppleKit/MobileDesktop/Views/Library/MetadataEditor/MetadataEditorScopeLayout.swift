@@ -140,6 +140,13 @@ struct WorkMetadataLayout: View {
     private var communityLibraryColumn: some View {
         VStack(alignment: .leading, spacing: 18) {
             fieldGroup("Community") {
+                if let book {
+                    CommunityRatingLinks(book: book.originalMetadata)
+                    ForEach(book.communityRatingImports, id: \.provider) { rating in
+                        Text("Pending: \(rating.sourceName) \(UserBookRating.format(rating.rating))")
+                            .font(.caption)
+                    }
+                }
                 hardcoverSlugField()
                 expandedStringListField(
                     "Tags",
@@ -153,11 +160,9 @@ struct WorkMetadataLayout: View {
                 personalRatingField()
                 personalReviewField()
                 readOnlyField("Date Last Read", value: lastReadDisplay)
-                smartShelvesField()
             }
 
             fieldGroup("Library") {
-                collectionsField()
                 identifiersField()
             }
         }
@@ -309,120 +314,11 @@ struct WorkMetadataLayout: View {
     }
 
     private func statusField() -> some View {
-        editableFieldShell(label: "Status", field: "status") {
-            Picker("", selection: statusBinding) {
-                ForEach(statusOptions, id: \.uuid) { status in
-                    Text(status.name).tag(status.uuid ?? "")
-                }
+        fieldRow(label: "Status", isEditable: false) {
+            if let book {
+                BookStatusSection(item: book.originalMetadata)
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 2)
-            .disabled(statusOptions.isEmpty)
         }
-    }
-
-    private var statusOptions: [BookStatus] {
-        var statuses = viewModel.availableStatuses(for: bookId)
-            .filter {
-                !($0.uuid ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            }
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        guard let current = viewModel.books.first(where: { $0.id == bookId }),
-            !current.statusUuid.isEmpty,
-            !statuses.contains(where: { $0.uuid == current.statusUuid })
-        else {
-            return statuses
-        }
-        statuses.insert(
-            current.originalMetadata.status
-                ?? BookStatus(uuid: current.statusUuid, name: current.status),
-            at: 0,
-        )
-        return statuses
-    }
-
-    private func smartShelvesField() -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            fieldLabel("Smart Shelves")
-                .padding(.top, 8)
-            VStack(alignment: .leading, spacing: 8) {
-                if matchingSmartShelfNames.isEmpty {
-                    Text("No matching smart shelves")
-                        .foregroundStyle(.secondary)
-                        .italic()
-                } else {
-                    ChipWrap(values: matchingSmartShelfNames)
-                }
-
-                Button("Manage Smart Shelves") {
-                    openSmartShelves()
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-                .controlSize(.small)
-                .help("Open Smart Shelves")
-            }
-            .padding(8)
-            .metadataEditorBoundary()
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func openSmartShelves() {
-        #if os(macOS)
-        openWindow(id: "MyLibrary")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            NotificationCenter.default.post(name: .openSmartShelves, object: nil)
-        }
-        #else
-        NotificationCenter.default.post(name: .openSmartShelves, object: nil)
-        #endif
-    }
-
-    private var matchingSmartShelfNames: [String] {
-        guard
-            let libraryBook = mediaViewModel.library.bookMetaData.first(where: { $0.id == bookId }
-            )
-        else {
-            return []
-        }
-
-        let progress = mediaViewModel.progress(for: libraryBook.id)
-        let isLocal = mediaViewModel.isLocalStandaloneBook(libraryBook.id)
-        let hasDownloadedContent =
-            mediaViewModel.isCategoryDownloaded(.ebook, for: libraryBook)
-            || mediaViewModel.isCategoryDownloaded(.audio, for: libraryBook)
-            || mediaViewModel.isCategoryDownloaded(.synced, for: libraryBook)
-        let locationInfo = ShelfLocationInfo(
-            isDownloaded: hasDownloadedContent && !isLocal,
-            isLocalStandalone: isLocal,
-        )
-
-        return mediaViewModel.smartShelves
-            .filter { $0.matchesAll(libraryBook, progress: progress, locationInfo: locationInfo) }
-            .map(\.name)
-            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-    }
-
-    private var statusBinding: Binding<String> {
-        Binding(
-            get: { viewModel.books.first { $0.id == bookId }?.statusUuid ?? "" },
-            set: { newValue in
-                guard let index = viewModel.books.firstIndex(where: { $0.id == bookId }) else {
-                    return
-                }
-                viewModel.books[index].statusUuid = newValue
-                if let status = viewModel.availableStatuses(for: bookId).first(where: {
-                    $0.uuid == newValue
-                }) {
-                    viewModel.books[index].status = status.name
-                }
-                viewModel.markDirty(field: "status", for: bookId)
-            },
-        )
     }
 
     private var lastReadDisplay: String {
@@ -790,39 +686,6 @@ struct WorkMetadataLayout: View {
         if book?.originalMetadata.audiobook?.uuid != nil { scopes.append(.audiobook) }
         if book?.originalMetadata.readaloud?.uuid != nil { scopes.append(.readaloud) }
         return scopes
-    }
-
-    private func collectionsField() -> some View {
-        editableFieldShell(
-            label: "Collections",
-            field: "collections",
-            labelAlignment: .top,
-            labelTopPadding: 8,
-        ) {
-            CollectionsExpandedEditor(
-                collectionUuids: Binding(
-                    get: { book?.collectionUuids ?? [] },
-                    set: { newValue in
-                        guard let index = viewModel.books.firstIndex(where: { $0.id == bookId })
-                        else { return }
-                        viewModel.books[index].collectionUuids = newValue
-                    },
-                ),
-                choices: viewModel.libraryCollectionChoices(for: bookId),
-                namesByUuid: viewModel.libraryCollectionNamesByUuid(for: bookId),
-                createCollection: { name in
-                    await viewModel.createCollection(named: name, for: bookId) != nil
-                },
-                deleteCollection: { uuid in
-                    await viewModel.deleteCollection(uuid: uuid, for: bookId)
-                },
-                refreshCollections: {
-                    await viewModel.refreshLibraryCollectionsFromServer(for: bookId)
-                },
-                onChange: { viewModel.markDirty(field: "collections", for: bookId) },
-            )
-            .id("\(bookId).collections")
-        }
     }
 
 }
@@ -2764,7 +2627,7 @@ struct IdentifiersExpandedEditor: View {
 struct SeriesExpandedEditor: View {
     @Binding var series: [MetadataEditorViewModel.EditableSeries]
     let suggestions: [String]
-    let onChange: () -> Void
+    let onChange: @MainActor () -> Void
     @State private var showsPositionHelp = false
     @State private var showsFeaturedHelp = false
 
@@ -2844,22 +2707,11 @@ struct SeriesExpandedEditor: View {
                         .textFieldStyle(.plain)
                         .frame(width: 86, alignment: .leading)
 
-                    Toggle(
-                        "",
-                        isOn: Binding(
-                            get: { series.first { $0.id == item.id }?.featured ?? false },
-                            set: { newValue in
-                                guard let index = series.firstIndex(where: { $0.id == item.id })
-                                else { return }
-                                series[index].featured = newValue
-                                onChange()
-                            },
-                        ),
-                    )
-                    .frame(width: 82, alignment: .leading)
-                    #if os(macOS)
-                    .toggleStyle(.checkbox)
-                    #endif
+                    Toggle("", isOn: $series.featuredSeries(item.id, onChange: onChange))
+                        .frame(width: 82, alignment: .leading)
+                        #if os(macOS)
+                        .toggleStyle(.checkbox)
+                        #endif
 
                     Button {
                         series.removeAll { $0.id == item.id }
@@ -2936,178 +2788,6 @@ struct SeriesExpandedEditor: View {
         guard let index = series.firstIndex(where: { $0.id == id }) else { return }
         series[index].name = name
         onChange()
-    }
-}
-
-struct CollectionsExpandedEditor: View {
-    @Binding var collectionUuids: [String]
-    let choices: [MetadataEditorViewModel.CollectionChoice]
-    let namesByUuid: [String: String]
-    let createCollection: (String) async -> Bool
-    let deleteCollection: (String) async -> Bool
-    let refreshCollections: () async -> Void
-    let onChange: () -> Void
-
-    private var availableChoices: [MetadataEditorViewModel.CollectionChoice] {
-        choices.filter { !collectionUuids.contains($0.uuid) }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(collectionUuids, id: \.self) { uuid in
-                HStack(spacing: 8) {
-                    Text(namesByUuid[uuid] ?? uuid)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Button {
-                        collectionUuids.removeAll { $0 == uuid }
-                        onChange()
-                    } label: {
-                        Image(systemName: "minus.circle")
-                            .foregroundStyle(.red)
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .fullTextPill()
-            }
-
-            ScrollableCollectionPickerButton(
-                title: "Add Collection",
-                choices: availableChoices,
-                help: "Add an existing collection",
-                onSelect: { choice in
-                    collectionUuids.append(choice.uuid)
-                    onChange()
-                },
-            )
-            .disabled(availableChoices.isEmpty)
-
-            ManageCollectionsButton(
-                choices: choices,
-                createCollection: createCollection,
-                deleteCollection: deleteCollection,
-                refreshCollections: refreshCollections,
-            )
-            .help("Manage collections on the Storyteller server")
-        }
-        .padding(8)
-        .metadataEditorBoundary()
-        .task {
-            await refreshCollections()
-        }
-    }
-}
-
-private struct ManageCollectionsButton: View {
-    let choices: [MetadataEditorViewModel.CollectionChoice]
-    let createCollection: (String) async -> Bool
-    let deleteCollection: (String) async -> Bool
-    let refreshCollections: () async -> Void
-    @State private var isPresented = false
-    @State private var query = ""
-    @State private var newCollectionName = ""
-    @State private var pendingDeleteChoice: MetadataEditorViewModel.CollectionChoice?
-    @State private var showsDeleteConfirmation = false
-
-    private var filteredChoices: [MetadataEditorViewModel.CollectionChoice] {
-        let names = fuzzyFilter(choices.map(\.name), query: query)
-        let allowedNames = Set(names)
-        return choices.filter { allowedNames.contains($0.name) }
-    }
-
-    var body: some View {
-        Button("Manage Collections") {
-            isPresented = true
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.accentColor)
-        .controlSize(.small)
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                pickerHeader(title: "Manage Collections", query: $query)
-
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(filteredChoices, id: \.uuid) { choice in
-                            HStack(spacing: 8) {
-                                Text(choice.name)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                                Button {
-                                    pendingDeleteChoice = choice
-                                    showsDeleteConfirmation = true
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(.red)
-                                }
-                                .buttonStyle(.borderless)
-                                .help("Delete collection from Storyteller")
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                        }
-                    }
-                }
-                .frame(width: 360)
-                .frame(maxHeight: 260)
-
-                Divider()
-
-                HStack(spacing: 8) {
-                    Text("Add Collection")
-                        .font(.subheadline.weight(.semibold))
-                    TextField("New collection name", text: $newCollectionName)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Create") {
-                        Task {
-                            guard await createCollection(newCollectionName) else { return }
-                            newCollectionName = ""
-                            await refreshCollections()
-                        }
-                    }
-                    .disabled(
-                        newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    )
-                }
-            }
-            .padding(10)
-            .alert("Delete Collection?", isPresented: $showsDeleteConfirmation) {
-                Button("Delete Collection", role: .destructive) {
-                    guard let choice = pendingDeleteChoice else { return }
-                    Task {
-                        if await deleteCollection(choice.uuid) {
-                            pendingDeleteChoice = nil
-                        }
-                    }
-                }
-                Button("Cancel", role: .cancel) {
-                    pendingDeleteChoice = nil
-                }
-            } message: {
-                if let choice = pendingDeleteChoice {
-                    Text(
-                        "This will permanently delete \"\(choice.name)\" from the Storyteller server."
-                    )
-                } else {
-                    Text("This will permanently delete the collection from the Storyteller server.")
-                }
-            }
-            .task {
-                await refreshCollections()
-            }
-            .metadataEditorCompactPopover()
-        }
-        .onChange(of: isPresented) { _, newValue in
-            if !newValue {
-                query = ""
-                newCollectionName = ""
-                pendingDeleteChoice = nil
-                showsDeleteConfirmation = false
-            }
-        }
     }
 }
 
@@ -3330,62 +3010,6 @@ private struct ScrollableSuggestionList: View {
             .frame(maxHeight: 260)
         }
         .padding(10)
-    }
-}
-
-private struct ScrollableCollectionPickerButton: View {
-    let title: String
-    let choices: [MetadataEditorViewModel.CollectionChoice]
-    let help: String
-    let onSelect: (MetadataEditorViewModel.CollectionChoice) -> Void
-    @State private var isPresented = false
-    @State private var query = ""
-
-    private var filteredChoices: [MetadataEditorViewModel.CollectionChoice] {
-        let names = fuzzyFilter(choices.map(\.name), query: query)
-        let allowedNames = Set(names)
-        return choices.filter { allowedNames.contains($0.name) }
-    }
-
-    var body: some View {
-        Button(title) {
-            isPresented = true
-        }
-        .help(help)
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 8) {
-                pickerHeader(title: title, query: $query)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(filteredChoices, id: \.uuid) { choice in
-                            Button {
-                                onSelect(choice)
-                                query = ""
-                                isPresented = false
-                            } label: {
-                                Text(choice.name)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .contentShape(Rectangle())
-                        }
-                    }
-                }
-                .frame(width: 320)
-                .frame(maxHeight: 260)
-            }
-            .padding(10)
-            .metadataEditorCompactPopover()
-        }
-        .onChange(of: isPresented) { _, newValue in
-            if !newValue {
-                query = ""
-            }
-        }
     }
 }
 

@@ -998,3 +998,30 @@ private final class ChangeFlag: @unchecked Sendable {
         lock.withLock { value = true }
     }
 }
+
+@Test func folderStatusCanBeClearedAndSetAgainAfterReopening() async throws {
+    let root = try makeTemporaryFolderSource()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try Data([0]).write(to: root.appendingPathComponent("Status Book.epub"))
+    let source = BookSourceRecord(id: "status-folder", name: "Folder", kind: .localFolder,
+        capabilities: .localFolder, storagePath: root.path)
+    let actor = FolderSourceActor(sourceRecord: source)
+    let books = try await actor.debugScanLibrary(in: root)
+    let book = try #require(books.first)
+    #expect(await actor.updateStatus(forBooks: [book.uuid], toStatusNamed: "Reading"))
+    #expect(await actor.updateStatus(forBooks: [book.uuid], to: nil))
+    let stateURL = root.appendingPathComponent("library_metadata.json")
+    var state = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: stateURL)) as? [String: Any])
+    var media = try #require(state["media"] as? [[String: Any]])
+    var extracted = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(book)) as? [String: Any])
+    extracted["status"] = ["uuid": "folder-status-reading", "name": "Reading"]
+    media[0]["extractedMetadata"] = extracted
+    state["media"] = media
+    try JSONSerialization.data(withJSONObject: state).write(to: stateURL, options: .atomic)
+    let reopened = FolderSourceActor(sourceRecord: source)
+    let cleared = try await reopened.debugScanLibrary(in: root)
+    #expect(cleared.first?.status == nil)
+    #expect(await reopened.updateStatus(forBooks: [book.uuid], toStatusNamed: "Read"))
+    let restored = try await FolderSourceActor(sourceRecord: source).debugScanLibrary(in: root)
+    #expect(restored.first?.status?.name == "Read")
+}

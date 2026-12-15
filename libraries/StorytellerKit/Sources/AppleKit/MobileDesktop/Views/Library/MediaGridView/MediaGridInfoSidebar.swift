@@ -169,32 +169,36 @@ struct MediaGridInfoSidebar: View {
                 help: "Rate and review",
                 action: { showingRatingEditor = true },
             ) {
-                heroPersonalStars
+                heroPersonalStars(starSize: BookDetailRatingView.starSize, spacing: BookDetailRatingView.spacing)
             }
             #else
-            HStack(spacing: 8) {
-                heroPersonalStars
-                Button {
-                    showingRatingEditor = true
-                } label: {
-                    Image(systemName: "pencil")
-                        .font(.caption.weight(.semibold))
-                        .contentShape(Rectangle())
+            heroPersonalStars(starSize: 15, spacing: 4)
+                .padding(.horizontal, 44)
+                .overlay(alignment: .trailing) {
+                    Button {
+                        showingRatingEditor = true
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.caption.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(heroColors.secondary)
+                    .accessibilityLabel("Rate and review")
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(heroColors.secondary)
-                .accessibilityLabel("Rate and review")
-            }
             #endif
         } else {
             BookDetailRatingView(rating: currentItem.rating)
         }
     }
 
-    private var heroPersonalStars: some View {
+    private func heroPersonalStars(starSize: CGFloat, spacing: CGFloat) -> some View {
         let fill = resolvedPalette.ratingAccent(for: colorScheme)
         return ThemedRatingStars(
             value: personalRating.starRating,
+            starSize: starSize,
+            spacing: spacing,
             fillColor: fill,
             emptyColor: fill.opacity(0.3),
             resetToken: personalRating.saveGeneration,
@@ -202,6 +206,25 @@ struct MediaGridInfoSidebar: View {
             Task { await personalRating.setStarRating(value) }
         }
     }
+
+    #if os(iOS)
+    private var seriesEditButton: some View {
+        Button {
+            Task {
+                await inlineEdit.beginFieldEdit(.series, for: currentItem, mediaViewModel: mediaViewModel)
+            }
+        } label: {
+            Image(systemName: "pencil")
+                .font(.caption.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(heroColors.secondary)
+        .accessibilityLabel("Edit series")
+        .disabled(inlineEdit.isActivating)
+    }
+    #endif
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -283,6 +306,8 @@ struct MediaGridInfoSidebar: View {
 
                     macCreatorSummary
                     macSeriesSummary
+                    CommunityRatingLinks(book: currentItem, showsHeading: false)
+                        .foregroundStyle(heroColors.primary)
                     heroRatingView
                         .padding(.top, 2)
 
@@ -295,6 +320,7 @@ struct MediaGridInfoSidebar: View {
                     }
                 }
 
+                BookStatusSection(item: currentItem, hoverToEdit: true)
                 let options = MediaGridViewUtilities.mediaDownloadOptions(for: currentItem)
                 if !options.isEmpty {
                     MacBookDetailMediaControls(item: currentItem, presentation: .hero)
@@ -355,8 +381,6 @@ struct MediaGridInfoSidebar: View {
             }
 
             Spacer()
-            BookStatusSection(item: currentItem, presentation: .toolbarMenu)
-                .tint(coverPalette.accent)
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .semibold))
@@ -490,7 +514,7 @@ struct MediaGridInfoSidebar: View {
         } else if let seriesList = currentItem.series, !seriesList.isEmpty {
             hoverEditable(.series, help: "Edit series") {
                 VStack(spacing: 3) {
-                    ForEach(seriesList, id: \.name) { series in
+                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset) { _, series in
                         let label =
                             series.formattedPosition.map {
                                 "\(series.name) • Book \($0)"
@@ -549,7 +573,7 @@ struct MediaGridInfoSidebar: View {
                 section: .relatedSeries,
                 books: series,
                 onSelect: { relatedItemOverride = $0 },
-                seriesName: currentItem.series?.first?.name,
+                seriesName: BookSeries.featuredFirst(currentItem.series ?? []).first?.name,
             )
         }
 
@@ -570,9 +594,7 @@ struct MediaGridInfoSidebar: View {
             VStack(alignment: .leading, spacing: 8) {
                 BookDetailMetadataRows(
                     item: currentItem,
-                    showsTags: false,
                     showsAggregateMediaValues: false,
-                    showsCollections: false,
                     inlineEdit: inlineEdit,
                     onEditPublished: isServerBook
                         ? {
@@ -612,7 +634,9 @@ struct MediaGridInfoSidebar: View {
     }
 
     private var relatedSeriesTitle: String {
-        guard let name = currentItem.series?.first?.name, !name.isEmpty else {
+        guard let name = BookSeries.featuredFirst(currentItem.series ?? []).first?.name,
+            !name.isEmpty
+        else {
             return "Other Books in This Series"
         }
         return "More in \(name) series"
@@ -626,7 +650,9 @@ struct MediaGridInfoSidebar: View {
     }
 
     private var relatedSeriesBooks: [BookMetadata] {
-        guard let series = currentItem.series?.first else { return [] }
+        guard let series = BookSeries.featuredFirst(currentItem.series ?? []).first else {
+            return []
+        }
         let normalizedName = series.name.trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         guard !normalizedName.isEmpty else { return [] }
@@ -753,6 +779,8 @@ struct MediaGridInfoSidebar: View {
                         )
                         iosHeroSeriesSummary
                     }
+                    CommunityRatingLinks(book: currentItem, showsHeading: false)
+                        .foregroundStyle(heroColors.primary)
                     heroRatingView
                         .padding(.top, 2)
 
@@ -765,6 +793,7 @@ struct MediaGridInfoSidebar: View {
                     }
                 }
 
+                BookStatusSection(item: currentItem)
                 if !MediaGridViewUtilities.mediaDownloadOptions(for: currentItem).isEmpty {
                     iOSBookDetailCompactMediaControls(item: currentItem)
                 }
@@ -813,27 +842,43 @@ struct MediaGridInfoSidebar: View {
 
     @ViewBuilder
     private var iosHeroSeriesSummary: some View {
-        if let seriesList = currentItem.series, !seriesList.isEmpty {
-            VStack(spacing: 3) {
-                ForEach(seriesList, id: \.name) { series in
-                    let label =
-                        series.formattedPosition.map {
-                            "\(series.name) • Book \($0)"
-                        } ?? series.name
-                    if let onSeriesSelected {
-                        Button(label) { onSeriesSelected(series.name) }
+        if inlineEdit.showsEditor(for: .series) {
+            InlineMetadataSeriesRow(model: inlineEdit, autofocus: true)
+        } else if let seriesList = currentItem.series, !seriesList.isEmpty {
+            HStack(spacing: 8) {
+                if isServerBook {
+                    Color.clear.frame(width: 44, height: 0)
+                        .accessibilityHidden(true)
+                }
+                VStack(spacing: 3) {
+                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset) {
+                        _, series in
+                        let label =
+                            series.formattedPosition.map {
+                                "\(series.name) • Book \($0)"
+                            } ?? series.name
+                        if let onSeriesSelected {
+                            Button(label) { onSeriesSelected(series.name) }
+                                .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(value: SeriesNavIdentifier(name: series.name)) {
+                                Text(label)
+                            }
                             .buttonStyle(.plain)
-                    } else {
-                        NavigationLink(value: SeriesNavIdentifier(name: series.name)) {
-                            Text(label)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
+                .font(.callout)
+                .foregroundStyle(heroColors.primary.opacity(0.86))
+                .multilineTextAlignment(.center)
+                if isServerBook {
+                    Color.clear.frame(width: 44, height: 0)
+                        .accessibilityHidden(true)
+                }
             }
-            .font(.callout)
-            .foregroundStyle(heroColors.primary.opacity(0.86))
-            .multilineTextAlignment(.center)
+            .overlay(alignment: .trailing) {
+                if isServerBook { seriesEditButton }
+            }
         }
     }
 
@@ -847,7 +892,7 @@ struct MediaGridInfoSidebar: View {
                 section: .relatedSeries,
                 books: series,
                 onSelect: { relatedItemOverride = $0 },
-                seriesName: currentItem.series?.first?.name,
+                seriesName: BookSeries.featuredFirst(currentItem.series ?? []).first?.name,
             )
         }
 
@@ -864,7 +909,9 @@ struct MediaGridInfoSidebar: View {
     }
 
     private var iosRelatedSeriesTitle: String {
-        guard let name = currentItem.series?.first?.name, !name.isEmpty else {
+        guard let name = BookSeries.featuredFirst(currentItem.series ?? []).first?.name,
+            !name.isEmpty
+        else {
             return "Other Books in This Series"
         }
         return "More in \(name) series"
@@ -878,7 +925,9 @@ struct MediaGridInfoSidebar: View {
     }
 
     private var iosRelatedSeriesBooks: [BookMetadata] {
-        guard let series = currentItem.series?.first else { return [] }
+        guard let series = BookSeries.featuredFirst(currentItem.series ?? []).first else {
+            return []
+        }
         let normalized = series.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalized.isEmpty else { return [] }
         let group = mediaViewModel.booksBySeries(for: mediaKind ?? .ebook).first {

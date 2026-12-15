@@ -449,6 +449,7 @@ public struct MediaGridRenderRequest: Sendable {
     public var searchText: String
     public var sortOption: MediaGridSortOption
     public var filteredItems: [BookMetadata]?
+    public var preserveFilteredOrder: Bool
     public var includeFilterOptions: Bool
 
     public init(
@@ -471,6 +472,7 @@ public struct MediaGridRenderRequest: Sendable {
         searchText: String,
         sortOption: MediaGridSortOption,
         filteredItems: [BookMetadata]?,
+        preserveFilteredOrder: Bool = false,
         includeFilterOptions: Bool,
     ) {
         self.mediaKind = mediaKind
@@ -492,6 +494,7 @@ public struct MediaGridRenderRequest: Sendable {
         self.searchText = searchText
         self.sortOption = sortOption
         self.filteredItems = filteredItems
+        self.preserveFilteredOrder = preserveFilteredOrder
         self.includeFilterOptions = includeFilterOptions
     }
 }
@@ -911,6 +914,7 @@ public actor LibraryDerivationActor {
             }
         }
 
+        if request.preserveFilteredOrder, request.filteredItems != nil { return filtered }
         return filtered.sorted { lhs, rhs in
             if lhs.id == rhs.id { return false }
             let result: ComparisonResult
@@ -971,7 +975,6 @@ public actor LibraryDerivationActor {
     ) {
         if let tag = context.tag { parts.append(tag) }
         if let series = context.series { parts.append(series) }
-        if let collection = context.collection { parts.append(collection) }
         if let author = context.author { parts.append(author) }
         if let narrator = context.narrator { parts.append(narrator) }
         if let translator = context.translator { parts.append(translator) }
@@ -1206,6 +1209,8 @@ public actor LibraryDerivationActor {
                     return input.metadata.count { $0.alignmentSummary != nil }
                 case .bookSource(let sourceID):
                     return input.metadata.filter { $0.sourceID == sourceID }.count
+                case .staticShelves, .staticShelfDetail:
+                    return -1
                 case .smartShelves:
                     return input.smartShelves.count
                 case .smartShelfDetail(let shelfId):
@@ -1407,7 +1412,7 @@ public actor LibraryDerivationActor {
             for book in input.metadata where metadataMatchesKind(book, kind: kind) {
                 if let collections = book.collections {
                     for collection in collections {
-                        keys.insert(normalizedCategoryKey(collection.name))
+                        keys.insert(collection.libraryID(sourceID: book.sourceID))
                     }
                 }
             }
@@ -1656,7 +1661,7 @@ public actor LibraryDerivationActor {
             for book in books(matching: kind) {
                 guard let collections = book.collections else { continue }
                 for collection in collections {
-                    let key = normalizedCategoryKey(collection.name)
+                    let key = collection.libraryID(sourceID: book.sourceID)
                     var group =
                         collectionMap[key]
                         ?? LibraryCollectionGroup(collection: collection, books: [])

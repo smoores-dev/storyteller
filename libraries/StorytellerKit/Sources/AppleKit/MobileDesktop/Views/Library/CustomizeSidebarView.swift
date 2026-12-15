@@ -57,7 +57,9 @@ struct CustomizeSidebarView: View {
             ForEach(Array(groups.enumerated()), id: \.element.id) { groupIndex, group in
                 Section {
                     ForEach(Array(group.items.enumerated()), id: \.element.id) { itemIndex, item in
-                        itemRow(item: item, groupIndex: groupIndex, itemIndex: itemIndex)
+                        if !isHidden(item.id) {
+                            itemRow(item: item, groupIndex: groupIndex, itemIndex: itemIndex)
+                        }
                     }
                     .onMove { from, to in
                         groups[groupIndex].items.move(fromOffsets: from, toOffset: to)
@@ -535,27 +537,29 @@ struct CustomizeSidebarView: View {
 
             List {
                 ForEach(homeSectionConfig) { item in
-                    HStack(spacing: 8) {
-                        Image(systemName: "line.3.horizontal")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                        Toggle(
-                            isOn: Binding(
-                                get: { item.visible },
-                                set: { newValue in
-                                    if let idx = homeSectionConfig.firstIndex(where: {
-                                        $0.id == item.id
-                                    }) {
-                                        homeSectionConfig[idx].visible = newValue
-                                        HomeSectionConfigHelper.save(homeSectionConfig)
-                                    }
-                                },
-                            )
-                        ) {
-                            Label(
-                                homeSectionDisplayName(for: item.id),
-                                systemImage: HomeSectionConfigHelper.systemImage(for: item.id),
-                            )
+                    if !isHidden(item.id) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "line.3.horizontal")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                            Toggle(
+                                isOn: Binding(
+                                    get: { item.visible },
+                                    set: { newValue in
+                                        if let idx = homeSectionConfig.firstIndex(where: {
+                                            $0.id == item.id
+                                        }) {
+                                            homeSectionConfig[idx].visible = newValue
+                                            HomeSectionConfigHelper.save(homeSectionConfig)
+                                        }
+                                    },
+                                )
+                            ) {
+                                Label(
+                                    homeSectionDisplayName(for: item.id),
+                                    systemImage: HomeSectionConfigHelper.systemImage(for: item.id),
+                                )
+                            }
                         }
                     }
                 }
@@ -565,22 +569,18 @@ struct CustomizeSidebarView: View {
                 }
             }
             .listStyle(.plain)
-            .frame(height: CGFloat(homeSectionConfig.count) * 34)
+            .frame(height: CGFloat(homeSectionConfig.filter { !isHidden($0.id) }.count) * 34)
         }
         .padding(12)
         .frame(minWidth: 260)
     }
 
+    private func isHidden(_ id: String) -> Bool {
+        id == "smartShelves" || id.hasPrefix("pin.smartShelf:") || id == "pin.sidebar:smartShelves"
+    }
+
     private func homeSectionDisplayName(for id: String) -> String {
-        if id.hasPrefix("pin.smartShelf:") {
-            let uuidString = String(id.dropFirst("pin.smartShelf:".count))
-            if let uuid = UUID(uuidString: uuidString),
-                let shelf = mediaViewModel.smartShelves.first(where: { $0.id == uuid })
-            {
-                return shelf.name
-            }
-            return id
-        }
+        if id.hasPrefix("pin.") { return resolveDefaultPinName(for: id) }
         return HomeSectionConfigHelper.displayName(for: id)
     }
 
@@ -602,14 +602,12 @@ struct CustomizeSidebarView: View {
             let stableId = String(id.dropFirst("pin.sidebar:".count))
             return defaultLookup[stableId]?.name ?? stableId
         }
-        if id.hasPrefix("pin.smartShelf:") {
-            let uuidString = String(id.dropFirst("pin.smartShelf:".count))
-            if let uuid = UUID(uuidString: uuidString),
-                let shelf = mediaViewModel.smartShelves.first(where: { $0.id == uuid })
-            {
-                return shelf.name
-            }
-            return "Smart Shelf"
+        if id.hasPrefix("pin.serverCollection:") {
+            let key = String(id.dropFirst("pin.serverCollection:".count))
+            return mediaViewModel.collectionName(for: key) ?? "Collection"
+        }
+        if SidebarPinHelper.staticShelfPin(id) != nil {
+            return HomeSectionConfigHelper.displayName(for: id)
         }
         if id.hasPrefix("pin.series:") { return String(id.dropFirst("pin.series:".count)) }
         if id.hasPrefix("pin.author:") { return String(id.dropFirst("pin.author:".count)) }
@@ -633,7 +631,7 @@ struct CustomizeSidebarView: View {
         }
         if id.hasPrefix("pin.series:") { return "books.vertical" }
         if id.hasPrefix("pin.author:") { return "person.2" }
-        if id.hasPrefix("pin.collection:") { return "rectangle.stack" }
+        if id.hasPrefix("pin.collection:") || id.hasPrefix("pin.serverCollection:") || SidebarPinHelper.staticShelfPin(id) != nil { return "rectangle.stack" }
         if id.hasPrefix("pin.tag:") { return "tag" }
         if id.hasPrefix("pin.narrator:") { return "mic" }
         if id.hasPrefix("pin.translator:") { return "character.book.closed.fill" }

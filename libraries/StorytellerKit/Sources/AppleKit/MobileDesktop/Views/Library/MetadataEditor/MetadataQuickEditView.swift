@@ -10,7 +10,6 @@ enum MetadataQuickEditField: Equatable {
     case status
     case stringList(key: String, label: String)
     case series
-    case collections
     case creators(roleLabel: String)
 
     var dirtyKey: String {
@@ -20,7 +19,6 @@ enum MetadataQuickEditField: Equatable {
             case .status: return "status"
             case .stringList(let key, _): return key
             case .series: return "series"
-            case .collections: return "collections"
             case .creators: return "creators"
         }
     }
@@ -32,7 +30,6 @@ enum MetadataQuickEditField: Equatable {
             case .status: return "Status"
             case .stringList(_, let label): return label
             case .series: return "Series"
-            case .collections: return "Collections"
             case .creators(let roleLabel): return roleLabel
         }
     }
@@ -183,20 +180,6 @@ struct MetadataQuickEditView: View {
                     suggestions: librarySeriesNames,
                     onChange: { viewModel.markDirty(field: "series", for: bookId) },
                 )
-            case .collections:
-                CollectionsExpandedEditor(
-                    collectionUuids: collectionsBinding,
-                    choices: viewModel.libraryCollectionChoices(for: bookId),
-                    namesByUuid: viewModel.libraryCollectionNamesByUuid(for: bookId),
-                    createCollection: {
-                        await viewModel.createCollection(named: $0, for: bookId) != nil
-                    },
-                    deleteCollection: { await viewModel.deleteCollection(uuid: $0, for: bookId) },
-                    refreshCollections: {
-                        await viewModel.refreshLibraryCollectionsFromServer(for: bookId)
-                    },
-                    onChange: { viewModel.markDirty(field: "collections", for: bookId) },
-                )
             case .creators:
                 CreatorsExpandedEditor(
                     creators: creatorsBinding,
@@ -328,7 +311,7 @@ struct MetadataQuickEditView: View {
             // Audnexus models only authors + narrators, so it has nothing to offer the general
             // creators field. Language is a display name in the record, not the stored code, so a
             // lookup would mis-apply it.
-            case .status, .collections, .creators: return false
+            case .status, .creators: return false
             case .scalar(let key, _): return key != "language"
             default: return true
         }
@@ -458,7 +441,7 @@ struct MetadataQuickEditView: View {
                 return result.seriesPosition.map { "\(name) #\($0)" } ?? name
             case .publicationDate:
                 return Self.dateOnly(result.releaseDate)
-            case .status, .collections, .creators:
+            case .status, .creators:
                 return ""
         }
     }
@@ -497,7 +480,7 @@ struct MetadataQuickEditView: View {
             case .publicationDate:
                 viewModel.books[index].publicationDate = Self.dateOnly(result.releaseDate)
                 viewModel.markDirty(field: "publicationDate", for: bookId)
-            case .status, .collections, .creators:
+            case .status, .creators:
                 break
         }
     }
@@ -591,18 +574,6 @@ struct MetadataQuickEditView: View {
                     return
                 }
                 viewModel.books[index].series = newValue
-            },
-        )
-    }
-
-    private var collectionsBinding: Binding<[String]> {
-        Binding(
-            get: { book?.collectionUuids ?? [] },
-            set: { newValue in
-                guard let index = viewModel.books.firstIndex(where: { $0.id == bookId }) else {
-                    return
-                }
-                viewModel.books[index].collectionUuids = newValue
             },
         )
     }

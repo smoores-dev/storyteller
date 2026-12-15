@@ -214,8 +214,9 @@ private fun ControlSlot(
         )
         PlayerComplication.CHAPTERS -> SecondaryControl(
             icon = Icons.AutoMirrored.Filled.List,
-            label = "Chapters",
-            contentDescription = "Chapters",
+            label = slot.displayName,
+            contentDescription = slot.displayName,
+            compactLabelLines = 2,
             onClick = callbacks.onChapters,
             palette = palette,
             compactLabel = compactLabels,

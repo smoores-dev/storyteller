@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,8 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.smoores.storyteller.model.seriesDrafts
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.QuickEditFields
 import dev.smoores.storyteller.model.QuickEditResult
@@ -45,17 +43,13 @@ internal fun QuickEditSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val originalSeries = book.series.firstOrNull()
-    val originalPosition = originalSeries?.position?.let { position ->
-        if (position % 1.0 == 0.0) position.toInt().toString() else position.toString()
-    } ?: ""
+    val originalSeries = remember(book.id) { book.seriesDrafts() }
 
     var title by remember(book.id) { mutableStateOf(book.title) }
     var subtitle by remember(book.id) { mutableStateOf(book.subtitle ?: "") }
     var authors by remember(book.id) { mutableStateOf(book.authorNames.joinToString(", ")) }
     var narrators by remember(book.id) { mutableStateOf(book.narrators.joinToString(", ")) }
-    var seriesName by remember(book.id) { mutableStateOf(originalSeries?.name ?: "") }
-    var seriesPosition by remember(book.id) { mutableStateOf(originalPosition) }
+    var series by remember(book.id) { mutableStateOf(originalSeries) }
     var publicationDate by remember(book.id) { mutableStateOf(book.publicationYear) }
     var tags by remember(book.id) { mutableStateOf(book.tags.joinToString(", ")) }
     var description by remember(book.id) { mutableStateOf(book.description ?: "") }
@@ -69,12 +63,7 @@ internal fun QuickEditSheet(
         description = description.takeIf { it != (book.description ?: "") },
         authors = authors.takeIf { it != book.authorNames.joinToString(", ") },
         narrators = narrators.takeIf { it != book.narrators.joinToString(", ") },
-        seriesName = seriesName.takeIf {
-            it != (originalSeries?.name ?: "") || seriesPosition != originalPosition
-        },
-        seriesPosition = seriesPosition.takeIf {
-            seriesName != (originalSeries?.name ?: "") || it != originalPosition
-        },
+        series = series.takeIf { it != originalSeries },
         publicationDate = publicationDate.takeIf { it != book.publicationYear },
         tags = tags.takeIf { it != book.tags.joinToString(", ") },
     )
@@ -127,23 +116,7 @@ internal fun QuickEditSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = seriesName,
-                    onValueChange = { seriesName = it },
-                    label = { Text("Series") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = seriesPosition,
-                    onValueChange = { seriesPosition = it },
-                    label = { Text("#") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.width(88.dp),
-                )
-            }
+            SeriesFields(series, onChange = { series = it }, enabled = !isSaving)
             OutlinedTextField(
                 value = publicationDate,
                 onValueChange = { publicationDate = it },
@@ -176,7 +149,7 @@ internal fun QuickEditSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (errorField == null) {
+            if (errorField == null || errorField == "series") {
                 errorMessage?.let {
                     Text(
                         it,

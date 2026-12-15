@@ -201,6 +201,13 @@ class StorytellerBridgeClient(context: Context) {
         }
     }
 
+    suspend fun readerPreferences(dark: Boolean, command: String, value: Double, text: String): ReaderState {
+        val json = AndroidBridgeCallbacks.requestPayload { requestID ->
+            StorytellerAndroidBridge.readerPreferencesJSON(requestID, dark, command, value, text)
+        }
+        return withContext(Dispatchers.Default) { parseReaderState(json) }
+    }
+
     suspend fun appSettings(): AppSettings {
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.appSettingsJSON(requestID)
@@ -213,6 +220,12 @@ class StorytellerBridgeClient(context: Context) {
         metadataRefreshIntervalSeconds: Double? = null,
         autoSyncToNewerServerPosition: Boolean? = null,
         liveReadingSyncEnabled: Boolean? = null,
+        automaticRewindEnabled: Boolean? = null,
+        automaticRewindAfterInterruption: Double? = null,
+        automaticRewindAfterBreak: Double? = null,
+        tapToPlayPreferredPlayer: Boolean? = null,
+        preferAudioOverEbook: Boolean? = null,
+        accentColorHex: String? = null,
         colorMode: String? = null,
         colorIntensity: Double? = null,
         doubleCoverAlignment: String? = null,
@@ -222,7 +235,13 @@ class StorytellerBridgeClient(context: Context) {
             progressSyncIntervalSeconds?.let { put("progressSyncIntervalSeconds", it) }
             metadataRefreshIntervalSeconds?.let { put("metadataRefreshIntervalSeconds", it) }
             autoSyncToNewerServerPosition?.let { put("autoSyncToNewerServerPosition", it) }
+            automaticRewindEnabled?.let { put("automaticRewindEnabled", it) }
+            automaticRewindAfterInterruption?.let { put("automaticRewindAfterInterruption", it) }
+            automaticRewindAfterBreak?.let { put("automaticRewindAfterBreak", it) }
             liveReadingSyncEnabled?.let { put("liveReadingSyncEnabled", it) }
+            tapToPlayPreferredPlayer?.let { put("tapToPlayPreferredPlayer", it) }
+            preferAudioOverEbook?.let { put("preferAudioOverEbook", it) }
+            accentColorHex?.let { put("accentColorHex", it) }
             colorMode?.let { put("colorMode", it) }
             colorIntensity?.let { put("colorIntensity", it) }
             doubleCoverAlignment?.let { put("doubleCoverAlignment", it) }
@@ -243,7 +262,13 @@ class StorytellerBridgeClient(context: Context) {
                 300.0,
             ),
             autoSyncToNewerServerPosition = obj.optBoolean("autoSyncToNewerServerPosition"),
+            automaticRewindEnabled = obj.optBoolean("automaticRewindEnabled", true),
+            automaticRewindAfterInterruption = obj.optDouble("automaticRewindAfterInterruption", 3.0),
+            automaticRewindAfterBreak = obj.optDouble("automaticRewindAfterBreak", 10.0),
             liveReadingSyncEnabled = obj.optBoolean("liveReadingSyncEnabled"),
+            tapToPlayPreferredPlayer = obj.optBoolean("tapToPlayPreferredPlayer"),
+            preferAudioOverEbook = obj.optBoolean("preferAudioOverEbook"),
+            accentColorHex = obj.optString("accentColorHex", "#EB722F"),
             colorMode = obj.optString("colorMode", "full"),
             colorIntensity = obj.optDouble("colorIntensity", 0.65),
             doubleCoverAlignment = obj.optString("doubleCoverAlignment", "auto"),
@@ -554,6 +579,7 @@ class StorytellerBridgeClient(context: Context) {
             chapterFraction = obj.optionalDouble("chapterFraction"),
             chapterCurrentPage = obj.optionalInt("chapterCurrentPage"),
             chapterTotalPages = obj.optionalInt("chapterTotalPages"),
+            scrollingPageText = obj.optionalString("scrollingPageText"),
             isPlaying = obj.optBoolean("isPlaying"),
             playbackRate = obj.optDouble("playbackRate", 1.0),
             volume = obj.optDouble("volume", 1.0),
@@ -567,6 +593,9 @@ class StorytellerBridgeClient(context: Context) {
             sleepTimerEndOfChapter = obj.optBoolean("sleepTimerEndOfChapter"),
             overlayToggleCount = obj.optInt("overlayToggleCount"),
             keepScreenOn = obj.optBoolean("keepScreenOn"),
+            isBookmarked = obj.optBoolean("isBookmarked"),
+            canSnapBack = obj.optBoolean("canSnapBack"),
+            freeBrowseIndicatorActive = obj.optBoolean("freeBrowseIndicatorActive"),
             backgroundColor = obj.optString("backgroundColor").takeIf { it.isNotEmpty() },
             foregroundColor = obj.optString("foregroundColor").takeIf { it.isNotEmpty() },
             activeThemeId = obj.optString("activeThemeId").takeIf { it.isNotEmpty() },
@@ -741,7 +770,7 @@ class StorytellerBridgeClient(context: Context) {
                         userHighlightColors = parseStringList(theme.optJSONArray("userHighlightColors")),
                         userHighlightLabels = parseStringList(theme.optJSONArray("userHighlightLabels")),
                         customCSS = theme.optionalString("customCSS"),
-                        readaloudHighlightFade = theme.optDouble("readaloudHighlightFade", 0.0),
+                        readaloudHighlightFade = theme.optDouble("readaloudHighlightFade", 0.75),
                         coverStrengthBackground =
                             theme.optDouble("coverStrengthBackground", 0.2),
                         coverStrengthForeground =
@@ -1257,8 +1286,18 @@ class StorytellerBridgeClient(context: Context) {
             fields.description?.let { put("description", it) }
             fields.authors?.let { put("authors", it) }
             fields.narrators?.let { put("narrators", it) }
-            fields.seriesName?.let { put("seriesName", it) }
-            fields.seriesPosition?.let { put("seriesPosition", it) }
+            fields.series?.let { series ->
+                put("series", JSONArray().apply {
+                    series.forEach { entry ->
+                        put(JSONObject().apply {
+                            put("uuid", entry.uuid ?: JSONObject.NULL)
+                            put("name", entry.name)
+                            put("position", entry.position)
+                            put("featured", entry.featured)
+                        })
+                    }
+                })
+            }
             fields.publicationDate?.let { put("publicationDate", it) }
             fields.tags?.let { put("tags", it) }
         }.toString()
@@ -1426,6 +1465,13 @@ class StorytellerBridgeClient(context: Context) {
         return withContext(Dispatchers.Default) { parseRatingSaveResult(json) }
     }
 
+    suspend fun staticShelfRequest(payload: JSONObject): JSONObject {
+        val json = AndroidBridgeCallbacks.requestPayload { requestID ->
+            StorytellerAndroidBridge.staticShelfRequestJSON(requestID, payload.toString())
+        }
+        return JSONObject(json)
+    }
+
     suspend fun bulkActionOptions(books: List<Book>): BulkActionOptions {
         val ids = bookIDsJson(books)
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
@@ -1481,6 +1527,7 @@ class StorytellerBridgeClient(context: Context) {
                 NamedUuid(
                     uuid = item.optionalString("uuid"),
                     name = item.getString("name"),
+                    label = item.optionalString("label"),
                 )
             }
         }
@@ -1585,6 +1632,8 @@ class StorytellerBridgeClient(context: Context) {
                         dev.smoores.storyteller.model.BookSeries(
                             name = value.getString("name"),
                             position = value.optionalDouble("position"),
+                            uuid = value.optionalString("uuid"),
+                            featured = value.optBoolean("featured"),
                         )
                     }
                 },
@@ -1597,6 +1646,14 @@ class StorytellerBridgeClient(context: Context) {
                 createdAtDisplay = item.optString("createdAtDisplay"),
                 updatedAtDisplay = item.optString("updatedAtDisplay"),
                 rating = item.optionalDouble("rating"),
+                communityRatings = item.optJSONArray("communityRatings")?.let { ratings ->
+                    List(ratings.length()) { index ->
+                        val entry = ratings.getJSONObject(index)
+                        dev.smoores.storyteller.model.CommunityRating(
+                            entry.getString("sourceName"), entry.getString("value"), entry.optionalString("url"),
+                        )
+                    }
+                } ?: emptyList(),
                 progress = item.optDouble("progress", 0.0),
                 pageCount = item.takeUnless { it.isNull("pageCount") }?.optInt("pageCount"),
                 durationDisplay = item.optString("durationDisplay"),
@@ -1611,6 +1668,8 @@ class StorytellerBridgeClient(context: Context) {
                 sortPublicationDate = item.optString("sortPublicationDate"),
                 publicationYear = item.optString("publicationYear"),
                 status = item.optionalString("status"),
+                statusLabel = item.optionalString("statusLabel"),
+                statusUUID = item.optionalString("statusUUID"),
                 fileSizeBytes = item.optLong("fileSizeBytes", 0L),
                 coverVersion = item.optString("coverVersion"),
                 media = List(mediaItems.length()) { mediaIndex ->

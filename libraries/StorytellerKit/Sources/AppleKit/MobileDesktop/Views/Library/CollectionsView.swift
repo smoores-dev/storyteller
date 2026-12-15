@@ -25,6 +25,7 @@ struct CollectionsView: View {
     #endif
     @Environment(MediaViewModel.self) private var mediaViewModel
     @State private var navigationPath = NavigationPath()
+    @State private var selectedSourceID: BookSourceID?
     @AppStorage("viewLayout.collections") private var layoutStyleRaw: String = CategoryLayoutStyle
         .fan.rawValue
     @AppStorage("coverPref.collections") private var coverPrefRaw: String = CoverPreference
@@ -58,16 +59,20 @@ struct CollectionsView: View {
     #endif
 
     private var categoryGroups: [CategoryGroup] {
-        let groups = mediaViewModel.booksByCollection(for: mediaKind)
+        let groups = mediaViewModel.booksByCollection(for: mediaKind).compactMap { group -> (collection: BookCollectionSummary?, books: [BookMetadata])? in
+            let books = group.books.filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
+            return books.isEmpty ? nil : (group.collection, books)
+        }
         let filtered = filterGroups(groups)
-        return filtered.map { group in
+        return filtered.compactMap { group in
+            guard let sourceID = group.books.first?.sourceID else { return nil }
             let name = group.collection?.name ?? "Unknown Collection"
+            let id = group.collection?.libraryID(sourceID: sourceID) ?? name
             return CategoryGroup(
-                id: name,
+                id: id,
                 name: name,
                 books: group.books,
-                pinId: group.collection?.name != nil
-                    ? SidebarPinHelper.pinId(forCollection: name) : nil,
+                pinId: SidebarPinHelper.pinId(forCollection: id),
             )
         }
     }
@@ -92,11 +97,27 @@ struct CollectionsView: View {
     }
 
     var body: some View {
+        Group {
+            #if os(macOS)
+            macOSBody
+            #else
+            iOSBody
+            #endif
+        }
         #if os(macOS)
-        macOSBody
-        #else
-        iOSBody
+        .environment(\.compactLibraryControls, true)
         #endif
+        .onChange(of: selectedSourceID) {
+            navigationPath = NavigationPath()
+            #if os(macOS)
+            selectedGroupId = nil
+            #endif
+        }
+    }
+
+    private var sourceFilter: some View {
+        LibrarySourceFilterMenu(sources: mediaViewModel.bookSources.filter { $0.kind == .storyteller },
+            selectedSourceID: $selectedSourceID, allSourcesLabel: "All Servers")
     }
 
     private func handleNavigation(_ group: CategoryGroup, _ book: BookMetadata?) {
@@ -210,7 +231,7 @@ extension CollectionsView {
 
     private var headerView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Server Collections").font(.storytellerTitle(size: 32))
+            Text("Collections").font(.storytellerTitle(size: 32))
             HStack {
                 CategoryViewOptionsMenu(
                     layoutStyle: Binding(
@@ -223,6 +244,7 @@ extension CollectionsView {
                     ),
                     showBookCountBadge: $showBookCountBadge,
                 )
+                sourceFilter
                 Spacer()
             }.font(.callout)
         }
@@ -268,6 +290,7 @@ extension CollectionsView {
                                     minimumTileWidth: 50,
                                     initialNarrationFilterOption: .both,
                                     scrollPosition: nil,
+                                    sourceFilterID: selectedSourceID,
                                 )
                             },
                             toolbarContent: {
@@ -282,6 +305,7 @@ extension CollectionsView {
                                     ),
                                     showBookCountBadge: $showBookCountBadge,
                                 )
+                                sourceFilter
                             },
                             contextMenuBuilder: categoryContextMenu,
                         )
@@ -336,7 +360,7 @@ extension CollectionsView {
 
     private var headerView: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Server Collections").font(.storytellerTitle(size: 32))
+            Text("Collections").font(.storytellerTitle(size: 32))
             stickyHeaderView
         }
     }
@@ -352,6 +376,7 @@ extension CollectionsView {
                 ),
                 showBookCountBadge: $showBookCountBadge,
             )
+            sourceFilter
             Spacer()
         }.font(.callout)
     }
@@ -373,7 +398,8 @@ extension CollectionsView {
         let groups = mediaViewModel.booksByCollection(for: mediaKind)
         for group in groups {
             if let collection = group.collection,
-                collection.uuid == identifier || collection.name == identifier
+                let sourceID = group.books.first?.sourceID,
+                collection.libraryID(sourceID: sourceID) == identifier
             {
                 return collection.name
             }
@@ -400,6 +426,7 @@ extension CollectionsView {
             initialNarrationFilterOption: .both,
             scrollPosition: nil,
             initialSelectedItem: initialSelectedItem,
+            sourceFilterID: selectedSourceID,
         ).navigationTitle(collectionName)
         #else
         MediaGridView(
@@ -414,6 +441,7 @@ extension CollectionsView {
             initialNarrationFilterOption: .both,
             scrollPosition: nil,
             initialSelectedItem: initialSelectedItem,
+            sourceFilterID: selectedSourceID,
         ).navigationTitle(collectionName)
         #endif
     }
@@ -436,6 +464,7 @@ extension CollectionsView {
             initialNarrationFilterOption: .both,
             scrollPosition: nil,
             initialSelectedItem: initialSelectedItem,
+            sourceFilterID: selectedSourceID,
         ).navigationTitle(seriesName)
         #else
         MediaGridView(
@@ -455,6 +484,7 @@ extension CollectionsView {
             initialNarrationFilterOption: .both,
             scrollPosition: nil,
             initialSelectedItem: initialSelectedItem,
+            sourceFilterID: selectedSourceID,
         ).navigationTitle(seriesName)
         #endif
     }

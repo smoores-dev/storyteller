@@ -162,6 +162,10 @@ public struct BookSeries: Codable, Sendable, Hashable {
         return featured == 1
     }
 
+    public static func featuredFirst(_ series: [BookSeries]) -> [BookSeries] {
+        series.filter { $0.isFeatured } + series.filter { !$0.isFeatured }
+    }
+
     public var formattedPosition: String? {
         guard let position else { return nil }
         if position.truncatingRemainder(dividingBy: 1) == 0 {
@@ -189,6 +193,10 @@ public struct BookTag: Codable, Sendable, Hashable {
 }
 
 public struct BookCollectionSummary: Codable, Sendable, Hashable {
+    public func libraryID(sourceID: BookSourceID) -> String {
+        "\(sourceID)/\(uuid ?? name)"
+    }
+
     public let uuid: String?
     public let name: String
     public let description: String?
@@ -416,6 +424,9 @@ public struct BookReadaloud: Codable, Sendable, Hashable {
 public struct BookStatus: Codable, Sendable, Hashable {
     public let uuid: String?
     public let name: String
+    public let label: String?
+
+    public var displayLabel: String { label ?? name }
     public let isDefault: Bool?
     public let createdAt: String?
     public let updatedAt: String?
@@ -423,12 +434,14 @@ public struct BookStatus: Codable, Sendable, Hashable {
     public init(
         uuid: String?,
         name: String,
+        label: String? = nil,
         isDefault: Bool? = nil,
         createdAt: String? = nil,
         updatedAt: String? = nil,
     ) {
         self.uuid = uuid
         self.name = name
+        self.label = label
         self.isDefault = isDefault
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -438,6 +451,7 @@ public struct BookStatus: Codable, Sendable, Hashable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         uuid = container.decodeLenient(String.self, forKey: .uuid)
         name = (try? container.decode(String.self, forKey: .name)) ?? ""
+        label = container.decodeLenient(String.self, forKey: .label)
         createdAt = container.decodeLenient(String.self, forKey: .createdAt)
         updatedAt = container.decodeLenient(String.self, forKey: .updatedAt)
         isDefault = container.decodeLenientIntAsBool(forKey: .isDefault)
@@ -762,7 +776,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
     public let readaloud: BookReadaloud?
     public let status: BookStatus?
     public let position: BookReadingPosition?
-    public let rating: Double?
+    @LenientlyDecoded public var rating: Double?
     public var pageCount: Int? = nil
     public var duration: Double? = nil
     public var alignedAt: String? = nil
@@ -771,6 +785,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
     public var source: String? = nil
     public var alignmentSummary: AlignmentSummary? = nil
     public var identifiers: [BookIdentifier]? = nil
+    @LenientlyDecoded public var externalData: [CommunityRating]?
 
     public var uuid: String { id.uuid }
     public var sourceID: BookSourceID { id.sourceID }
@@ -804,6 +819,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
         source: String? = nil,
         alignmentSummary: AlignmentSummary? = nil,
         identifiers: [BookIdentifier]? = nil,
+        externalData: [CommunityRating]? = nil,
     ) {
         self.id = bookID
         self.title = title
@@ -833,6 +849,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
         self.source = source
         self.alignmentSummary = alignmentSummary
         self.identifiers = identifiers
+        self.externalData = externalData
     }
 
     public var hasAudioNarration: Bool {
@@ -1045,7 +1062,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
             return BookDisplayIdentifier(
                 identifier: entry.identifier,
                 url: entry.identifier.resolvedURL(
-                    audiobookScoped: entry.isAudiobook, hardcoverSlug: slug),
+                    audiobookScoped: entry.isAudiobook, hardcoverSlug: slug, bookTitle: title),
                 audiobookScoped: entry.isAudiobook,
             )
         }

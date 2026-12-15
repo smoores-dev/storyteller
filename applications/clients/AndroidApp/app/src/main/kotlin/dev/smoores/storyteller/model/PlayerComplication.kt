@@ -27,6 +27,9 @@ enum class PlayerComplication(val rawValue: String) {
     STAT_BATTERY("statBattery"),
     CHAPTERS("chapters"),
     BOOKMARKS("bookmarks"),
+    BOOKMARK_TOGGLE("bookmarkToggle"),
+    READER_THEME("readerTheme"),
+    KEEP_AWAKE("keepAwake"),
     READING_TIMELINE("readingTimeline"),
     IMAGE_GALLERY("imageGallery"),
     SEARCH("search"),
@@ -75,8 +78,11 @@ enum class PlayerComplication(val rawValue: String) {
             STAT_SESSION_TIME -> "Session Time"
             STAT_CLOCK -> "Clock"
             STAT_BATTERY -> "Battery"
-            CHAPTERS -> "Chapters"
-            BOOKMARKS -> "Bookmarks"
+            CHAPTERS -> "Table of Contents"
+            BOOKMARKS -> "Annotations"
+            BOOKMARK_TOGGLE -> "Bookmark"
+            READER_THEME -> "Reader Theme"
+            KEEP_AWAKE -> "Keep Awake"
             READING_TIMELINE -> "Reading Timeline"
             IMAGE_GALLERY -> "Images"
             SEARCH -> "Search"
@@ -86,7 +92,7 @@ enum class PlayerComplication(val rawValue: String) {
             TITLE_BLOCK -> "Title Block"
             MIRROR -> "Swap Hands"
             SCROLL_MODE -> "Page/Scroll"
-            FREE_BROWSE_LOCK -> "Free Browse Lock"
+            FREE_BROWSE_LOCK -> "Free Browse"
             ORIENTATION_LOCK -> "Orientation Lock"
         }
 
@@ -218,7 +224,7 @@ data class SlotRef(
 
 // Kotlin mirror of SlotLayout in ComplicationPickerSheet.swift.
 object SlotLayout {
-    fun slotCount(region: SlotRegion): Int = when (region) {
+    fun slotCount(region: SlotRegion): Int? = when (region) {
         SlotRegion.MINI_CONTENT_ROW -> 5
         SlotRegion.MINI_STAT_BAND -> 4
         SlotRegion.MINI_SCRUB_ROW -> 4
@@ -226,7 +232,7 @@ object SlotLayout {
         SlotRegion.DOCK_LEADING -> 2
         SlotRegion.DOCK_TRAILING -> 2
         SlotRegion.DOCK_CENTER -> 3
-        SlotRegion.MENU_BAR -> 6
+        SlotRegion.MENU_BAR -> null
         SlotRegion.FULL_PLAYER_STATS -> 6
         SlotRegion.FULL_PLAYER_CONTROLS -> 6
     }
@@ -280,6 +286,9 @@ object SlotLayout {
         return listOf(
             PlayerComplication.CHAPTERS,
             PlayerComplication.BOOKMARKS,
+            PlayerComplication.BOOKMARK_TOGGLE,
+            PlayerComplication.READER_THEME,
+            PlayerComplication.KEEP_AWAKE,
             PlayerComplication.READING_TIMELINE,
             PlayerComplication.IMAGE_GALLERY,
             PlayerComplication.SEARCH,
@@ -332,7 +341,7 @@ object SlotLayout {
         slots: List<PlayerComplication>,
         region: SlotRegion,
     ): List<PlayerComplication> {
-        val count = slotCount(region)
+        val count = slotCount(region) ?: return slots
         val result = slots.take(count).toMutableList()
         while (result.size < count) result.add(PlayerComplication.NONE)
         return result
@@ -715,4 +724,14 @@ fun customizationUpdateJson(
     menuBar?.let { put("menuBar", it.toJson()) }
     fullPlayer?.let { put("fullPlayer", it.toJson()) }
     playbackModes?.let { put("playbackModes", it.toJson()) }
+}.toString()
+
+fun readaloudModesUpdateJson(
+    visibility: String = PlaybackModes().readaloudHighlightVisibility,
+    doubleTap: String = PlaybackModes().doubleTapPlay,
+): String = JSONObject().apply {
+    put("playbackModes", JSONObject().apply {
+        put("readaloudHighlightVisibility", visibility)
+        put("doubleTapPlay", doubleTap)
+    })
 }.toString()

@@ -49,6 +49,7 @@ struct DebouncedSearchField: View {
             localText = searchText
             takeFocusIfRequested()
         }
+        .onDisappear { debounceTask?.cancel() }
         .onChange(of: searchText) { _, newValue in
             if newValue.isEmpty && !localText.isEmpty {
                 localText = ""

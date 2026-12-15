@@ -3,7 +3,7 @@ import Foundation
 package struct StorytellerBookMetadataPayload: Codable, Sendable {
     /// The signed-in user's row from the server's `userBookRating` table.
     struct UserRatingRelation: Codable, Sendable, Hashable {
-        let rating: Double?
+        @LenientlyDecoded var rating: Double?
     }
 
     let uuid: String
@@ -25,7 +25,7 @@ package struct StorytellerBookMetadataPayload: Codable, Sendable {
     let readaloud: BookReadaloud?
     let status: BookStatus?
     let position: BookReadingPosition?
-    let userBookRating: UserRatingRelation?
+    @LenientlyDecoded var userBookRating: UserRatingRelation?
     let pageCount: Int?
     let duration: Double?
     let alignedAt: String?
@@ -33,6 +33,7 @@ package struct StorytellerBookMetadataPayload: Codable, Sendable {
     let alignedWith: String?
     let source: String?
     @LenientlyDecoded var alignmentSummary: AlignmentSummary?
+    @LenientlyDecoded var externalData: [CommunityRating]?
     @LenientlyDecoded var identifiers: [BookIdentifier]?
 
     package init(book: BookMetadata) {
@@ -64,6 +65,7 @@ package struct StorytellerBookMetadataPayload: Codable, Sendable {
         source = book.source
         alignmentSummary = book.alignmentSummary
         identifiers = book.identifiers
+        externalData = book.externalData
     }
 
     func scoped(to sourceID: BookSourceID) -> BookMetadata {
@@ -96,6 +98,7 @@ package struct StorytellerBookMetadataPayload: Codable, Sendable {
             source: source,
             alignmentSummary: alignmentSummary,
             identifiers: identifiers,
+            externalData: externalData,
         )
     }
 }

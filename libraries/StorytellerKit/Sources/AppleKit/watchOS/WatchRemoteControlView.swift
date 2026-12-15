@@ -157,7 +157,7 @@ private struct RemoteControlsPage: View {
             Button {
                 viewModel.sendPlaybackCommand(.togglePlayPause)
             } label: {
-                Image(systemName: state.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: state.isPlaying ? "pause.circle" : "play.circle")
                     .font(.system(size: 26))
             }
             .buttonStyle(.plain)

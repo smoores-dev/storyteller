@@ -3,7 +3,6 @@ package dev.smoores.storyteller.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
@@ -48,6 +48,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -266,19 +267,16 @@ internal fun ManageThemesContent(
 
     editorRequest?.let { request ->
         ThemeEditorDialog(
+            themes = themes,
             initial = request.theme,
             existingId = request.existingId,
             onSave = { json ->
                 onSaveTheme(json)
                 editorRequest = null
             },
-            onDelete = if (request.existingId != null && !request.theme.isBuiltIn) {
-                {
-                    editorRequest = null
-                    confirmDelete = themes.firstOrNull { it.id == request.existingId }
-                }
-            } else {
-                null
+            onDelete = { selected ->
+                editorRequest = null
+                confirmDelete = selected
             },
             onDismiss = { editorRequest = null },
         )
@@ -603,16 +601,48 @@ private fun DrawScope.drawRangeHighlight(
 
 @Composable
 internal fun ThemeEditorDialog(
+    themes: List<ReaderTheme>,
     initial: ReaderTheme,
     existingId: String?,
     onSave: (String) -> Unit,
-    onDelete: (() -> Unit)?,
+    onDelete: ((ReaderTheme) -> Unit)?,
     onDismiss: () -> Unit,
     // 0 Theme, 1 Readaloud, 2 Highlights, 3 Advanced; mirrors ThemeEditorTab.
     initialTab: Int = 0,
 ) {
+    var tab by remember { mutableIntStateOf(initialTab) }
+    var selected by remember { mutableStateOf(ThemeEditorRequest(initial, existingId)) }
+    key(selected.existingId) {
+        ThemeEditorContent(
+            initial = selected.theme,
+            existingId = selected.existingId,
+            themes = themes,
+            tab = tab,
+            onTabChange = { tab = it },
+            onSwitch = { selected = ThemeEditorRequest(it, it.id) },
+            onSave = onSave,
+            onDelete = onDelete,
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun ThemeEditorContent(
+    initial: ReaderTheme,
+    existingId: String?,
+    themes: List<ReaderTheme>,
+    tab: Int,
+    onTabChange: (Int) -> Unit,
+    onSwitch: (ReaderTheme) -> Unit,
+    onSave: (String) -> Unit,
+    onDelete: ((ReaderTheme) -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<ReaderTheme?>(null) }
     val isBuiltInEdit = initial.isBuiltIn && existingId != null
-    val isDarkTheme = isSystemInDarkTheme()
+    val isDarkTheme = LocalAppDark.current
     val initialDark =
         initial.appearance == "dark" || (initial.appearance == "any" && isDarkTheme)
     var name by remember { mutableStateOf(initial.name) }
@@ -643,7 +673,6 @@ internal fun ThemeEditorDialog(
         mutableStateOf(List(6) { initial.userHighlightLabels.getOrElse(it) { "" } })
     }
     var customCSS by remember { mutableStateOf(initial.customCSS.orEmpty()) }
-    var tab by remember { mutableIntStateOf(initialTab) }
     var previewUserIndex by remember { mutableIntStateOf(0) }
     val editorDark = appearance == "dark" || (appearance == "any" && isDarkTheme)
 
@@ -652,6 +681,43 @@ internal fun ThemeEditorDialog(
         (isCoverValue(foreground) || parseHexColor(foreground) != null) &&
         (isCoverValue(highlight) || parseHexColor(highlight) != null) &&
         userColors.all { parseHexColor(it) != null }
+
+    fun draftJson() = JSONObject().apply {
+        existingId?.let { put("id", it) }
+        put("name", if (isBuiltInEdit) initial.name else name.trim())
+        put(
+            "appearance",
+            if (isBuiltInEdit) initial.appearance else appearance,
+        )
+        put("backgroundColor", background.trim())
+        put("foregroundColor", foreground.trim())
+        put("highlightColor", highlight.trim())
+        put("highlightThickness", highlightThickness)
+        put("readaloudHighlightMode", readaloudMode)
+        put("userHighlightMode", userMode)
+        put("userHighlightColors", JSONArray(userColors.map { it.trim() }))
+        put("userHighlightLabels", JSONArray(userLabels))
+        put("customCSS", customCSS.trim())
+        put("readaloudHighlightFade", readaloudFade)
+        put("coverStrengthBackground", coverStrengthBackground)
+        put("coverStrengthForeground", coverStrengthForeground)
+        put("coverStrengthHighlight", coverStrengthHighlight)
+        put("readaloudTextItalic", readaloudItalic)
+        put("readaloudTextBold", readaloudBold)
+        put("readaloudUnderlineStyle", readaloudUnderlineStyle)
+    }.toString()
+    val originalJson = remember { draftJson() }
+
+    pending?.let { next ->
+        AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Discard changes to ${initial.name}?") },
+            confirmButton = {
+                TextButton(onClick = { onSwitch(next) }) { Text("Discard and Switch") }
+            },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } },
+        )
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -667,46 +733,37 @@ internal fun ThemeEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismiss) { Text("Cancel") }
-                    Text(
-                        when {
-                            isBuiltInEdit -> initial.name
-                            existingId == null -> "New Theme"
-                            else -> "Edit Theme"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = { menuOpen = true }) {
+                            Text(
+                                if (existingId == null) "New Theme" else initial.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f, fill = false),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Switch theme")
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            themes.forEach { theme ->
+                                DropdownMenuItem(
+                                    text = { Text(theme.name) },
+                                    enabled = theme.id != existingId,
+                                    onClick = {
+                                        menuOpen = false
+                                        if (existingId == null || draftJson() != originalJson) {
+                                            pending = theme
+                                        } else {
+                                            onSwitch(theme)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
                     TextButton(
                         enabled = valid,
-                        onClick = {
-                            val json = JSONObject().apply {
-                                existingId?.let { put("id", it) }
-                                put("name", if (isBuiltInEdit) initial.name else name.trim())
-                                put(
-                                    "appearance",
-                                    if (isBuiltInEdit) initial.appearance else appearance,
-                                )
-                                put("backgroundColor", background.trim())
-                                put("foregroundColor", foreground.trim())
-                                put("highlightColor", highlight.trim())
-                                put("highlightThickness", highlightThickness)
-                                put("readaloudHighlightMode", readaloudMode)
-                                put("userHighlightMode", userMode)
-                                put("userHighlightColors", JSONArray(userColors.map { it.trim() }))
-                                put("userHighlightLabels", JSONArray(userLabels))
-                                put("customCSS", customCSS.trim())
-                                put("readaloudHighlightFade", readaloudFade)
-                                put("coverStrengthBackground", coverStrengthBackground)
-                                put("coverStrengthForeground", coverStrengthForeground)
-                                put("coverStrengthHighlight", coverStrengthHighlight)
-                                put("readaloudTextItalic", readaloudItalic)
-                                put("readaloudTextBold", readaloudBold)
-                                put("readaloudUnderlineStyle", readaloudUnderlineStyle)
-                            }.toString()
-                            onSave(json)
-                        },
+                        onClick = { onSave(draftJson()) },
                     ) {
                         Text("Save")
                     }
@@ -730,7 +787,7 @@ internal fun ThemeEditorDialog(
                         .forEachIndexed { index, label ->
                             Tab(
                                 selected = tab == index,
-                                onClick = { tab = index },
+                                onClick = { onTabChange(index) },
                                 text = { Text(label, maxLines = 1) },
                             )
                         }
@@ -786,9 +843,9 @@ internal fun ThemeEditorDialog(
                                 role = "foreground",
                                 dark = editorDark,
                             )
-                            if (onDelete != null) {
+                            if (onDelete != null && existingId != null && !isBuiltInEdit) {
                                 Spacer(modifier = Modifier.padding(top = 8.dp))
-                                TextButton(onClick = onDelete) {
+                                TextButton(onClick = { onDelete(initial) }) {
                                     Text("Delete Theme", color = MaterialTheme.colorScheme.error)
                                 }
                             }

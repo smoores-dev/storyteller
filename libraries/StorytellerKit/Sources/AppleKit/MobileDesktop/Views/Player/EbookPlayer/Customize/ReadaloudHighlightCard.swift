@@ -38,8 +38,6 @@ struct ReadaloudHighlightCard: View {
                     }
                     playbackSection
                         .listRowBackground(paletteRowBackground)
-                    rewindSection
-                        .listRowBackground(paletteRowBackground)
                 }
             }
         }
@@ -79,11 +77,7 @@ struct ReadaloudHighlightCard: View {
         settingsVM.readaloudDimAmount = kDefaultReadaloudDimAmount
         settingsVM.readaloudHighlightVisibility = kDefaultReadaloudHighlightVisibility
         settingsVM.doubleTapPlay = kDefaultDoubleTapPlay
-        settingsVM.freeBrowseMode = kDefaultFreeBrowseMode
         settingsVM.defaultPlaybackSpeed = kDefaultPlaybackSpeed
-        settingsVM.automaticRewindEnabled = kDefaultAutomaticRewindEnabled
-        settingsVM.automaticRewindAfterInterruption = kDefaultAutomaticRewindAfterInterruption
-        settingsVM.automaticRewindAfterBreak = kDefaultAutomaticRewindAfterBreak
         settingsVM.save()
     }
 
@@ -233,27 +227,7 @@ struct ReadaloudHighlightCard: View {
                     },
                 )
 
-                segmentedRow(
-                    caption: "Free Browse",
-                    selection: setting(
-                        get: { settingsVM.freeBrowseMode },
-                        set: { settingsVM.freeBrowseMode = $0 },
-                    ),
-                    options: [
-                        ("Never", "never"), ("Paused", "paused"),
-                    ],
-                    description: { value in
-                        switch value {
-                            case "paused":
-                                return "While paused, page turns leave the playhead behind."
-                            case "always":
-                                return "Page turns never move the playhead; audio plays on. "
-                                    + "Set by the Free Browse Lock complication."
-                            default:
-                                return "Page turns move the playhead with you."
-                        }
-                    },
-                )
+
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -276,53 +250,6 @@ struct ReadaloudHighlightCard: View {
         }
     }
 
-    private var rewindSection: some View {
-        Section {
-            Toggle(
-                isOn: setting(
-                    get: { settingsVM.automaticRewindEnabled },
-                    set: { settingsVM.automaticRewindEnabled = $0 },
-                )
-            ) {
-                Label("Automatic Rewind", systemImage: "gobackward")
-            }
-
-            if settingsVM.automaticRewindEnabled {
-                rewindSlider(
-                    caption: "After Interruption",
-                    value: setting(
-                        get: { settingsVM.automaticRewindAfterInterruption },
-                        set: { settingsVM.automaticRewindAfterInterruption = $0 },
-                    ),
-                )
-                rewindSlider(
-                    caption: "After Long Break",
-                    value: setting(
-                        get: { settingsVM.automaticRewindAfterBreak },
-                        set: { settingsVM.automaticRewindAfterBreak = $0 },
-                    ),
-                )
-            }
-        } header: {
-            Text("Automatic Rewind")
-        } footer: {
-            Text(
-                "Resuming steps back a few seconds. A pause longer than five "
-                    + "minutes counts as a break; shorter pauses and interruptions "
-                    + "(calls, navigation, voice assistants) use the other amount. "
-                    + "Applies to readaloud and audiobooks, including CarPlay."
-            )
-        }
-    }
-
-    private func rewindSlider(caption: String, value: Binding<Double>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(caption): \(Int(value.wrappedValue.rounded()))s")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Slider(value: value, in: 0...30, step: 1)
-        }
-    }
 }
 
 /// Animated sample paragraph rendering the current readaloud settings: the
@@ -374,7 +301,7 @@ private struct ReadaloudPreviewPane: View {
             Button {
                 isPlaying.toggle()
             } label: {
-                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                Image(systemName: isPlaying ? "pause.circle" : "play.circle")
                     .font(.title2)
                     .foregroundStyle(Color.accentColor)
                     .background(Circle().fill(pageBackground))

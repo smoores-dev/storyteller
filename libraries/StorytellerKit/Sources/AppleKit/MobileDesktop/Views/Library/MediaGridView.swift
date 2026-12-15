@@ -94,6 +94,7 @@ struct MediaGridView: View {
     private let scrollPosition: Binding<BookMetadata.ID?>?
     private let initialSelectedItem: BookMetadata?
     let filteredItems: [BookMetadata]?
+    let preserveFilteredOrder: Bool
     let showAddBookButton: Bool
     let addBookSourceID: BookSourceID?
     let sourceFilterKind: BookSourceKind?
@@ -332,6 +333,7 @@ struct MediaGridView: View {
         scrollPosition: Binding<BookMetadata.ID?>? = nil,
         initialSelectedItem: BookMetadata? = nil,
         filteredItems: [BookMetadata]? = nil,
+        preserveFilteredOrder: Bool = false,
         showAddBookButton: Bool = false,
         addBookSourceID: BookSourceID? = nil,
         sourceFilterID: BookSourceID? = nil,
@@ -453,6 +455,7 @@ struct MediaGridView: View {
         #endif
         self.initialSelectedItem = initialSelectedItem
         self.filteredItems = filteredItems
+        self.preserveFilteredOrder = preserveFilteredOrder
         self.showAddBookButton = showAddBookButton
         self.addBookSourceID = addBookSourceID
         self.sourceFilterKind = sourceFilterKind
@@ -848,7 +851,7 @@ struct MediaGridView: View {
                         set: { bulkSelection.selectedIDs = $0 },
                     ),
                     columnCustomization: $columnCustomization,
-                    sortOrder: $tableSortOrder,
+                    sortOrder: preserveFilteredOrder ? .constant([]) : $tableSortOrder,
                     creatorSortRoleCode: $creatorSortRoleCode,
                     enabledCreatorRoles: enabledCreatorRoles,
                     onSelect: { selectItem($0) },
@@ -962,7 +965,7 @@ struct MediaGridView: View {
 
     private func updateTableSortedItems(forceResort: Bool = false) {
         let started = CFAbsoluteTimeGetCurrent()
-        guard let comparator = tableSortOrder.first else {
+        guard !preserveFilteredOrder, let comparator = tableSortOrder.first else {
             tableSortedItems = cachedDisplayItems
             lastSortKeyPath = nil
             return
@@ -1171,6 +1174,7 @@ struct MediaGridView: View {
             filtersSummaryText: cachedFiltersSummary,
             searchScopeTitle: title,
             showLayoutOption: true,
+            showSortOption: !preserveFilteredOrder,
             onAddBook: addBookAction,
             isSelectModeActive: bulkSelection.isSelecting,
             onToggleSelectMode: layoutStyle == .table
@@ -1894,6 +1898,7 @@ struct MediaGridView: View {
             searchText: searchText,
             sortOption: selectedSortOption,
             filteredItems: filteredItems,
+            preserveFilteredOrder: preserveFilteredOrder,
             includeFilterOptions: includeFilterOptions,
         )
         let title = title

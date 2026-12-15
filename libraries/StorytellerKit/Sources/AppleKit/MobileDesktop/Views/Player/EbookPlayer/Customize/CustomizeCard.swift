@@ -1,18 +1,46 @@
 #if os(iOS) || os(macOS)
 import SwiftUI
 
-enum CustomizeCard: String, Identifiable {
+enum CustomizeCard: String, Identifiable, CaseIterable {
     case textLayout
     case readaloud
+    case theme
     case menuBar
     #if os(iOS)
     case miniplayer
     #endif
     case dock
     case fullPlayer
-    case theme
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+            case .textLayout: "Text & Layout"
+            case .readaloud: "Readaloud"
+            case .theme: "Theme"
+            case .menuBar: "Menu Bar"
+            #if os(iOS)
+            case .miniplayer: "Miniplayer"
+            #endif
+            case .dock: "Dock"
+            case .fullPlayer: "Full Player"
+        }
+    }
+
+    var icon: String {
+        switch self {
+            case .textLayout: "textformat.size"
+            case .readaloud: "highlighter"
+            case .theme: "paintpalette"
+            case .menuBar: "rectangle.tophalf.inset.filled"
+            #if os(iOS)
+            case .miniplayer: "play.rectangle"
+            #endif
+            case .dock: "rectangle.bottomhalf.inset.filled"
+            case .fullPlayer: "play.square.stack"
+        }
+    }
 }
 
 struct ProgressIndicatorLine: View {
@@ -87,6 +115,7 @@ struct ProgressIndicatorSection: View {
 struct CustomizeCardContainer<Content: View>: View {
     let title: String
     var onReset: (() -> Void)? = nil
+    var compactHeight = false
     @ViewBuilder let content: () -> Content
     @Environment(\.dismiss) private var dismiss
     @Environment(\.readerPalette) private var readerPalette
@@ -149,7 +178,10 @@ struct CustomizeCardContainer<Content: View>: View {
                 }
         }
         #if os(macOS)
-        .frame(minWidth: 520, idealWidth: 560, minHeight: 600, idealHeight: 680)
+        .frame(
+            minWidth: 520, idealWidth: 560,
+            minHeight: compactHeight ? 240 : 600, idealHeight: compactHeight ? 240 : 680,
+        )
         #endif
     }
 

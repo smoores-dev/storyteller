@@ -58,6 +58,25 @@ public struct EbookPlayerView: View {
     @State private var viewModel: EbookPlayerViewModel
     @State private var isComicScrubberVisible = false
     @State private var sessionStart = Date()
+    @State private var snapbackDismissed = false
+    @AppStorage("ReaderThemeMode") private var readerThemeMode = "device"
+    @AppStorage("ReaderKeepAwake") private var readerKeepAwake = true
+
+    private var hasFreeBrowseComplication: Bool {
+        let settings = viewModel.settingsVM
+        var rows: [[PlayerComplication]] = [
+            settings.menuBarSlots, settings.dockLeadingSlots, settings.dockTrailingSlots,
+            settings.dockCenterSlots,
+        ]
+        #if os(iOS)
+        rows.append(contentsOf: [settings.miniPlayerContentRowSlots, settings.miniPlayerScrubRowSlots, settings.miniPlayerExtraSlots])
+        #endif
+        return rows.contains { $0.contains(.freeBrowseLock) }
+    }
+
+    private var effectiveReaderColorScheme: ColorScheme {
+        readerThemeMode == "light" ? .light : readerThemeMode == "dark" ? .dark : colorScheme
+    }
     @State private var customizeCard: CustomizeCard?
     @State private var coverPalette = CoverDerivedPalette.fallback()
     #if os(macOS)
@@ -81,7 +100,7 @@ public struct EbookPlayerView: View {
         self.onSwitchBook = onSwitchBook
     }
 
-    public var body: some View {
+    private var readerSurface: some View {
         Group {
             #if os(macOS)
             mainLayout
@@ -89,6 +108,26 @@ public struct EbookPlayerView: View {
             readerLayout
             #endif
         }
+        .environment(\.colorScheme, effectiveReaderColorScheme)
+        .onChange(of: readerThemeMode) { _, _ in
+            viewModel.handleColorSchemeChange(effectiveReaderColorScheme)
+        }
+        .onChange(of: readerKeepAwake) { _, value in
+            ScreenWakeLock.shared.set(value, reason: .bookOpen)
+            ScreenWakeLock.shared.set(value && (viewModel.session?.audioState?.isPlaying ?? false), reason: .playback)
+        }
+        #if os(macOS)
+        .overlay(alignment: .bottomTrailing) {
+            if viewModel.session?.canSnapBack == true, !hasFreeBrowseComplication,
+                !snapbackDismissed {
+                snapbackControls.padding(16)
+            }
+        }
+        #endif
+    }
+
+    public var body: some View {
+        readerSurface
         .background(readerBackgroundColor)
         .systemTranslationPresentation(
             isPresented: $viewModel.showTranslation,
@@ -139,10 +178,6 @@ public struct EbookPlayerView: View {
         }
         .onKeyPress(.downArrow) {
             viewModel.handleNextSentence()
-            return .handled
-        }
-        .onKeyPress(.space) {
-            Task { try? await viewModel.session?.togglePlayback() }
             return .handled
         }
         .toolbar {
@@ -254,13 +289,14 @@ public struct EbookPlayerView: View {
             #endif
         }
         .onChange(of: colorScheme) { _, newScheme in
-            viewModel.handleColorSchemeChange(newScheme)
+            viewModel.handleColorSchemeChange(effectiveReaderColorScheme)
         }
         .onChange(of: scenePhase) { _, newPhase in
             viewModel.handleScenePhaseChange(newPhase)
         }
         .onChange(of: isAudioPlaying) { _, playing in
             if playing {
+                snapbackDismissed = false
                 viewModel.dismissTimelineBreadcrumbs()
             }
         }
@@ -293,7 +329,7 @@ public struct EbookPlayerView: View {
                     palette: coverPalette,
                     initialTab: viewModel.bookmarksPanelInitialTab,
                 )
-                .navigationTitle("Bookmarks & Highlights")
+                .navigationTitle("Annotations")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -391,7 +427,8 @@ public struct EbookPlayerView: View {
                 ),
             )
         }
-        .onChange(of: bookData) { _, newData in
+        .onChange(of: bookData) { oldData, newData in
+            if oldData?.metadata.id != newData?.metadata.id { snapbackDismissed = false }
             switchBook(to: newData)
         }
         .task(id: viewModel.session?.originalEbookURL) {
@@ -467,6 +504,10 @@ public struct EbookPlayerView: View {
                 .zIndex(0)
 
                 readerContent
+                    .onKeyPress(.space) {
+                        Task { try? await viewModel.session?.togglePlayback() }
+                        return .handled
+                    }
                     .padding(.top, readerTopInset)
                     .frame(width: contentWidth, height: geometry.size.height)
                     .zIndex(1)
@@ -859,7 +900,8 @@ public struct EbookPlayerView: View {
             }
 
             if viewModel.hasAudioNarration,
-                viewModel.session?.isBrowsing == true
+                viewModel.session?.canSnapBack == true, !hasFreeBrowseComplication,
+                !snapbackDismissed, viewModel.isMenuBarVisible
             {
                 returnToPlayheadButton
                     .transition(.opacity)
@@ -962,21 +1004,33 @@ public struct EbookPlayerView: View {
         .frame(maxWidth: 240, alignment: .leading)
     }
 
+    private var snapbackControls: some View {
+        HStack(spacing: 0) {
+            Button {
+                Task { await viewModel.session?.returnToPlayhead() }
+            } label: {
+                Label("Snap back", systemImage: "link")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .frame(height: 44)
+            }
+            Button { snapbackDismissed = true } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Dismiss snapback")
+        }
+        .buttonStyle(.plain)
+        .background(.regularMaterial, in: Capsule())
+    }
+
     #if os(iOS)
     private var returnToPlayheadButton: some View {
         HStack {
             Spacer()
-            Button {
-                Task { await viewModel.session?.returnToPlayhead() }
-            } label: {
-                Label("Playhead", systemImage: "arrow.uturn.backward")
-                    .font(.footnote.weight(.medium))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.regularMaterial, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .padding(.trailing, 16)
+            snapbackControls.padding(.trailing, 16)
         }
         .padding(.bottom, webViewBottomInset + 70)
     }
@@ -1077,6 +1131,7 @@ public struct EbookPlayerView: View {
             bookFraction: reading?.readerLocation?.fraction,
             currentPage: reading?.readerLocation?.pageIndex,
             totalPages: reading?.readerLocation?.totalPages,
+            scrollingPageText: reading?.scrollingPageText,
             chapterIndex: reading?.readerLocation?.sectionIndex,
             chapterCount: viewModel.bookStructure.count,
             sleepTimerRemaining: (reading?.sleepTimerActive ?? false)
@@ -1089,7 +1144,10 @@ public struct EbookPlayerView: View {
             hasAudioNarration: viewModel.hasAudioNarration,
             isComicBook: viewModel.isComicBook,
             isScrollingMode: viewModel.settingsVM.scrollingMode,
-            freeBrowseMode: viewModel.settingsVM.freeBrowseMode,
+            freeBrowseMode: viewModel.session?.freeBrowseIndicatorActive == true ? "always" : "never",
+            isBookmarked: !(viewModel.session?.currentPageBookmarks(in: viewModel.highlights).isEmpty ?? true),
+            readerThemeMode: readerThemeMode,
+            keepAwake: readerKeepAwake,
         )
     }
 
@@ -1106,7 +1164,21 @@ public struct EbookPlayerView: View {
             },
             onRateChange: viewModel.handlePlaybackRateChange,
             onChapterSelected: viewModel.handleChapterSelection,
-            onOpenBookmarks: { viewModel.showBookmarksPanel = true },
+            onOpenBookmarks: {
+                viewModel.bookmarksPanelInitialTab = .all
+                viewModel.showBookmarksPanel = true
+            },
+            onToggleBookmark: {
+                Task {
+                    if let highlights = await viewModel.session?.toggleCurrentPageBookmark() {
+                        viewModel.highlights = highlights
+                    }
+                }
+            },
+            onCycleReaderTheme: {
+                readerThemeMode = readerThemeMode == "light" ? "dark" : readerThemeMode == "dark" ? "device" : "light"
+            },
+            onToggleKeepAwake: { readerKeepAwake.toggle() },
             onOpenReadingTimeline: { viewModel.showReadingTimeline = true },
             onOpenImageGallery: {
                 #if os(macOS)
@@ -1137,10 +1209,7 @@ public struct EbookPlayerView: View {
                 settings.save()
             },
             onToggleFreeBrowse: {
-                let settings = viewModel.settingsVM
-                settings.freeBrowseMode =
-                    settings.freeBrowseMode == "always" ? "never" : "always"
-                settings.save()
+                Task { await viewModel.session?.toggleFreeBrowse() }
             },
             onToggleOrientationLock: {
                 #if os(iOS)
@@ -1365,6 +1434,7 @@ public struct EbookPlayerView: View {
             chapterLabel: currentChapterTitle,
             chapterCurrentPage: reading?.readerLocation?.pageIndex,
             chapterTotalPages: reading?.readerLocation?.totalPages,
+            scrollingPageText: reading?.scrollingPageText,
             chapterCurrentSecondsAudio: reading?.audioState?.chapterElapsed,
             chapterTotalSecondsAudio: reading?.audioState?.chapterTotal,
             bookCurrentSecondsAudio: reading?.audioState?.bookElapsed,
@@ -1431,7 +1501,10 @@ public struct EbookPlayerView: View {
             onProgressSeek: { fraction in
                 viewModel.handleProgressSeek(fraction)
             },
-            onOpenBookmarks: { viewModel.showBookmarksPanel = true },
+            onOpenBookmarks: {
+                viewModel.bookmarksPanelInitialTab = .all
+                viewModel.showBookmarksPanel = true
+            },
             onOpenReadingTimeline: { viewModel.showReadingTimeline = true },
             onOpenImageGallery: {
                 #if os(macOS)

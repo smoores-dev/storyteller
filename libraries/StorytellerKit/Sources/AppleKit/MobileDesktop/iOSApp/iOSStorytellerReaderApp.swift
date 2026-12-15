@@ -130,6 +130,7 @@ class StorytellerAppDelegate: NSObject, UIApplicationDelegate {
 }
 
 struct StorytellerReaderApp: App {
+    @AppStorage(AppAppearance.key) private var appAppearance = AppAppearance.device
     @UIApplicationDelegateAdaptor(StorytellerAppDelegate.self) var appDelegate
     @State private var mediaViewModel: MediaViewModel
     private let startupTask: Task<Bool, Never>
@@ -184,6 +185,7 @@ struct StorytellerReaderApp: App {
     var body: some Scene {
         WindowGroup("Library", id: "MyLibrary") {
             iOSRootView(restorePrerequisitesTask: restorePrerequisitesTask)
+                .background(WindowAppearance(style: appAppearance.interfaceStyle))
                 .environment(AppLaunchContext.environment)
                 .environment(mediaViewModel)
                 .onReceive(
@@ -265,6 +267,32 @@ struct StorytellerReaderApp: App {
             await BookServiceActor.shared.setActive(true, source: .app)
             await ActiveReadingSession.shared.current?.handleSceneBecameActive()
         }
+    }
+}
+
+private struct WindowAppearance: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    final class Host: UIView {
+        var style: UIUserInterfaceStyle = .unspecified {
+            didSet { applyStyle() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            applyStyle()
+        }
+
+        private func applyStyle() {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
+        }
+    }
+
+    func makeUIView(context: Context) -> Host { Host() }
+
+    func updateUIView(_ view: Host, context: Context) {
+        view.style = style
     }
 }
 

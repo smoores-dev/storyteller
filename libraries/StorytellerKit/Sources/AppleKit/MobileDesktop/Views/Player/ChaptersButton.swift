@@ -57,6 +57,7 @@ public struct ChaptersButton: View {
                 if nativeToolbar {
                     Button(action: { showSheet = true }) {
                         Image(systemName: "list.bullet")
+                            .accessibilityLabel(PlayerComplication.chapters.displayName)
                     }
                 } else {
                     Button(action: { showSheet = true }) {
@@ -72,7 +73,7 @@ public struct ChaptersButton: View {
             #endif
 
             if showLabel {
-                Text("Chapters")
+                Text("ToC")
                     .font(.footnote)
                     .foregroundStyle(foregroundColor.opacity(0.7 * transparency))
             }
@@ -81,6 +82,7 @@ public struct ChaptersButton: View {
 
     private var buttonLabel: some View {
         Image(systemName: "list.bullet")
+            .accessibilityLabel(PlayerComplication.chapters.displayName)
             .font(iconFont)
             .foregroundStyle(foregroundColor.opacity(transparency))
             .frame(width: buttonSize, height: buttonSize)
@@ -108,7 +110,7 @@ public struct ChaptersButton: View {
     private var chaptersSheet: some View {
         NavigationStack {
             chapterSelectionList
-                .navigationTitle("Chapters")
+                .navigationTitle(PlayerComplication.chapters.displayName)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {

@@ -16,6 +16,7 @@ extension Scene {
 // TODO: Remove most of this when proper book opening is implemented.
 // This is debug code
 struct StorytellerReaderApp: App {
+    @AppStorage(AppAppearance.key) private var appAppearance = AppAppearance.device
     @State private var mediaViewModel = MediaViewModel()
     @Environment(\.openWindow) private var openWindow
     @Environment(\.scenePhase) private var scenePhase
@@ -61,7 +62,6 @@ struct StorytellerReaderApp: App {
         serverMediaManagementScene
         uploadNewBookScene
         copyBookScene
-        metadataEditorScene
         #endif
     }
 
@@ -102,6 +102,9 @@ struct StorytellerReaderApp: App {
             libraryViewContent
         }
         .windowStyle(.hiddenTitleBar)
+        .onChange(of: appAppearance, initial: true) { _, mode in
+            NSApp.appearance = mode.appearance
+        }
         .onChange(of: scenePhase) { _, newPhase in
             handleScenePhaseChange(newPhase)
         }

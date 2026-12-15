@@ -162,7 +162,7 @@ struct MediaTableRowView: View {
         .simultaneousGesture(
             TapGesture(count: 2)
                 .onEnded { _ in
-                    onInfo(item)
+                    mediaViewModel.handleBookDoubleClick(item, showInfo: onInfo)
                 }
         )
         .contextMenu {

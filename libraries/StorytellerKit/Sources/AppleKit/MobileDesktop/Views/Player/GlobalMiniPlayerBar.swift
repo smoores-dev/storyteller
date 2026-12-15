@@ -133,13 +133,11 @@ struct GlobalMiniPlayerBar: View {
             Button {
                 Task { try? await ActiveReadingSession.shared.current?.togglePlayback() }
             } label: {
-                Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: snapshot.isPlaying ? "pause.circle" : "play.circle")
                     .font(.title3)
-                    .foregroundStyle(
-                        accent != nil ? (resolvedPalette?.contentBackground ?? .primary) : .primary
-                    )
+                    .foregroundStyle(accent ?? .primary)
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(accent ?? Color.primary.opacity(0.1)))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
 

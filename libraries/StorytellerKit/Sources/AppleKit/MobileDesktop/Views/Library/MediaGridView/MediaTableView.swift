@@ -441,7 +441,6 @@ struct MediaTableView: NSViewRepresentable {
             case "series": return .series
             case "publicationYear": return .publicationDate
             case "status": return .status
-            case "collections": return .collections
             case "allCreators": return .creators(roleLabel: "Creators")
             default:
                 if let roleCode = creatorRoleCode(from: id) {
@@ -1168,7 +1167,7 @@ struct MediaTableView: NSViewRepresentable {
         func handleRowDoubleClicked(_ row: Int) {
             guard row >= 0 && row < items.count else { return }
             let item = items[row]
-            parent.onInfo(item)
+            parent.mediaViewModel.handleBookDoubleClick(item, showInfo: parent.onInfo)
         }
 
         func handleLinkClicked(_ target: MetadataLinkTarget) {
@@ -1198,14 +1197,6 @@ struct MediaTableView: NSViewRepresentable {
             showInfo.target = self
             showInfo.representedObject = item
             menu.addItem(showInfo)
-
-            let editMeta = NSMenuItem(
-                title: "Edit Metadata...",
-                action: #selector(editMetadata(_:)),
-                keyEquivalent: "",
-            )
-            editMeta.target = self
-            menu.addItem(editMeta)
 
             let ebookCached = mediaViewModel.hasCachedMedia(.ebook, for: item)
             let audioCached = mediaViewModel.hasCachedMedia(.audio, for: item)

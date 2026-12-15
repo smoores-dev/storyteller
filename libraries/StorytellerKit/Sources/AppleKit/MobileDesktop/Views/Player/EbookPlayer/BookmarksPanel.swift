@@ -24,7 +24,7 @@ struct BookmarksPanel: View {
         onAddBookmark: @escaping () -> Void,
         highlightColorResolver: @escaping (HighlightColor?) -> Color,
         palette: CoverDerivedPalette? = nil,
-        initialTab: Tab = .bookmarks,
+        initialTab: Tab = .all,
     ) {
         self.bookmarks = bookmarks
         self.highlights = highlights
@@ -37,6 +37,7 @@ struct BookmarksPanel: View {
     }
 
     enum Tab: String, CaseIterable {
+        case all = "All"
         case bookmarks = "Bookmarks"
         case highlights = "Highlights"
     }
@@ -93,7 +94,7 @@ struct BookmarksPanel: View {
                                 .font(.subheadline)
                                 .fontWeight(selectedTab == tab ? .semibold : .regular)
 
-                            let count = tab == .bookmarks ? bookmarks.count : highlights.count
+                            let count = tab == .all ? bookmarks.count + highlights.count : tab == .bookmarks ? bookmarks.count : highlights.count
                             if count > 0 {
                                 Text("\(count)")
                                     .font(.caption2)
@@ -134,7 +135,7 @@ struct BookmarksPanel: View {
         switch selectedTab {
             case .bookmarks:
                 bookmarksContent
-            case .highlights:
+            case .all, .highlights:
                 highlightsContent
         }
     }
@@ -200,12 +201,16 @@ struct BookmarksPanel: View {
         }
     }
 
+    private var visibleHighlights: [Highlight] {
+        selectedTab == .all ? (bookmarks + highlights).sorted { $0.createdAt > $1.createdAt } : highlights
+    }
+
     @ViewBuilder
     private var highlightsContent: some View {
-        if highlights.isEmpty {
+        if visibleHighlights.isEmpty {
             VStack {
                 ContentUnavailableView(
-                    "No Highlights",
+                    selectedTab == .all ? "No Annotations" : "No Highlights",
                     systemImage: "highlighter",
                     description: Text(emptyStateDescription),
                 )
@@ -213,7 +218,7 @@ struct BookmarksPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
-                ForEach(highlights) { highlight in
+                ForEach(visibleHighlights) { highlight in
                     HighlightRow(
                         highlight: highlight,
                         highlightColorResolver: highlightColorResolver,

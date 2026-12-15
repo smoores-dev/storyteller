@@ -287,6 +287,17 @@ private func saveStorytellerCredentials(
     await installAndroidConnectionObserver()
 }
 
+public func readerPreferencesJSON(
+    requestID: String, dark: Bool, command: String, value: Double, text: String
+) async throws {
+    try await deliverAndroidBridgePayload(requestID: requestID) {
+        try requireAndroidBootstrap()
+        return try await AndroidReaderSession.preferencesJSON(
+            dark: dark, command: command, value: value, text: text
+        )
+    }
+}
+
 public func appSettingsJSON(requestID: String) async throws {
     try await deliverAndroidBridgePayload(requestID: requestID) {
         try requireAndroidBootstrap()
@@ -304,10 +315,16 @@ public func saveAppSettings(requestID: String, json: String) async throws {
         let oldMetadataInterval = await SettingsActor.shared.config.sync
             .metadataRefreshIntervalSeconds
         try await SettingsActor.shared.updateConfig(
+            automaticRewindEnabled: update.automaticRewindEnabled,
+            automaticRewindAfterInterruption: update.automaticRewindAfterInterruption,
+            automaticRewindAfterBreak: update.automaticRewindAfterBreak,
             progressSyncIntervalSeconds: update.progressSyncIntervalSeconds,
             metadataRefreshIntervalSeconds: update.metadataRefreshIntervalSeconds,
             autoSyncToNewerServerPosition: update.autoSyncToNewerServerPosition,
             liveReadingSyncEnabled: update.liveReadingSyncEnabled,
+            tapToPlayPreferredPlayer: update.tapToPlayPreferredPlayer,
+            preferAudioOverEbook: update.preferAudioOverEbook,
+            accentColorHex: update.accentColorHex,
             colorMode: update.colorMode,
             colorIntensity: update.colorIntensity,
             doubleCoverAlignment: update.doubleCoverAlignment,
@@ -322,10 +339,16 @@ public func saveAppSettings(requestID: String, json: String) async throws {
 }
 
 private struct AndroidAppSettingsUpdate: Decodable {
+    var automaticRewindEnabled: Bool?
+    var automaticRewindAfterInterruption: Double?
+    var automaticRewindAfterBreak: Double?
     var progressSyncIntervalSeconds: Double?
     var metadataRefreshIntervalSeconds: Double?
     var autoSyncToNewerServerPosition: Bool?
     var liveReadingSyncEnabled: Bool?
+    var tapToPlayPreferredPlayer: Bool?
+    var preferAudioOverEbook: Bool?
+    var accentColorHex: String?
     var colorMode: String?
     var colorIntensity: Double?
     var doubleCoverAlignment: String?
@@ -333,10 +356,16 @@ private struct AndroidAppSettingsUpdate: Decodable {
 }
 
 private struct AndroidAppSettings: Encodable {
+    let automaticRewindEnabled: Bool
+    let automaticRewindAfterInterruption: Double
+    let automaticRewindAfterBreak: Double
     let progressSyncIntervalSeconds: Double
     let metadataRefreshIntervalSeconds: Double
     let autoSyncToNewerServerPosition: Bool
     let liveReadingSyncEnabled: Bool
+    let tapToPlayPreferredPlayer: Bool
+    let preferAudioOverEbook: Bool
+    let accentColorHex: String
     let colorMode: String
     let colorIntensity: Double
     let doubleCoverAlignment: String
@@ -349,10 +378,16 @@ private func encodeAppSettings() async throws -> String {
     let library = config.library
     return try encodeJSON(
         AndroidAppSettings(
+            automaticRewindEnabled: config.playback.automaticRewindEnabled,
+            automaticRewindAfterInterruption: config.playback.automaticRewindAfterInterruption,
+            automaticRewindAfterBreak: config.playback.automaticRewindAfterBreak,
             progressSyncIntervalSeconds: sync.progressSyncIntervalSeconds,
             metadataRefreshIntervalSeconds: sync.metadataRefreshIntervalSeconds,
             autoSyncToNewerServerPosition: sync.autoSyncToNewerServerPosition,
             liveReadingSyncEnabled: sync.liveReadingSyncEnabled,
+            tapToPlayPreferredPlayer: library.tapToPlayPreferredPlayer,
+            preferAudioOverEbook: library.preferAudioOverEbook,
+            accentColorHex: library.accentColorHex,
             colorMode: library.colorMode,
             colorIntensity: library.colorIntensity,
             doubleCoverAlignment: library.doubleCoverAlignment,
@@ -621,10 +656,14 @@ public func bulkActionOptionsJSON(requestID: String, bookIDsJSON: String) async 
             storytellerSourceID = sourceID
         }
         guard let sourceID = storytellerSourceID else {
+            let statuses: [BookStatus]
+            if sourceIDs.count == 1, let sourceID = sourceIDs.first {
+                statuses = await BookServiceActor.shared.getAvailableStatuses(sourceID: sourceID)
+            } else { statuses = [] }
             return try encodeJSON(
                 AndroidBulkOptions(
                     singleServerSourceID: nil,
-                    statuses: [],
+                    statuses: statuses.map { AndroidNamedUUID(uuid: $0.uuid, name: $0.name, label: $0.displayLabel) },
                     collections: [],
                     removableCollections: [],
                     removableTags: [],
@@ -671,7 +710,7 @@ public func bulkActionOptionsJSON(requestID: String, bookIDsJSON: String) async 
             AndroidBulkOptions(
                 singleServerSourceID: sourceID,
                 statuses: statuses.map {
-                    AndroidNamedUUID(uuid: $0.uuid, name: $0.name)
+                    AndroidNamedUUID(uuid: $0.uuid, name: $0.name, label: $0.displayLabel)
                 },
                 collections: (collections ?? []).map {
                     AndroidNamedUUID(uuid: $0.uuid, name: $0.name)
@@ -744,6 +783,8 @@ public func bulkBookAction(requestID: String, actionJSON: String) async throws {
                     role: role,
                     sourceID: sourceID,
                 )
+            case "clearStatus":
+                success = await service.clearStatus(forBooks: ids)
             case "setStatus":
                 // Glowup servers key the bulk endpoint by status uuid; older servers
                 // resolve through the name-based path.
@@ -879,28 +920,34 @@ public func updateBookMetadata(
         fields.narrators.map { payload.narrators = InlineMetadataParsing.nameList(from: $0) }
         fields.tags.map { payload.tags = InlineMetadataParsing.nameList(from: $0) }
 
-        if let seriesName = fields.seriesName {
-            let trimmed = seriesName.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.isEmpty {
-                payload.series = []
-            } else {
-                let snapshot = await BookServiceActor.shared.librarySnapshot(
-                    policy: .cachedOnly
-                )
-                let existing = snapshot.books.first { $0.id == id }?.series?
-                    .first { $0.name == trimmed }
-                let position = fields.seriesPosition
-                    .flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
-                    .flatMap(Double.init)
-                payload.series = [
-                    StorytellerSeriesRelationUpdate(
-                        uuid: existing?.uuid,
-                        name: trimmed,
-                        featured: nil,
-                        position: position,
+        if let series = fields.series {
+            let snapshot = await BookServiceActor.shared.librarySnapshot(policy: .cachedOnly)
+            let originalSeries = snapshot.books.first { $0.id == id }?.series ?? []
+            var relations: [StorytellerSeriesRelationUpdate] = []
+            for entry in series {
+                let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let position = entry.position.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty, position.isEmpty || Double(position)?.isFinite == true else {
+                    return try encodeJSON(
+                        AndroidQuickEditResult(
+                            outcome: "invalid",
+                            field: "series",
+                            message: name.isEmpty
+                                ? "Enter a series name or remove the row"
+                                : "Series position must be a finite number",
+                        )
                     )
-                ]
+                }
+                relations.append(
+                    StorytellerSeriesRelationUpdate(
+                        uuid: originalSeries.first { $0.uuid == entry.uuid && $0.name == name }?.uuid,
+                        name: name,
+                        featured: entry.featured,
+                        position: position.isEmpty ? nil : Double(position),
+                    )
+                )
             }
+            payload.series = relations
         }
 
         if let publicationDate = fields.publicationDate {
@@ -941,14 +988,20 @@ private struct AndroidQuickEditContext: Encodable {
     let hint: String?
 }
 
+private struct AndroidSeriesDraft: Decodable {
+    let uuid: String?
+    let name: String
+    let position: String
+    let featured: Bool
+}
+
 private struct AndroidQuickEditFields: Decodable {
     var title: String?
     var subtitle: String?
     var description: String?
     var authors: String?
     var narrators: String?
-    var seriesName: String?
-    var seriesPosition: String?
+    var series: [AndroidSeriesDraft]?
     var publicationDate: String?
     var tags: String?
 }
@@ -1189,6 +1242,7 @@ private struct AndroidBookIDRef: Decodable {
 private struct AndroidNamedUUID: Encodable {
     let uuid: String?
     let name: String
+    var label: String? = nil
 }
 
 private struct AndroidBulkOptions: Encodable {
@@ -1280,12 +1334,24 @@ private func makeLibrarySnapshotJSON(refresh: Bool) async throws -> String {
                 authorNames: book.authors?.compactMap(\.name) ?? [],
                 narrators: book.narrators?.compactMap(\.name) ?? [],
                 series: book.series?.map {
-                    AndroidSeries(name: $0.name, position: $0.position.map(Double.init))
+                    AndroidSeries(
+                        name: $0.name,
+                        position: $0.position.map(Double.init),
+                        uuid: $0.uuid,
+                        featured: $0.featured == 1,
+                    )
                 } ?? [],
                 tags: book.tagNames,
                 collections: book.collections?.map(\.name) ?? [],
                 language: book.language,
                 rating: book.rating,
+                communityRatings: (book.externalData ?? []).compactMap { rating in
+                    guard let value = rating.displayValue else { return nil }
+                    return AndroidCommunityRating(
+                        sourceName: rating.sourceName, value: value,
+                        url: rating.resolvedURL(identifiers: book.identifierList, bookTitle: book.title)?.absoluteString
+                    )
+                },
                 progress: book.status?.name.lowercased() == "read"
                     ? 1
                     : (progress[book.id]?.progressFraction ?? 0),
@@ -1302,6 +1368,8 @@ private func makeLibrarySnapshotJSON(refresh: Bool) async throws -> String {
                 sortPublicationDate: book.sortablePublicationDate,
                 publicationYear: book.sortablePublicationYear,
                 status: book.status?.name,
+                statusLabel: book.status?.displayLabel,
+                statusUUID: book.status?.uuid,
                 fileSizeBytes: book.sortableFileSize,
                 coverVersion: book.updatedAt ?? "",
                 media: media,
@@ -1851,6 +1919,7 @@ private struct AndroidBook: Encodable {
     let collections: [String]
     let language: String?
     let rating: Double?
+    let communityRatings: [AndroidCommunityRating]
     let progress: Double
     let pageCount: Int?
     let durationDisplay: String
@@ -1865,6 +1934,8 @@ private struct AndroidBook: Encodable {
     let sortPublicationDate: String
     let publicationYear: String
     let status: String?
+    let statusLabel: String?
+    let statusUUID: String?
     let fileSizeBytes: Int
     let coverVersion: String
     let media: [AndroidMedia]
@@ -1881,9 +1952,17 @@ private struct AndroidBookDetails: Encodable {
     let updatedAtDisplay: String
 }
 
+private struct AndroidCommunityRating: Encodable {
+    let sourceName: String
+    let value: String
+    let url: String?
+}
+
 private struct AndroidSeries: Encodable {
     let name: String
     let position: Double?
+    let uuid: String?
+    let featured: Bool
 }
 
 private struct AndroidMedia: Encodable {
@@ -2239,4 +2318,103 @@ enum AndroidBridgeError: Error, LocalizedError, CustomStringConvertible {
     var description: String {
         errorDescription ?? "Android bridge error"
     }
+}
+
+public func staticShelfRequestJSON(requestID: String, payloadJSON: String) async throws {
+    try await deliverAndroidBridgePayload(requestID: requestID) {
+        try requireAndroidBootstrap()
+        let request = try JSONDecoder().decode(
+            AndroidShelfRequest.self,
+            from: Data(payloadJSON.utf8),
+        )
+        let snapshot = await BookServiceActor.shared.librarySnapshot(policy: .cachedOnly)
+        let sources = snapshot.sources.filter { $0.kind == .storyteller }
+        let sourceID = request.sourceID ?? sources.first?.id
+        guard let sourceID else {
+            return try encodeJSON(
+                AndroidShelfResponse(sources: [], sourceID: nil, shelves: [], bookUUIDs: nil)
+            )
+        }
+        guard sources.contains(where: { $0.id == sourceID }) else {
+            throw StaticShelfService.Failure.invalidSource
+        }
+        let ids = (request.bookIDs ?? []).map { BookID(sourceID: $0.sourceID, uuid: $0.uuid) }
+        switch request.operation {
+            case "save":
+                _ = try await StaticShelfService.save(
+                    sourceID: sourceID,
+                    uuid: request.uuid,
+                    name: request.name ?? "",
+                    description: request.description ?? "",
+                    bookIDs: ids,
+                    orderBy: request.orderBy,
+                    orderDirection: request.orderDirection,
+                )
+            case "delete":
+                guard let uuid = request.uuid else { throw StaticShelfService.Failure.saveFailed }
+                try await StaticShelfService.delete(uuid: uuid, sourceID: sourceID)
+            case "add", "remove":
+                guard let uuid = request.uuid else { throw StaticShelfService.Failure.saveFailed }
+                try await StaticShelfService.setMembership(
+                    uuid: uuid,
+                    sourceID: sourceID,
+                    bookIDs: ids,
+                    included: request.operation == "add",
+                )
+            case "move":
+                guard let uuid = request.uuid, let bookID = ids.first else {
+                    throw StaticShelfService.Failure.saveFailed
+                }
+                try await StaticShelfService.moveBook(
+                    uuid: uuid,
+                    sourceID: sourceID,
+                    bookID: bookID,
+                    by: request.offset ?? 0,
+                )
+            case "list", "books": break
+            default: throw StaticShelfService.Failure.saveFailed
+        }
+        let shelves = try await StaticShelfService.list(sourceID: sourceID)
+        var bookUUIDs: [String]?
+        if request.operation == "books", let uuid = request.uuid {
+            guard let shelf = shelves.first(where: { $0.uuid == uuid }),
+                let books = await BookServiceActor.shared.fetchShelfBooks(
+                    uuid: uuid,
+                    sourceID: sourceID,
+                )
+            else { throw StaticShelfService.Failure.unavailable }
+            bookUUIDs = shelf.orderedVisibleBookUUIDs(books.map(\.uuid))
+        }
+        return try encodeJSON(
+            AndroidShelfResponse(
+                sources: sources.map { AndroidShelfSource(id: $0.id, name: $0.name) },
+                sourceID: sourceID,
+                shelves: shelves,
+                bookUUIDs: bookUUIDs,
+            )
+        )
+    }
+}
+
+private struct AndroidShelfRequest: Decodable {
+    let offset: Int?
+    let operation: String
+    let sourceID: String?
+    let uuid: String?
+    let name: String?
+    let description: String?
+    let orderBy: String?
+    let orderDirection: String?
+    let bookIDs: [AndroidBookIDRef]?
+}
+
+private struct AndroidShelfSource: Encodable {
+    let id: String
+    let name: String
+}
+private struct AndroidShelfResponse: Encodable {
+    let sources: [AndroidShelfSource]
+    let sourceID: String?
+    let shelves: [UserShelf]
+    let bookUUIDs: [String]?
 }

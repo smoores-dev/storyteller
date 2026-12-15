@@ -5,6 +5,23 @@ extension ReadingSession {
     public var readerLocation: ReaderLocation? {
         navigation.nativeLocation ?? navigation.location
     }
+
+    public var scrollingPageText: String? {
+        guard let location = readerLocation, location.flow == "scrolled" else { return nil }
+        guard let href = location.href, let printPageIndex else { return "No pages available" }
+        if requestedPrintChapter != href {
+            requestedPrintChapter = href
+            printChapterTask?.cancel()
+            printChapterTask = Task { [weak self] in
+                let chapter = await printPageIndex.chapter(href: href)
+                guard !Task.isCancelled else { return }
+                self?.printChapter = chapter
+            }
+        }
+        guard printChapter?.href == href else { return "…" }
+        return printChapter?.text(at: location.cfi)
+    }
+
     public var audioState: SMILPlaybackState? { playback.observed }
     public var isAudioPlaying: Bool { playback.isPlaying }
     public var readerChapterFraction: Double {

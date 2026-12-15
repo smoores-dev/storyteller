@@ -1,5 +1,6 @@
 package dev.smoores.storyteller.model
 
+import dev.smoores.storyteller.ui.withSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,7 +16,7 @@ class SlotLayoutTest {
         assertEquals(2, SlotLayout.slotCount(SlotRegion.DOCK_LEADING))
         assertEquals(2, SlotLayout.slotCount(SlotRegion.DOCK_TRAILING))
         assertEquals(3, SlotLayout.slotCount(SlotRegion.DOCK_CENTER))
-        assertEquals(6, SlotLayout.slotCount(SlotRegion.MENU_BAR))
+        assertEquals(null, SlotLayout.slotCount(SlotRegion.MENU_BAR))
         assertEquals(6, SlotLayout.slotCount(SlotRegion.FULL_PLAYER_STATS))
         assertEquals(6, SlotLayout.slotCount(SlotRegion.FULL_PLAYER_CONTROLS))
     }
@@ -29,7 +30,17 @@ class SlotLayoutTest {
         )
         val long = List(5) { PlayerComplication.STAT_PAGE }
         assertEquals(2, SlotLayout.padded(long, SlotRegion.DOCK_TRAILING).size)
-        assertEquals(6, SlotLayout.padded(emptyList(), SlotRegion.MENU_BAR).size)
+        assertTrue(SlotLayout.padded(emptyList(), SlotRegion.MENU_BAR).isEmpty())
+    }
+
+    @Test
+    fun menuBarAppendsAndCompactsBeyondTenSlots() {
+        val start = MenuBarCustomization(List(10) { PlayerComplication.SEARCH })
+        val added = start.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.PLAYBACK_SPEED)
+        assertEquals(start.slots + PlayerComplication.PLAYBACK_SPEED, added.slots)
+        val removed = added.withSlot(SlotRef(SlotRegion.MENU_BAR, 0), PlayerComplication.NONE)
+        assertEquals(added.slots.drop(1), removed.slots)
+        assertEquals(removed, removed.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.NONE))
     }
 
     @Test

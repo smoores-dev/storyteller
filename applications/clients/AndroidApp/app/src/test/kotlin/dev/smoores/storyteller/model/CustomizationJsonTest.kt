@@ -146,17 +146,11 @@ class CustomizationJsonTest {
         val parsed = MenuBarCustomization.parse(
             JSONObject("""{"slots":["statClock","chapters"]}"""),
         )
-        assertEquals(
-            listOf(
-                PlayerComplication.NONE,
-                PlayerComplication.CHAPTERS,
-                PlayerComplication.NONE,
-                PlayerComplication.NONE,
-                PlayerComplication.NONE,
-                PlayerComplication.NONE,
-            ),
-            parsed.slots,
-        )
+        assertEquals(listOf(PlayerComplication.NONE, PlayerComplication.CHAPTERS), parsed.slots)
+        for (size in listOf(0, 10, 11, 100)) {
+            val menu = MenuBarCustomization(List(size) { PlayerComplication.SEARCH })
+            assertEquals(menu, MenuBarCustomization.parse(JSONObject(menu.toUpdateJson())))
+        }
     }
 
     @Test
@@ -191,6 +185,14 @@ class CustomizationJsonTest {
         assertEquals(false, parsed.automaticRewindEnabled)
         assertEquals(0.0, parsed.automaticRewindAfterInterruption, 0.0)
         assertEquals(60.0, parsed.automaticRewindAfterBreak, 0.0)
+    }
+
+    @Test
+    fun readaloudResetOnlyUpdatesFieldsOnTheCard() {
+        val modes = JSONObject(readaloudModesUpdateJson()).getJSONObject("playbackModes")
+        assertEquals(2, modes.length())
+        assertEquals(PlaybackModes().readaloudHighlightVisibility, modes.getString("readaloudHighlightVisibility"))
+        assertEquals(PlaybackModes().doubleTapPlay, modes.getString("doubleTapPlay"))
     }
 
     @Test

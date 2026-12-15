@@ -26,12 +26,28 @@ struct ReaderOperation {
 final class ReadingNavigation {
     var nativeLocation: ReaderLocation?
     var snapshot: ReaderSnapshot? {
-        didSet { location = snapshot?.location }
+        didSet {
+            location = snapshot?.location
+            if snapshot == nil || snapshot?.documentID != settledSnapshot?.documentID {
+                settledSnapshot = nil
+            }
+            if let snapshot, snapshot.ready, !snapshot.navigationBlocked,
+                snapshot.gesture?.active != true, snapshot.location?.sectionIndex != nil,
+                snapshot.visibleIDs != nil
+            {
+                settledSnapshot = snapshot
+            }
+        }
     }
+    private(set) var settledSnapshot: ReaderSnapshot?
     // Viewport observers are notified when the snapshot's location changes.
     private(set) var location: ReaderLocation?
     var pending: ReaderOperation?
     var browseLocation: BookLocator?
+    var freeBrowseExplicit = false
+    var freeBrowseFromScroll = false
+    var freeBrowseCooldown: Task<Void, Never>?
+    var lastPlayedLocator: BookLocator?
     var confirmed: (documentID: String, target: ReaderTarget)?
     var audioOperation: UInt64?
     var revision: UInt64 = 0
@@ -43,5 +59,6 @@ final class ReadingNavigation {
     var retry: Task<Void, Never>?
     var followTimer: Task<Void, Never>?
     var lastGesture: (documentID: String, id: String)?
+    var paintSequence: UInt64 = 0
     var peer: (locator: BookLocator, expires: Date, rate: Double)?
 }

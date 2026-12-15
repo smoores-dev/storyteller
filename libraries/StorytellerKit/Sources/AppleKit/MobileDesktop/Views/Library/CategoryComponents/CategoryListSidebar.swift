@@ -19,6 +19,9 @@ struct CategoryListSidebar<
     let headerAccessory: AnyView?
     let contextMenuBuilder: ((CategoryGroup) -> ContextMenu)?
 
+    @Environment(\.compactLibraryControls) private var compactControls
+    @State private var showingSearch = false
+    @State private var searchFocusRequest = false
     @State private var filterText: String = ""
 
     init(
@@ -63,17 +66,34 @@ struct CategoryListSidebar<
                 .font(.storytellerTitle(size: 32))
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .minimumScaleFactor(compactControls ? 0.65 : 1)
             HStack {
                 SidebarSortButton(sortByCount: $sortByCount)
                 toolbarContent()
+                if compactControls {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) {
+                            showingSearch.toggle()
+                            searchFocusRequest = showingSearch
+                            if !showingSearch { filterText = "" }
+                        }
+                    } label: { Image(systemName: showingSearch ? "xmark" : "magnifyingglass") }
+                    .buttonStyle(.borderless)
+                    .help(showingSearch ? "Close filter" : "Filter")
+                    .accessibilityLabel(showingSearch ? "Close filter" : "Filter")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .font(.callout)
 
-            DebouncedSearchField(
-                placeholder: "Filter \(sidebarTitle)",
-                searchText: $filterText,
-            )
+            if !compactControls || showingSearch {
+                DebouncedSearchField(
+                    placeholder: "Filter \(sidebarTitle)",
+                    searchText: $filterText,
+                    focusRequest: $searchFocusRequest,
+                )
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
 
             if let headerAccessory {
                 headerAccessory

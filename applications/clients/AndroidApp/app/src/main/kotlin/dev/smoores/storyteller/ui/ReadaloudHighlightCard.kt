@@ -14,8 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PauseCircleOutline
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,14 +68,9 @@ internal fun ReadaloudHighlightCard(
     dimAmount: Double,
     highlightVisibility: String,
     doubleTapPlay: String,
-    freeBrowseMode: String,
     playbackSpeed: Double,
-    automaticRewindEnabled: Boolean,
-    automaticRewindAfterInterruption: Double,
-    automaticRewindAfterBreak: Double,
     onUpdateFocus: (Boolean, Double) -> Unit,
-    onUpdateModes: (String, String, String) -> Unit,
-    onUpdateRewind: (Boolean, Double, Double) -> Unit,
+    onUpdateModes: (String, String) -> Unit,
     onUpdatePlaybackSpeed: (Double) -> Unit,
     onEditThemeReadaloud: () -> Unit,
     onReset: () -> Unit,
@@ -83,7 +78,7 @@ internal fun ReadaloudHighlightCard(
 ) {
     LaunchedEffect(experimentalSettings, highlightVisibility) {
         if (!experimentalSettings && highlightVisibility != "paused") {
-            onUpdateModes("paused", doubleTapPlay, freeBrowseMode)
+            onUpdateModes("paused", doubleTapPlay)
         }
     }
 
@@ -164,7 +159,7 @@ internal fun ReadaloudHighlightCard(
                                     "Highlight stays on pause and clears when you turn the page."
                             }
                         },
-                        onSelect = { onUpdateModes(it, doubleTapPlay, freeBrowseMode) },
+                        onSelect = { onUpdateModes(it, doubleTapPlay) },
                     )
                 }
 
@@ -188,25 +183,9 @@ internal fun ReadaloudHighlightCard(
                                     "Double tap starts audio only with headphones connected."
                             }
                         },
-                        onSelect = { onUpdateModes(highlightVisibility, it, freeBrowseMode) },
+                        onSelect = { onUpdateModes(highlightVisibility, it) },
                     )
-                    // "always" is reachable only through the dock Free Browse lock control.
-                    SegmentedRow(
-                        caption = "Free Browse",
-                        options = listOf("never" to "Never", "paused" to "Paused"),
-                        selected = freeBrowseMode,
-                        description = { value ->
-                            when (value) {
-                                "paused" ->
-                                    "While paused, page turns leave the playhead behind."
-                                "always" ->
-                                    "Page turns never move the playhead; audio plays on. " +
-                                        "Set by the dock Free Browse lock control."
-                                else -> "Page turns move the playhead with you."
-                            }
-                        },
-                        onSelect = { onUpdateModes(highlightVisibility, doubleTapPlay, it) },
-                    )
+
                 }
                 SettingSlider(
                     label = "Readaloud Speed",
@@ -217,67 +196,6 @@ internal fun ReadaloudHighlightCard(
                     onCommit = { onUpdatePlaybackSpeed(roundTo(it, 2)) },
                 )
 
-                HorizontalDivider()
-                SettingsSectionHeader("Automatic Rewind")
-                SettingSwitch(
-                    label = "Automatic Rewind",
-                    checked = automaticRewindEnabled,
-                    onToggle = {
-                        onUpdateRewind(
-                            it,
-                            automaticRewindAfterInterruption,
-                            automaticRewindAfterBreak,
-                        )
-                    },
-                )
-                if (automaticRewindEnabled) {
-                    SettingSlider(
-                        label = "After Interruption",
-                        value = automaticRewindAfterInterruption,
-                        range = 0f..30f,
-                        format = { "${it.roundToInt()}s" },
-                        onPreview = {
-                            onUpdateRewind(
-                                automaticRewindEnabled,
-                                it.roundToInt().toDouble(),
-                                automaticRewindAfterBreak,
-                            )
-                        },
-                        onCommit = {
-                            onUpdateRewind(
-                                automaticRewindEnabled,
-                                it.roundToInt().toDouble(),
-                                automaticRewindAfterBreak,
-                            )
-                        },
-                    )
-                    SettingSlider(
-                        label = "After Long Break",
-                        value = automaticRewindAfterBreak,
-                        range = 0f..30f,
-                        format = { "${it.roundToInt()}s" },
-                        onPreview = {
-                            onUpdateRewind(
-                                automaticRewindEnabled,
-                                automaticRewindAfterInterruption,
-                                it.roundToInt().toDouble(),
-                            )
-                        },
-                        onCommit = {
-                            onUpdateRewind(
-                                automaticRewindEnabled,
-                                automaticRewindAfterInterruption,
-                                it.roundToInt().toDouble(),
-                            )
-                        },
-                    )
-                }
-                CardFooterText(
-                    "Resuming steps back a few seconds. A pause longer than five minutes " +
-                        "counts as a break; shorter pauses and interruptions (calls, " +
-                        "navigation, voice assistants) use the other amount. Applies to " +
-                        "readaloud and audiobooks, including Android Auto.",
-                )
             }
         }
     }
@@ -408,7 +326,7 @@ private fun ReadaloudPreviewPane(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
             ) {
                 Icon(
-                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    if (isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline,
                     contentDescription = if (isPlaying) "Pause preview" else "Play preview",
                     tint = MaterialTheme.colorScheme.primary,
                 )

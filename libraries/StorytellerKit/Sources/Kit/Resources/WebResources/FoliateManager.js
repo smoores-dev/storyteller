@@ -99,6 +99,8 @@ const getCSS = ({
     @namespace epub "http://www.idpf.org/2007/ops";
     html {
         color-scheme: light dark;
+        -webkit-text-size-adjust: 100% !important;
+        text-size-adjust: 100% !important;
         ${backgroundColor ? backgroundColorCSS : ""}
     }
     @media (prefers-color-scheme: dark) {
@@ -586,13 +588,15 @@ class FoliateManager {
       this.#reportHighlightVisibility()
 
     if (this.#pendingHighlight) {
-      const { sectionIndex: pendingSectionIndex, textId } =
-        this.#pendingHighlight
+      const pending = this.#pendingHighlight
+      const { sectionIndex: pendingSectionIndex, textId } = pending
       debugLog(
         "FoliateManager",
         `Checking pending highlight: section=${pendingSectionIndex}, textId=${textId}`,
       )
       setTimeout(() => {
+        // A newer highlight or a clear replaced this request.
+        if (this.#pendingHighlight !== pending) return
         this.highlightFragment(pendingSectionIndex, textId)
       }, 50)
     }
@@ -681,8 +685,27 @@ class FoliateManager {
     return this.#view?.goRight(animated, true)
   }
 
-  presentReading({ documentID, playing, highlight, follow, anchor }) {
+  presentReading({
+    documentID,
+    playing,
+    highlight,
+    follow,
+    anchor,
+    suppressSelection = false,
+  }) {
     if (documentID !== this.#bridge.documentID) return false
+    for (const { doc } of this.#view?.renderer?.getContents?.() ?? []) {
+      const id = "storyteller-scroll-browse-selection"
+      const existing = doc.getElementById(id)
+      if (suppressSelection && !existing) {
+        const style = doc.createElement("style")
+        style.id = id
+        style.textContent =
+          "* { user-select: none !important; -webkit-user-select: none !important; }"
+        doc.head.append(style)
+        doc.getSelection?.()?.removeAllRanges()
+      } else if (!suppressSelection) existing?.remove()
+    }
     this.setPlaybackActive(playing)
     if (highlight && anchor)
       this.highlightFragment(anchor.sectionIndex, anchor.textId, false)
@@ -1576,6 +1599,11 @@ class FoliateManager {
       renderer.setReflowAnchor?.(el)
   }
 
+  #deferHighlight(sectionIndex, textId) {
+    this.clearHighlight()
+    this.#pendingHighlight = { sectionIndex, textId }
+  }
+
   highlightFragment(sectionIndex, textId, seekToLocation = false) {
     debugLog(
       "FoliateManager",
@@ -1623,7 +1651,7 @@ class FoliateManager {
         "FoliateManager",
         "No contents loaded, storing pending highlight and navigating",
       )
-      this.#pendingHighlight = { sectionIndex, textId }
+      this.#deferHighlight(sectionIndex, textId)
       if (seekToLocation && sectionHref)
         this.#view.goTo(`${sectionHref}#${textId}`)
       return
@@ -1635,7 +1663,7 @@ class FoliateManager {
         "FoliateManager",
         `Section ${sectionIndex} not currently loaded, storing pending highlight and navigating`,
       )
-      this.#pendingHighlight = { sectionIndex, textId }
+      this.#deferHighlight(sectionIndex, textId)
       if (seekToLocation && sectionHref)
         this.#view.goTo(`${sectionHref}#${textId}`)
       return
@@ -1648,7 +1676,7 @@ class FoliateManager {
         "FoliateManager",
         `Element ${textId} not found yet in section ${sectionIndex}, storing as pending`,
       )
-      this.#pendingHighlight = { sectionIndex, textId }
+      this.#deferHighlight(sectionIndex, textId)
       if (seekToLocation && sectionHref)
         this.#view.goTo(`${sectionHref}#${textId}`)
       return
@@ -1741,6 +1769,7 @@ class FoliateManager {
       }
     }
     this.#highlightedElement = null
+    this.#pendingHighlight = null
     this.#clearReadaloudHighlight()
   }
 

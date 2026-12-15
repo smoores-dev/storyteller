@@ -30,6 +30,12 @@ import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.outlined.NoteAdd
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Battery0Bar
@@ -46,9 +52,11 @@ import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ScreenLockRotation
 import androidx.compose.material.icons.filled.ScreenRotation
@@ -93,6 +101,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.SlotRef
@@ -119,6 +128,7 @@ internal data class PlayerDisplayModel(
     val bookFraction: Double? = null,
     val currentPage: Int? = null,
     val totalPages: Int? = null,
+    val scrollingPageText: String? = null,
     val chapterIndex: Int? = null,
     val chapterCount: Int? = null,
     val sleepTimerRemaining: Double? = null,
@@ -127,6 +137,9 @@ internal data class PlayerDisplayModel(
     val hasAudioNarration: Boolean = false,
     val isScrollingMode: Boolean = false,
     val freeBrowseMode: String = "never",
+    val isBookmarked: Boolean = false,
+    val readerThemeMode: String = "device",
+    val keepAwake: Boolean = true,
 ) {
     val chapterTimeRemaining: Double?
         get() {
@@ -179,6 +192,9 @@ internal data class PlayerActions(
     val onLeadingTap: () -> Unit = {},
     val onOpenChapters: () -> Unit = {},
     val onOpenBookmarks: () -> Unit = {},
+    val onToggleBookmark: () -> Unit = {},
+    val onCycleReaderTheme: () -> Unit = {},
+    val onToggleKeepAwake: () -> Unit = {},
     val onOpenReadingTimeline: () -> Unit = {},
     val onOpenImageGallery: () -> Unit = {},
     val onOpenSearch: () -> Unit = {},
@@ -381,10 +397,23 @@ internal fun PlayerComplicationView(
             )
         }
         PlayerComplication.CHAPTERS -> ControlButton(
-            Icons.AutoMirrored.Filled.Toc, "Chapters", style, actions.onOpenChapters, contentColor,
+            Icons.AutoMirrored.Filled.Toc, complication.displayName, style, actions.onOpenChapters, contentColor,
         )
         PlayerComplication.BOOKMARKS -> ControlButton(
-            Icons.Filled.BookmarkBorder, "Bookmarks", style, actions.onOpenBookmarks, contentColor,
+            Icons.Outlined.NoteAdd, "Annotations", style, actions.onOpenBookmarks, contentColor,
+        )
+        PlayerComplication.BOOKMARK_TOGGLE -> ControlButton(
+            if (display.isBookmarked) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+            if (display.isBookmarked) "Remove bookmark" else "Bookmark page", style, actions.onToggleBookmark, contentColor,
+        )
+        PlayerComplication.READER_THEME -> ControlButton(
+            when (display.readerThemeMode) { "light" -> Icons.Outlined.LightMode; "dark" -> Icons.Outlined.DarkMode; else -> Icons.Outlined.BrightnessAuto },
+            "Reader theme: ${display.readerThemeMode}", style, actions.onCycleReaderTheme, contentColor,
+        )
+        PlayerComplication.KEEP_AWAKE -> ControlButton(
+            if (display.keepAwake) Icons.Filled.LocalCafe else Icons.Outlined.LocalCafe,
+            if (display.keepAwake) "Keep awake on" else "Keep awake off",
+            style, actions.onToggleKeepAwake, contentColor,
         )
         PlayerComplication.READING_TIMELINE -> ControlButton(
             Icons.Filled.History, "Reading timeline", style,
@@ -452,33 +481,31 @@ private fun PlayPauseButton(
     editingPreview: Boolean,
     contentColor: Color,
 ) {
-    val icon = if (display.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow
+    val icon = when (style) {
+        is ComplicationStyle.MiniRow, is ComplicationStyle.Dock ->
+            if (display.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow
+        else ->
+            if (display.isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline
+    }
     val description = if (display.isPlaying) "Pause" else "Play"
-    val (diameter, glyph, circled) = when (style) {
+    val (diameter, glyph) = when (style) {
         // The editing preview is narrower than the real card, so the full-size
-        // circle would spill out of its slot box.
+        // button would spill out of its slot box.
         is ComplicationStyle.MiniRow -> when {
-            editingPreview -> Triple(36.dp, 20.dp, true)
-            style.compact -> Triple(48.dp, 26.dp, true)
-            else -> Triple(54.dp, 30.dp, true)
+            editingPreview -> Pair(36.dp, 20.dp)
+            style.compact -> Pair(48.dp, 26.dp)
+            else -> Pair(54.dp, 30.dp)
         }
-        ComplicationStyle.ScrubRow -> Triple(34.dp, 20.dp, false)
-        is ComplicationStyle.Dock -> Triple(44.dp, 22.dp, false)
+        ComplicationStyle.ScrubRow -> Pair(34.dp, 20.dp)
+        is ComplicationStyle.Dock -> Pair(44.dp, 22.dp)
         is ComplicationStyle.MenuBar, is ComplicationStyle.FullPlayer ->
-            Triple(44.dp, 22.dp, false)
-        ComplicationStyle.StatBand, ComplicationStyle.PickerThumb -> Triple(32.dp, 18.dp, true)
+            Pair(44.dp, 22.dp)
+        ComplicationStyle.StatBand, ComplicationStyle.PickerThumb -> Pair(32.dp, 18.dp)
     }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .clip(CircleShape)
-            .then(
-                if (circled) {
-                    Modifier.background(contentColor.copy(alpha = 0.1f), CircleShape)
-                } else {
-                    Modifier
-                }
-            )
             .clickable(onClick = actions.onPlayPause)
             .size(diameter),
     ) {
@@ -755,7 +782,7 @@ private fun FreeBrowseLockButton(
     ) {
         Icon(
             Icons.Filled.Link,
-            contentDescription = "Free browse lock",
+            contentDescription = if (browsing) "Snap back to audio" else "Free browse",
             tint = if (browsing) accent else style.controlColor(contentColor),
             modifier = Modifier.size(style.controlGlyphSize),
         )
@@ -892,6 +919,7 @@ private fun percentText(display: PlayerDisplayModel): String {
 }
 
 private fun pageText(display: PlayerDisplayModel): String {
+    display.scrollingPageText?.let { return it }
     val current = display.currentPage
     val total = display.totalPages
     if (current == null || total == null || total <= 0) return "Page - of -"

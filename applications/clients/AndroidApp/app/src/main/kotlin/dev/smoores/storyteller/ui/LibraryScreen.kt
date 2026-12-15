@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import dev.smoores.storyteller.R
+import dev.smoores.storyteller.model.AppSettings
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.BookID
 import dev.smoores.storyteller.model.BulkActionOptions
@@ -114,10 +115,13 @@ private data class VisibleHomeSection(
     val kind: String,
     val title: String,
     val books: List<Book>,
+    val open: (() -> Unit)? = null,
 )
 
 @Composable
 internal fun LibraryScreen(
+    groups: Map<LibraryCategoryKind, Map<String, LibraryGroup>>,
+    openGroup: (LibraryCategoryKind, String) -> Unit,
     state: StorytellerUiState,
     tab: LibraryTab,
     searchText: String,
@@ -126,7 +130,7 @@ internal fun LibraryScreen(
     filters: LibraryFilterState,
     modifier: Modifier,
     configure: () -> Unit,
-    select: (Book) -> Unit,
+    bookActions: BookTileActions,
     selectSort: (LibrarySortField, Boolean) -> Unit,
     updateFilters: (LibraryFilterState) -> Unit,
     coverRevision: Int,
@@ -156,7 +160,7 @@ internal fun LibraryScreen(
         }
     }
     val filterOptions = remember(state.books) { libraryFilterOptions(state.books) }
-    val homeSections = remember(state.books, state.homeSections, query) {
+    val homeSections = remember(state.books, state.homeSections, query, groups) {
         val booksByID = state.books.associateBy(Book::id)
         state.homeSections.map { section ->
             VisibleHomeSection(
@@ -166,6 +170,13 @@ internal fun LibraryScreen(
                     query.isEmpty() || book.matches(query)
                 },
             )
+        } + groups.flatMap { (kind, entries) ->
+            entries.mapNotNull { (id, entry) ->
+                val books = entry.books.filter { query.isEmpty() || it.matches(query) }
+                if (books.isEmpty()) null else VisibleHomeSection("${kind.name}:$id", entry.name, books.take(12)) {
+                    openGroup(kind, id)
+                }
+            }
         }
     }
 
@@ -234,7 +245,7 @@ internal fun LibraryScreen(
             )
             tab == LibraryTab.Home -> HomeSections(
                 sections = homeSections,
-                select = select,
+                bookActions = bookActions,
                 coverRevision = coverRevision,
                 cover = cover,
                 cachedCover = cachedCover,
@@ -243,7 +254,7 @@ internal fun LibraryScreen(
             else -> Box(Modifier.fillMaxSize()) {
                 BookGrid(
                     books = visibleBooks,
-                    select = select,
+                    bookActions = bookActions,
                     coverRevision = coverRevision,
                     cover = cover,
                     cachedCover = cachedCover,
@@ -643,7 +654,7 @@ private fun ActiveFilterChips(
 @Composable
 private fun HomeSections(
     sections: List<VisibleHomeSection>,
-    select: (Book) -> Unit,
+    bookActions: BookTileActions,
     coverRevision: Int,
     cover: suspend (Book, Boolean, Int, Int) -> Bitmap?,
     cachedCover: (Book, Boolean) -> Bitmap?,
@@ -655,12 +666,20 @@ private fun HomeSections(
     ) {
         listItems(sections, key = VisibleHomeSection::kind) { section ->
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    section.title,
-                    fontFamily = storytellerTitleFont,
-                    fontSize = 22.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        section.title,
+                        fontFamily = storytellerTitleFont,
+                        fontSize = 22.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    section.open?.let { open ->
+                        androidx.compose.material3.TextButton(onClick = open) { Text("See All") }
+                    }
+                }
                 if (section.books.isEmpty()) {
                     Text(
                         "No items currently.",
@@ -686,7 +705,7 @@ private fun HomeSections(
                         listItems(section.books, key = Book::id) { book ->
                             BookTile(
                                 book = book,
-                                select = select,
+                                bookActions = bookActions,
                                 coverRevision = coverRevision,
                                 cover = cover,
                                 cachedCover = cachedCover,
@@ -704,7 +723,7 @@ private fun HomeSections(
 @Composable
 internal fun BookGrid(
     books: List<Book>,
-    select: (Book) -> Unit,
+    bookActions: BookTileActions,
     coverRevision: Int,
     cover: suspend (Book, Boolean, Int, Int) -> Bitmap?,
     cachedCover: (Book, Boolean) -> Bitmap?,
@@ -725,7 +744,7 @@ internal fun BookGrid(
         gridItems(books, key = Book::id) { book ->
             BookTile(
                 book = book,
-                select = select,
+                bookActions = bookActions,
                 coverRevision = coverRevision,
                 cover = cover,
                 cachedCover = cachedCover,
@@ -739,11 +758,16 @@ internal fun BookGrid(
     }
 }
 
+internal class BookTileActions(
+    val settings: AppSettings?,
+    val open: (Book, String?) -> Unit,
+)
+
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun BookTile(
     book: Book,
-    select: (Book) -> Unit,
+    bookActions: BookTileActions,
     coverRevision: Int,
     cover: suspend (Book, Boolean, Int, Int) -> Bitmap?,
     cachedCover: (Book, Boolean) -> Bitmap?,
@@ -753,16 +777,19 @@ private fun BookTile(
     selected: Boolean = false,
     toggleSelected: ((BookID) -> Unit)? = null,
 ) {
-    val tileModifier = if (toggleSelected == null) {
-        modifier.clickable { select(book) }
-    } else {
-        modifier.combinedClickable(
-            onClick = {
-                if (selecting) toggleSelected(book.id) else select(book)
-            },
-            onLongClick = { toggleSelected(book.id) },
-        )
+    val mode = bookActions.settings?.coverPlaybackMode(book.media)
+    var showMenu by remember(book.id) { mutableStateOf(false) }
+    val longPress: (() -> Unit)? = when {
+        selecting || mode == null -> toggleSelected?.let { toggle -> { toggle(book.id) } }
+        toggleSelected == null -> ({ bookActions.open(book, null) })
+        else -> ({ showMenu = true })
     }
+    val tileModifier = modifier.combinedClickable(
+        onClick = {
+            if (selecting) toggleSelected?.invoke(book.id) else bookActions.open(book, mode)
+        },
+        onLongClick = longPress,
+    )
     Column(
         tileModifier
             .let { base ->
@@ -780,6 +807,18 @@ private fun BookTile(
             },
     ) {
         Box {
+            if (showMenu && toggleSelected != null) {
+                DropdownMenu(expanded = true, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(text = { Text("Book Details") }, onClick = {
+                        showMenu = false
+                        bookActions.open(book, null)
+                    })
+                    DropdownMenuItem(text = { Text("Select") }, onClick = {
+                        showMenu = false
+                        toggleSelected(book.id)
+                    })
+                }
+            }
             BookCover(
                 book = book,
                 width = 320,

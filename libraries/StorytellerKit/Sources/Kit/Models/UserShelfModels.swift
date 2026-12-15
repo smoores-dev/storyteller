@@ -95,7 +95,7 @@ public struct UserShelfCreatePayload: Encodable, Sendable {
     }
 }
 
-// PATCH semantics: only keys present in the body are applied, and books, when present,
+// Partial-update (PUT) semantics: only keys present in the body are applied, and books, when present,
 // replaces the whole manual list.
 public struct UserShelfUpdatePayload: Encodable, Sendable {
     public var name: String?
@@ -126,4 +126,37 @@ public struct UserShelfUpdatePayload: Encodable, Sendable {
         try container.encodeTriState(color, forKey: .color)
         try container.encodeIfPresent(books, forKey: .books)
     }
+}
+
+extension UserShelf {
+    public var isStatic: Bool { filter == nil || filter?.isNull == true }
+
+    public func updatingMembership(_ ids: [String], removing: Bool) -> [String] {
+        let existing = books.sorted { ($0.position ?? Int.max) < ($1.position ?? Int.max) }
+            .map(\.bookUuid)
+        let removed = removing ? Set(ids) : []
+        var seen = Set<String>()
+        return (existing + (removing ? [] : ids)).filter {
+            !removed.contains($0) && seen.insert($0).inserted
+        }
+    }
+    public func movingBook(_ uuid: String, by offset: Int) -> [String] {
+        var ids = updatingMembership([], removing: false)
+        guard let index = ids.firstIndex(of: uuid) else { return ids }
+        let target = index + max(-index, min(ids.count - 1 - index, offset))
+        ids.remove(at: index)
+        ids.insert(uuid, at: target)
+        return ids
+    }
+
+    // Older servers ignore shelf positions when returning books.
+    public func orderedVisibleBookUUIDs(_ visible: [String]) -> [String] {
+        guard orderBy == "position" else { return visible }
+        let allowed = Set(visible)
+        let stored = updatingMembership([], removing: false)
+        let ordered = orderDirection == "desc" ? Array(stored.reversed()) : stored
+        let known = Set(stored)
+        return ordered.filter { allowed.contains($0) } + visible.filter { !known.contains($0) }
+    }
+
 }

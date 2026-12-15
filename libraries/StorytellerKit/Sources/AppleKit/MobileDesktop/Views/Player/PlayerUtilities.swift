@@ -6,6 +6,7 @@ public struct ProgressData {
     public let chapterLabel: String?
     public let chapterCurrentPage: Int?
     public let chapterTotalPages: Int?
+    public let scrollingPageText: String?
     public let chapterCurrentSecondsAudio: Double?
     public let chapterTotalSecondsAudio: Double?
     public let bookCurrentSecondsAudio: Double?
@@ -17,6 +18,7 @@ public struct ProgressData {
         chapterLabel: String? = nil,
         chapterCurrentPage: Int? = nil,
         chapterTotalPages: Int? = nil,
+        scrollingPageText: String? = nil,
         chapterCurrentSecondsAudio: Double? = nil,
         chapterTotalSecondsAudio: Double? = nil,
         bookCurrentSecondsAudio: Double? = nil,
@@ -27,6 +29,7 @@ public struct ProgressData {
         self.chapterLabel = chapterLabel
         self.chapterCurrentPage = chapterCurrentPage
         self.chapterTotalPages = chapterTotalPages
+        self.scrollingPageText = scrollingPageText
         self.chapterCurrentSecondsAudio = chapterCurrentSecondsAudio
         self.chapterTotalSecondsAudio = chapterTotalSecondsAudio
         self.bookCurrentSecondsAudio = bookCurrentSecondsAudio

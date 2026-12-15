@@ -72,6 +72,7 @@ data class StorytellerUiState(
     val session: SessionState? = null,
     val readerOpen: ReaderOpenResult? = null,
     val reader: ReaderState? = null,
+    val readerPreferences: ReaderState? = null,
     val readerBookID: BookID? = null,
     val readerModeName: String? = null,
     val successfulSettingsSaves: Int = 0,
@@ -175,6 +176,14 @@ class StorytellerViewModel private constructor(
                 .onFailure(::showError)
             bookDetailsLoading.remove(book.id)
         }
+    }
+
+    internal suspend fun loadShelves(sourceID: String, shelfID: String?): List<PersonalShelf> {
+        val request = org.json.JSONObject()
+            .put("sourceID", sourceID)
+            .put("operation", if (shelfID == null) "list" else "books")
+            .put("uuid", shelfID)
+        return client.staticShelfRequest(request).personalShelves(shelfID)
     }
 
     suspend fun bulkActionOptions(books: List<Book>): BulkActionOptions =
@@ -311,11 +320,29 @@ class StorytellerViewModel private constructor(
         }
     }
 
+    private val preferenceWrites = Mutex()
+
+    fun readerPreferences(dark: Boolean, command: String, value: Double, text: String) {
+        viewModelScope.launch {
+            preferenceWrites.withLock {
+                runCatching { client.readerPreferences(dark, command, value, text) }
+                    .onSuccess { mutableState.value = mutableState.value.copy(readerPreferences = it) }
+                    .onFailure(::showError)
+            }
+        }
+    }
+
     fun updateAppSettings(
         progressSyncIntervalSeconds: Double? = null,
         metadataRefreshIntervalSeconds: Double? = null,
         autoSyncToNewerServerPosition: Boolean? = null,
         liveReadingSyncEnabled: Boolean? = null,
+        automaticRewindEnabled: Boolean? = null,
+        automaticRewindAfterInterruption: Double? = null,
+        automaticRewindAfterBreak: Double? = null,
+        tapToPlayPreferredPlayer: Boolean? = null,
+        preferAudioOverEbook: Boolean? = null,
+        accentColorHex: String? = null,
         colorMode: String? = null,
         colorIntensity: Double? = null,
         doubleCoverAlignment: String? = null,
@@ -328,6 +355,12 @@ class StorytellerViewModel private constructor(
                     metadataRefreshIntervalSeconds = metadataRefreshIntervalSeconds,
                     autoSyncToNewerServerPosition = autoSyncToNewerServerPosition,
                     liveReadingSyncEnabled = liveReadingSyncEnabled,
+                    automaticRewindEnabled = automaticRewindEnabled,
+                    automaticRewindAfterInterruption = automaticRewindAfterInterruption,
+                    automaticRewindAfterBreak = automaticRewindAfterBreak,
+                    tapToPlayPreferredPlayer = tapToPlayPreferredPlayer,
+                    preferAudioOverEbook = preferAudioOverEbook,
+                    accentColorHex = accentColorHex,
                     colorMode = colorMode,
                     colorIntensity = colorIntensity,
                     doubleCoverAlignment = doubleCoverAlignment,

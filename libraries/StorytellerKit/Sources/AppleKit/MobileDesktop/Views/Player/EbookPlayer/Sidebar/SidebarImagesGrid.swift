@@ -78,7 +78,10 @@ struct SidebarImagesGrid: View {
     private var grid: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())],
+                columns: [
+                    GridItem(.flexible(), spacing: 10, alignment: .top),
+                    GridItem(.flexible(), alignment: .top),
+                ],
                 spacing: 14,
             ) {
                 ForEach(visibleItems) { item in
@@ -224,6 +227,14 @@ struct SidebarImagesGrid: View {
     }
 }
 
+private extension BookImageItem {
+    var sidebarDescription: String {
+        let title = displayTitle
+        guard let altText, !altText.isEmpty, altText != title else { return title }
+        return "\(title)\n\(altText)"
+    }
+}
+
 private struct SidebarImageCell: View {
     let item: BookImageItem
     let provider: BookImageDataProvider?
@@ -274,10 +285,10 @@ private struct SidebarImageCell: View {
                 }
             }
 
-            Text(item.displayTitle)
+            Text(item.sidebarDescription)
                 .font(.caption)
                 .foregroundStyle(theme.foreground)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
 
             Text(subtitle)
@@ -320,6 +331,33 @@ private struct SidebarImageZenView: View {
     @State private var hovering = false
 
     var body: some View {
+        VStack(spacing: 4) {
+            preview
+            ViewThatFits(in: .vertical) {
+                descriptionText
+                ScrollView { descriptionText }
+                    .id(item.id)
+            }
+            .frame(maxHeight: 140)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var descriptionText: some View {
+        VStack(spacing: 4) {
+            Text(item.sidebarDescription)
+                .font(.caption)
+                .foregroundStyle(theme.foreground)
+            Text(caption)
+                .font(.caption2)
+                .foregroundStyle(theme.tertiary)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var preview: some View {
         ZStack {
             Group {
                 if let image {
@@ -360,13 +398,6 @@ private struct SidebarImageZenView: View {
                     .padding(10)
                 }
                 Spacer()
-                Text(item.displayTitle.isEmpty ? caption : "\(item.displayTitle) \u{00B7} \(caption)")
-                    .font(.caption2)
-                    .foregroundStyle(theme.tertiary)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
             }
 
             if hovering {

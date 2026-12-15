@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class ReaderLayoutTests: XCTestCase {
-    func testChromeVisibilityPreservesReaderViewport() async throws {
+    private func openReader() async throws -> (UIWindow, WKWebView) {
         let started = await StorytellerRuntime.start()
         XCTAssertTrue(started)
         let scene = try XCTUnwrap(
@@ -79,6 +79,61 @@ final class ReaderLayoutTests: XCTestCase {
             ) as? Bool
         XCTAssertEqual(ready, true)
         try await Task.sleep(for: .milliseconds(500))
+        return (window, webView)
+    }
+
+    func testRotationPreservesScrollingTextSize() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone rotation") }
+        let (window, webView) = try await openReader()
+        let scene = try XCTUnwrap(window.windowScene)
+        try await webView.evaluateJavaScript(
+            "window.foliateManager.updateStyles(JSON.stringify({scrollingMode:true,fontSize:20})); true"
+        )
+        func wordWidth() async throws -> Double {
+            try await Task.sleep(for: .milliseconds(600))
+            let value = try await webView.evaluateJavaScript("""
+                (() => {
+                    const doc = document.querySelector('foliate-view').renderer.getContents()[0].doc
+                    const sentence = doc.getElementById('sentence-0')
+                    const walker = doc.createTreeWalker(sentence, NodeFilter.SHOW_TEXT)
+                    const range = doc.createRange()
+                    range.setStart(sentence, 0)
+                    let remaining = 'Sentence'.length
+                    while (walker.nextNode()) {
+                        const text = walker.currentNode
+                        if (text.length >= remaining) {
+                            range.setEnd(text, remaining)
+                            break
+                        }
+                        remaining -= text.length
+                    }
+                    return range.getBoundingClientRect().width
+                })()
+                """)
+            return try XCTUnwrap(value as? Double)
+        }
+
+        let initial = try await wordWidth()
+        XCTAssertGreaterThan(initial, 0)
+        for orientation in [UIInterfaceOrientationMask.landscapeRight, .portrait] {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientation)) { error in
+                XCTFail(error.localizedDescription)
+            }
+            for _ in 0..<60 {
+                if (window.bounds.width > window.bounds.height) == (orientation == .landscapeRight) {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            let width = try await wordWidth()
+            print("Rotation measurement", window.bounds, initial, width)
+            XCTAssertEqual(window.bounds.width > window.bounds.height, orientation == .landscapeRight)
+            XCTAssertEqual(width, initial, accuracy: 0.5)
+        }
+    }
+
+    func testChromeVisibilityPreservesReaderViewport() async throws {
+        let (window, webView) = try await openReader()
         let initialFrame = webView.convert(webView.bounds, to: window)
         let initialHeight = try await webView.evaluateJavaScript("innerHeight") as? Double
         try await webView.evaluateJavaScript(

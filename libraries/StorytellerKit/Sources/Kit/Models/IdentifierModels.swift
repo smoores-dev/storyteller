@@ -7,7 +7,7 @@ import Foundation
 public struct BookIdentifier: Codable, Hashable, Sendable {
     /// Kinds the server assigns to its built-in types; custom types have a nil kind.
     public static let knownKinds: Set<String> = [
-        "doi", "asin", "audible", "isbn-13", "hardcover-edition-id", "hardcover-book-slug",
+        "doi", "asin", "audible", "isbn-13", "hardcover-edition-id", "hardcover-book-slug", "hardcover-book-id",
     ]
 
     public let typeUuid: String
@@ -51,6 +51,7 @@ public struct BookIdentifier: Codable, Hashable, Sendable {
             case "asin": return "ASIN"
             case "audible": return "Audible ASIN"
             case "isbn-13": return "ISBN-13"
+            case "hardcover-book-id": return "Hardcover Book ID"
             case "hardcover-book-slug": return "Hardcover Book Slug"
             case "hardcover-edition-id": return "Hardcover Edition ID"
             default: return typeName
@@ -62,7 +63,7 @@ public struct BookIdentifier: Codable, Hashable, Sendable {
     /// The web client's per-kind links (`identifierKinds.ts`), with one app-specific
     /// twist: audiobook-scoped ISBNs link to Libro.FM instead of isbnsearch.org.
     /// Custom types fall back to their `urlTemplate`.
-    public func resolvedURL(audiobookScoped: Bool = false, hardcoverSlug: String? = nil) -> URL? {
+    public func resolvedURL(audiobookScoped: Bool = false, hardcoverSlug: String? = nil, bookTitle: String? = nil) -> URL? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         switch kind {
             case "doi":
@@ -70,7 +71,11 @@ public struct BookIdentifier: Codable, Hashable, Sendable {
             case "asin":
                 return URL(string: "https://www.amazon.com/dp/" + Self.encodeURIComponent(trimmed))
             case "audible":
-                return URL(string: "https://www.audible.com/pd/" + Self.encodeURIComponent(trimmed))
+                let title = (bookTitle ?? "").folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+                let slug = title.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                    .filter { !$0.isEmpty }.joined(separator: "-")
+                let product = slug.isEmpty ? "Audiobook" : "\(slug)-Audiobook"
+                return URL(string: "https://www.audible.com/pd/\(Self.encodeURIComponent(product))/\(Self.encodeURIComponent(trimmed))")
             case "isbn-13":
                 let digits = trimmed.replacingOccurrences(
                     of: "[-\\s]", with: "", options: .regularExpression)
@@ -80,6 +85,9 @@ public struct BookIdentifier: Codable, Hashable, Sendable {
                         : "https://isbnsearch.org/isbn/" + digits)
             case "hardcover-book-slug":
                 return URL(string: "https://hardcover.app/books/" + Self.encodeURIComponent(trimmed))
+            case "hardcover-book-id":
+                guard let slug = hardcoverSlug, !slug.isEmpty else { return nil }
+                return URL(string: "https://hardcover.app/books/" + Self.encodeURIComponent(slug))
             case "hardcover-edition-id":
                 guard let slug = hardcoverSlug?.trimmingCharacters(in: .whitespacesAndNewlines),
                     !slug.isEmpty

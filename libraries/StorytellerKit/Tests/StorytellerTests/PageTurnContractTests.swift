@@ -36,6 +36,7 @@ final class ProtocolTestView: JSEvaluating {
     var dropReply = false
     var unavailable = false
     var hangSnapshot = false
+    var beforeSnapshot: (() -> Void)?
     var status = "completed"
     var completionLocation: ReaderLocation?
     private var receipts: [String: ReaderReceipt] = [:]
@@ -72,6 +73,9 @@ final class ProtocolTestView: JSEvaluating {
             return "true"
         }
         if script.hasPrefix(snapshotPrefix) {
+            let callback = beforeSnapshot
+            beforeSnapshot = nil
+            callback?()
             if hangSnapshot { try await Task.sleep(for: .seconds(10)) }
             let json = String(script.dropFirst(snapshotPrefix.count).dropLast(2))
             let anchor = try JSONDecoder().decode(ReaderPlayhead?.self, from: Data(json.utf8))
@@ -313,14 +317,14 @@ struct ProtocolTestSession {
                 id: "chapter-0.xhtml",
                 label: "One",
                 level: nil,
-                mediaOverlay: audio ? entries : [],
+                mediaOverlay: audio ? entries.filter { $0.textHref == "chapter-0.xhtml" } : [],
             ),
             SectionInfo(
                 index: 1,
                 id: "chapter-1.xhtml",
-                label: "Unnarrated",
+                label: "Two",
                 level: nil,
-                mediaOverlay: [],
+                mediaOverlay: audio ? entries.filter { $0.textHref == "chapter-1.xhtml" } : [],
             ),
         ]
         if audio {

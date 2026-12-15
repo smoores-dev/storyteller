@@ -21,7 +21,6 @@ struct SidebarView: View {
     @Environment(StorytellerEnvironment.self) private var storytellerEnvironment
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
-    @State private var editingShelf: SmartShelf?
     @State private var editingBookSource: BookSourceRecord?
     @State private var showCustomizeSidebar: Bool = false
     @State private var showCustomizeSidebarWithDashboard: Bool = false
@@ -78,26 +77,30 @@ struct SidebarView: View {
             }
             return Self.sidebarItem(for: source, pinned: true)
         }
-        if let resolved = Self.resolveDynamicPin(id: id) {
-            return resolved
+        if id.hasPrefix("pin.serverCollection:") {
+            let key = String(id.dropFirst("pin.serverCollection:".count))
+            guard let name = mediaViewModel.collectionName(for: key) else { return nil }
+            return SidebarItemDescription(
+                id: id, name: name, systemImage: "rectangle.stack", badge: -1,
+                content: .mediaGrid(MediaGridConfiguration(
+                    title: name, mediaKind: .ebook, preferredTileWidth: 120,
+                    minimumTileWidth: 50, collectionFilter: key,
+                )),
+            )
         }
-        guard id.hasPrefix("pin.smartShelf:") else { return nil }
-        let uuidString = String(id.dropFirst("pin.smartShelf:".count))
-        guard let uuid = UUID(uuidString: uuidString),
-            let shelf = mediaViewModel.smartShelves.first(where: { $0.id == uuid })
-        else {
-            return nil
-        }
-        return SidebarItemDescription(
-            id: id,
-            name: shelf.name,
-            systemImage: "sparkles.rectangle.stack",
-            badge: -1,
-            content: .smartShelfDetail(uuid),
-        )
+        return Self.resolveDynamicPin(id: id)
     }
 
     static func resolveDynamicPin(id: String) -> SidebarItemDescription? {
+        if let pin = SidebarPinHelper.staticShelfPin(id) {
+            return SidebarItemDescription(
+                id: id,
+                name: UserDefaults.standard.string(forKey: id) ?? "My Shelf",
+                systemImage: "rectangle.stack",
+                badge: -1,
+                content: .staticShelfDetail(sourceID: pin.sourceID, uuid: pin.uuid),
+            )
+        }
         if id.hasPrefix("pin.sidebar:") {
             let stableId = String(id.dropFirst("pin.sidebar:".count))
             guard var description = SidebarConfigHelper.defaultItemLookup[stableId] else {
@@ -294,7 +297,6 @@ struct SidebarView: View {
     }
 
     var body: some View {
-        let _ = mediaViewModel.smartShelves
         let config = sidebarConfig
         #if os(macOS)
         VStack(spacing: 0) {
@@ -371,9 +373,6 @@ struct SidebarView: View {
                 UserDefaults.standard.string(forKey: "home.sectionConfig") ?? "[]"
             registerSidebarContents(config: config)
         }
-        .onChange(of: mediaViewModel.smartShelves) {
-            registerSidebarContents(config: config)
-        }
         .onChange(of: mediaViewModel.bookSources) {
             syncBookSourcesIntoSidebarConfig()
             registerSidebarContents(config: config)
@@ -414,11 +413,6 @@ struct SidebarView: View {
                     Image(systemName: "ellipsis.circle")
                     .foregroundStyle(.secondary)
                 }
-            }
-        }
-        .sheet(item: $editingShelf) { shelf in
-            SmartShelfCreatorView(existingShelf: shelf) { updatedShelf in
-                Task { await mediaViewModel.saveSmartShelf(updatedShelf) }
             }
         }
         .sheet(item: $editingBookSource) { source in
@@ -708,25 +702,6 @@ struct SidebarView: View {
             }
         }
 
-        if item.id.hasPrefix("pin.smartShelf:") {
-            let uuidString = String(item.id.dropFirst("pin.smartShelf:".count))
-            if let uuid = UUID(uuidString: uuidString),
-                let shelf = mediaViewModel.smartShelves.first(where: { $0.id == uuid })
-            {
-                Divider()
-                Button {
-                    editingShelf = shelf
-                } label: {
-                    Label("Edit Shelf", systemImage: "pencil")
-                }
-                Button(role: .destructive) {
-                    Task { await mediaViewModel.deleteSmartShelf(id: shelf.id) }
-                } label: {
-                    Label("Delete Shelf", systemImage: "trash")
-                }
-            }
-        }
-
         if let sourceID = item.id.bookSourceIDFromSidebarItemID,
             let source = mediaViewModel.bookSources.first(where: { $0.id == sourceID })
         {
@@ -745,7 +720,9 @@ struct SidebarView: View {
             }
         }
 
-        if !isPinned && item.content != .home {
+        if !isPinned && item.content != .home && item.content != .staticShelves
+            && item.content != .collectionsView(.ebook)
+        {
             let dashboardPinId = dashboardPinId(for: item.content)
             if !SidebarPinHelper.isPinned(dashboardPinId) {
                 Button {

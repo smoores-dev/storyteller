@@ -42,8 +42,8 @@ final class InlineMetadataEditModel {
     var descriptionDraft = ""
     var authorsDraft = ""
     var narratorsDraft = ""
-    var seriesNameDraft = ""
-    var seriesPositionDraft = ""
+    var seriesDraft: [MetadataEditorViewModel.EditableSeries] = []
+    private var baselineSeries: [MetadataEditorViewModel.EditableSeries] = []
     var publicationDateDraft = ""
     var tagsDraft = ""
 
@@ -160,17 +160,9 @@ final class InlineMetadataEditModel {
         )
     }
 
-    var seriesPositionBinding: Binding<String> {
-        Binding(
-            get: { [weak self] in self?.seriesPositionDraft ?? "" },
-            set: { [weak self] in self?.seriesPositionDraft = $0 },
-        )
-    }
-
     func isDraftModified(_ field: InlineMetadataField) -> Bool {
         if field == .series {
-            return seriesNameDraft != baselineValue(for: .series)
-                || seriesPositionDraft != baselineSeriesPosition
+            return seriesDraft != baselineSeries
         }
         return draft(for: field) != baselineValue(for: field)
     }
@@ -209,7 +201,7 @@ final class InlineMetadataEditModel {
             case .description: return descriptionDraft
             case .authors: return authorsDraft
             case .narrators: return narratorsDraft
-            case .series: return seriesNameDraft
+            case .series: return ""
             case .publicationDate: return publicationDateDraft
             case .tags: return tagsDraft
         }
@@ -222,7 +214,7 @@ final class InlineMetadataEditModel {
             case .description: descriptionDraft = value
             case .authors: authorsDraft = value
             case .narrators: narratorsDraft = value
-            case .series: seriesNameDraft = value
+            case .series: break
             case .publicationDate: publicationDateDraft = value
             case .tags: tagsDraft = value
         }
@@ -242,7 +234,7 @@ final class InlineMetadataEditModel {
             case .narrators:
                 return (orig.narrators?.compactMap(\.name) ?? []).joined(separator: ", ")
             case .series:
-                return orig.series?.first?.name ?? ""
+                return ""
             case .publicationDate:
                 return MetadataEditorViewModel.EditableBook.dateOnly(orig.publicationDate) ?? ""
             case .tags:
@@ -250,14 +242,16 @@ final class InlineMetadataEditModel {
         }
     }
 
-    private var baselineSeriesPosition: String {
-        InlineMetadataParsing.positionString(originalMetadata?.series?.first?.position)
-    }
-
     private func resetDraft(_ field: InlineMetadataField) {
         setDraft(baselineValue(for: field), for: field)
         if field == .series {
-            seriesPositionDraft = baselineSeriesPosition
+            baselineSeries =
+                originalMetadata.map {
+                    MetadataEditorViewModel.EditableBook(from: $0).series
+                } ?? []
+            baselineSeries =
+                baselineSeries.filter(\.featured) + baselineSeries.filter { !$0.featured }
+            seriesDraft = baselineSeries
         }
     }
 
@@ -300,29 +294,23 @@ final class InlineMetadataEditModel {
                     from: narratorsDraft
                 )
             case .series:
-                let name = seriesNameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                let position = seriesPositionDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !position.isEmpty, Double(position) == nil {
-                    fieldErrors[.series] = "Series position must be a number"
-                    return
-                }
-                var updated = MetadataEditorViewModel.EditableBook(from: orig).series
-                if name.isEmpty {
-                    if !updated.isEmpty {
-                        updated.removeFirst()
+                var updated = seriesDraft
+                for index in updated.indices {
+                    updated[index].name = updated[index].name.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    )
+                    updated[index].position = updated[index].position.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    )
+                    guard !updated[index].name.isEmpty else {
+                        fieldErrors[.series] = "Enter a series name or remove the row"
+                        return
                     }
-                } else if updated.isEmpty {
-                    updated = [
-                        MetadataEditorViewModel.EditableSeries(
-                            name: name,
-                            position: position,
-                            featured: true,
-                            uuid: nil,
-                        )
-                    ]
-                } else {
-                    updated[0].name = name
-                    updated[0].position = position
+                    let position = updated[index].position
+                    guard position.isEmpty || Double(position)?.isFinite == true else {
+                        fieldErrors[.series] = "Series position must be a finite number"
+                        return
+                    }
                 }
                 editor.books[index].series = updated
             case .publicationDate:
@@ -452,83 +440,64 @@ struct InlineMetadataFieldRow: View {
 }
 
 struct InlineMetadataSeriesRow: View {
-    let model: InlineMetadataEditModel
+    @Bindable var model: InlineMetadataEditModel
     var font: Font = .callout
     var autofocus = false
 
-    @FocusState private var focusedPart: Part?
-    @State private var isHoveringRevert = false
-
-    enum Part: Hashable {
-        case name
-        case position
-    }
+    @FocusState private var focusedSeries: UUID?
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                nameField
-                positionField
-                    .frame(width: 72)
-                if model.isSaving(.series) {
-                    ProgressView()
-                        .controlSize(.small)
-                } else if model.isDraftModified(.series) {
-                    InlineMetadataRevertButton {
-                        model.cancel(.series)
-                        focusedPart = nil
-                        isHoveringRevert = false
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach($model.seriesDraft) { $series in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        TextField("Series name", text: $series.name)
+                            .focused($focusedSeries, equals: series.id)
+                            .accessibilityLabel("Series name")
+                        TextField("#", text: $series.position)
+                            .frame(width: 64)
+                            .accessibilityLabel("Position in \(series.name)")
+                        Button {
+                            model.seriesDraft.removeAll { $0.id == series.id }
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(series.name)")
                     }
-                    .onHover { isHoveringRevert = $0 }
+                    Toggle("Featured", isOn: $model.seriesDraft.featuredSeries(series.id))
+                        .toggleStyle(.switch)
+                        .font(.caption)
                 }
             }
             InlineMetadataFieldError(model: model, field: .series)
-        }
-        .onChange(of: focusedPart) { _, focused in
-            // Same revert-click race as InlineMetadataFieldRow.
-            if focused == nil, !isHoveringRevert {
-                model.commit(.series)
-            }
-        }
-        .onAppear {
-            if autofocus {
-                Task { @MainActor in
-                    focusedPart = .name
+            HStack {
+                Button("Add Series", systemImage: "plus") {
+                    let series = MetadataEditorViewModel.EditableSeries(
+                        name: "",
+                        position: "",
+                        featured: model.seriesDraft.isEmpty,
+                        uuid: nil,
+                    )
+                    model.seriesDraft.append(series)
+                    focusedSeries = series.id
                 }
+                Spacer(minLength: 0)
+                if model.isSaving(.series) {
+                    ProgressView().controlSize(.small)
+                }
+                Button("Cancel") { model.cancel(.series) }
+                Button("Save") { model.commit(.series) }
+                    .disabled(!model.isDraftModified(.series))
             }
+            .controlSize(.small)
         }
-    }
-
-    private var nameField: some View {
-        let base = TextField("Series name", text: model.draftBinding(for: .series))
-            .font(font)
-            .textFieldStyle(.roundedBorder)
-            .focused($focusedPart, equals: .name)
-            .onSubmit { model.commit(.series) }
-        #if os(macOS)
-        return base.onExitCommand {
-            model.cancel(.series)
-            focusedPart = nil
+        .font(font)
+        .textFieldStyle(.roundedBorder)
+        .disabled(model.isSaving(.series))
+        .onAppear {
+            if autofocus { focusedSeries = model.seriesDraft.first?.id }
         }
-        #else
-        return base
-        #endif
-    }
-
-    private var positionField: some View {
-        let base = TextField("#", text: model.seriesPositionBinding)
-            .font(font)
-            .textFieldStyle(.roundedBorder)
-            .focused($focusedPart, equals: .position)
-            .onSubmit { model.commit(.series) }
-        #if os(macOS)
-        return base.onExitCommand {
-            model.cancel(.series)
-            focusedPart = nil
-        }
-        #else
-        return base.keyboardType(.decimalPad)
-        #endif
     }
 }
 
@@ -595,22 +564,36 @@ struct InlineMetadataHoverEdit<Content: View>: View {
     let action: () -> Void
     @ViewBuilder let content: () -> Content
 
+    var body: some View {
+        InlineMetadataHoverControl(content: content) {
+            Button(action: action) {
+                Image(systemName: "pencil")
+                    .font(.caption.weight(.semibold))
+                    .frame(width: 16, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(help)
+            .accessibilityLabel(help)
+        }
+    }
+}
+
+struct InlineMetadataHoverControl<Content: View, Control: View>: View {
+    var keepVisible = false
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let control: () -> Control
     @State private var isHovering = false
 
     var body: some View {
         content()
             .padding(.horizontal, 20)
+            .contentShape(Rectangle())
             .overlay(alignment: .trailing) {
-                Button(action: action) {
-                    Image(systemName: "pencil")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 16, height: 20)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .opacity(isHovering ? 1 : 0)
-                .help(help)
-                .accessibilityLabel(help)
+                control()
+                    .foregroundStyle(.secondary)
+                    .tint(.secondary)
+                    .opacity(isHovering || keepVisible ? 1 : 0)
             }
             .onHover { hovering in
                 withAnimation(.easeInOut(duration: 0.12)) {

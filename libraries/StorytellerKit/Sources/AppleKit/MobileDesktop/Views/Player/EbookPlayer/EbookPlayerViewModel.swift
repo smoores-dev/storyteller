@@ -189,7 +189,7 @@ class EbookPlayerViewModel {
     var timelineForwardLocator: BookLocator? = nil
     var timelineForwardDescription = ""
     var showSleepTimerSheet = false
-    var bookmarksPanelInitialTab: BookmarksPanel.Tab = .bookmarks
+    var bookmarksPanelInitialTab: BookmarksPanel.Tab = .all
     var highlights: [Highlight] = []
     var pendingSelection: TextSelectionMessage? = nil
     var pendingEditHighlight: Highlight? = nil
@@ -394,7 +394,7 @@ class EbookPlayerViewModel {
     func handleOnAppear() {
         #if os(iOS)
         recoveryManager = WebViewRecoveryManager(viewModel: self)
-        ScreenWakeLock.shared.set(true, reason: .bookOpen)
+        ScreenWakeLock.shared.set(UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true, reason: .bookOpen)
         #endif
 
         Task { @MainActor in
@@ -427,7 +427,7 @@ class EbookPlayerViewModel {
             _ = self?.recoveryManager?.handleBookStructureReadyIfRecovering()
         }
         #endif
-        session.onPlaybackActivityChanged = { ScreenWakeLock.shared.set($0) }
+        session.onPlaybackActivityChanged = { ScreenWakeLock.shared.set($0 && (UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true)) }
         session.onReadaloudAvailabilityChanged = { [weak self] available in
             self?.styleManager?.setReadaloudModeAvailable(available)
         }
