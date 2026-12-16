@@ -16976,6 +16976,7 @@ __metadata:
     "@types/qrcode": "npm:^1"
     "@types/react": "catalog:"
     "@types/react-dom": "npm:19.2.3"
+    "@types/tar-stream": "npm:^3.1.5"
     "@types/three": "npm:^0.186.0"
     "@types/yauzl": "npm:^2.10.3"
     "@types/yazl": "catalog:"
@@ -17029,6 +17030,7 @@ __metadata:
     sonner: "npm:^2.0.7"
     tailwind-merge: "catalog:"
     tailwindcss: "catalog:"
+    tar-stream: "npm:^2.2.0"
     three: "npm:^0.186.0"
     tsx: "catalog:"
     tw-animate-css: "npm:^1.4.0"
@@ -19589,6 +19591,15 @@ __metadata:
   version: 2.0.6
   resolution: "@types/statuses@npm:2.0.6"
   checksum: 10c0/dd88c220b0e2c6315686289525fd61472d2204d2e4bef4941acfb76bda01d3066f749ac74782aab5b537a45314fcd7d6261eefa40b6ec872691f5803adaa608d
+  languageName: node
+  linkType: hard
+
+"@types/tar-stream@npm:^3.1.5":
+  version: 3.1.5
+  resolution: "@types/tar-stream@npm:3.1.5"
+  dependencies:
+    "@types/node": "npm:*"
+  checksum: 10c0/15fb31e5641892e8a9b85663879fdbe000bfd5d6fd91ce67fec98859bfea702d43e1cb9a0793e9b65006ddb86556248eab0672190abfa86910aabed67db93cf8
   languageName: node
   linkType: hard
 
@@ -41968,7 +41979,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar-stream@npm:^2.0.1":
+"tar-stream@npm:^2.0.1, tar-stream@npm:^2.2.0":
   version: 2.2.0
   resolution: "tar-stream@npm:2.2.0"
   dependencies:

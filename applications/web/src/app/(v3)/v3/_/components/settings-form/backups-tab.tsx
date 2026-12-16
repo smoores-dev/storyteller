@@ -16,6 +16,14 @@ import {
   ConfirmDialog,
   useConfirmAction,
 } from "@storyteller/web-ui/confirm-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@storyteller/web-ui/dialog"
 import { Input } from "@storyteller/web-ui/input"
 import { Label } from "@storyteller/web-ui/label"
 import { Switch } from "@storyteller/web-ui/switch"
@@ -305,11 +313,131 @@ function ScheduleSection() {
   )
 }
 
+const DEFAULT_DEV_DUMP_BOOK_COUNT = 10
+
+function DevelopmentSection() {
+  const t = useTranslation("SettingsPage.tabs.backups")
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [bookCount, setBookCount] = useState(
+    String(DEFAULT_DEV_DUMP_BOOK_COUNT),
+  )
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  const parsedBookCount = Number(bookCount)
+  const isValidBookCount =
+    Number.isInteger(parsedBookCount) && parsedBookCount >= 1
+
+  const handleDownload = useCallback(async () => {
+    if (!isValidBookCount) return
+
+    setIsDownloading(true)
+    try {
+      const response = await fetch("/api/v2/backups/dev-dump", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookCount: parsedBookCount }),
+      })
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`)
+
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download =
+        response.headers
+          .get("Content-Disposition")
+          ?.match(/filename="?([^";]+)"?/)?.[1] ?? "storyteller-dev-dump.tar.gz"
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+      setDialogOpen(false)
+    } catch {
+      toast.error(t("devDumpFailed"))
+    } finally {
+      setIsDownloading(false)
+    }
+  }, [isValidBookCount, parsedBookCount, t])
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("developmentTitle")}</CardTitle>
+        <CardDescription>{t("developmentDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setDialogOpen(true)
+          }}
+        >
+          <icon.Flask aria-hidden />
+          {t("downloadDevDump")}
+        </Button>
+
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("devDumpDialogTitle")}</DialogTitle>
+              <DialogDescription>
+                {t("devDumpDialogDescription")}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="devDumpBookCount">
+                {t("devDumpBookCountLabel")}
+              </Label>
+              <Input
+                id="devDumpBookCount"
+                type="number"
+                min={1}
+                step={1}
+                className="max-w-40"
+                value={bookCount}
+                onChange={(e) => {
+                  setBookCount(e.target.value)
+                }}
+              />
+              <p className="text-muted-foreground text-xs">
+                {t("devDumpBookCountHint")}
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button
+                variant="ghost"
+                disabled={isDownloading}
+                onClick={() => {
+                  setDialogOpen(false)
+                }}
+              >
+                {t("cancel")}
+              </Button>
+              <Button
+                disabled={!isValidBookCount || isDownloading}
+                onClick={() => {
+                  void handleDownload()
+                }}
+              >
+                {isDownloading ? t("devDumpGenerating") : t("devDumpDownload")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function BackupsTab() {
   return (
     <div className="space-y-6">
       <BackupsSection />
       <ScheduleSection />
+      <DevelopmentSection />
     </div>
   )
 }

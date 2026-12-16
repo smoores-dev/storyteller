@@ -17,7 +17,7 @@ const SKIP_INIT =
   env.NEXT_PHASE === PHASE_PRODUCTION_BUILD ||
   !!process.env["STORYTELLER_TEST_DB"]
 
-const DATABASE_URL = join(
+export const DATABASE_URL = join(
   DB_DIR,
   env.STORYTELLER_DB_FILENAME || "storyteller.db",
 )

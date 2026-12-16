@@ -17,7 +17,7 @@ export type BackupInfo = {
 const AUTO_PREFIX = "storyteller-auto-"
 const MANUAL_PREFIX = "storyteller-manual-"
 
-function timestamp() {
+export function timestamp() {
   return new Date().toISOString().replace(/[:.]/g, "-")
 }
 

@@ -42,5 +42,5 @@ whisper-builds/
 src/icons/editor/
 # grid-bench artifacts
 scripts/grid-bench/out/
-backups/
+/backups/
 keep
