@@ -1,13 +1,73 @@
 {
   "sidebar": [
     "welcome",
-    "new-page",
-    "offloading-processing",
     {
       "type": "category",
-      "label": "API",
-      "collapsed": false,
-      "items": ["api/progress"]
-    }
+      "label": "Installation",
+      "items": ["resources", "self-hosting", "gpu"]
+    },
+    {
+      "type": "category",
+      "label": "Settings",
+      "items": ["first-time", "settings", "preferences", "customizing"]
+    },
+    {
+      "type": "category",
+      "label": "Managing your library",
+      "items": [
+        "adding",
+        "aligning",
+        "reports",
+        "organizing",
+        "metadata",
+        "finding",
+        "collections",
+        "personal",
+        "shelves",
+        "sharing"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Enjoying your books",
+      "items": ["playing", "st-apps", "st-web", "opds", "koreader"]
+    },
+    {
+      "type": "category",
+      "label": "APIs",
+      "items": ["api-progress"]
+    },
+    {
+      "type": "category",
+      "label": "Tutorials",
+      "items": [
+        "tut-basic-user",
+        "tut-docker",
+        "tut-unraid",
+        "tut-offloading",
+        "tut-oauth"
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Community Guides",
+      "items": ["cg-remote", "cg-tailscale"]
+    },
+    {
+      "type": "category",
+      "label": "Upgrade Guides",
+      "items": [
+        "ug-01-02",
+        "ug-02-03",
+        "ug-03-04",
+        "ug-04-1",
+        "ug-1-2",
+        "ug-2-3"
+      ]
+    },
+    "the-algorithm",
+    "vocabulary",
+    "say-hi",
+    "privacy"
   ]
 }
