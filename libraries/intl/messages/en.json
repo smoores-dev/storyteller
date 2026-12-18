@@ -970,6 +970,9 @@
         "sections": {
           "alignment": {
             "title": "Alignment",
+            "autoAlign": "Align new books automatically",
+            "autoAlignDescription": "Starts aligning a book as soon as it has both an ebook and an audiobook.",
+            "autoAlignTip": "Applies when a book is added with both formats, or when its second format is added later. Books that are already in your library aren't queued when you turn this on.",
             "autoExclude": "Skip front and back matter automatically",
             "autoExcludeDescription": "Covers, contents, copyright pages and indexes are left out.",
             "tabLocal": "On this server",
@@ -2707,7 +2710,11 @@
       "TRANSCRIBE_CHAPTERS": "Analyzing tracks",
       "SYNC_CHAPTERS": "Aligning chapters"
     },
-    "viewReport": "View alignment report"
+    "viewReport": "View alignment report",
+    "jobErrors": {
+      "invalidLanguage": "This book's language isn't a valid language code (like en, pt-BR, or zh-Hans).",
+      "setLanguage": "Set language"
+    }
   },
   "Reader": {
     "toolbar": {

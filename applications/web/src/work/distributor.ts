@@ -38,6 +38,7 @@ import { logger } from "@/logging"
 import type { UUID } from "@/uuid"
 import { runFileUpdateJob } from "@/writeToFiles/fileWriteDistributor"
 
+import { resolveAlignLocale } from "./alignLanguage"
 import { isBookLocked } from "./bookLock"
 import type { JobStats } from "./jobStats"
 import { type RunConfig, buildRunConfig } from "./runConfig"
@@ -348,6 +349,10 @@ async function runAlignJob(
   if (!bookUuid) throw new Error("invalid job")
 
   const book = await getBookOrThrow(bookUuid)
+  // We don't actually need it yet, but attempt to
+  // resolve the locale to use for alignment so that
+  // we can throw early if it's not usable
+  await resolveAlignLocale(book, job.config)
 
   const filePaths = [
     book.ebook?.filepath,

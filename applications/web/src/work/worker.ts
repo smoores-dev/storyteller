@@ -43,6 +43,7 @@ import type { UUID } from "@/uuid"
 import { getCurrentVersion } from "@/versions"
 import { rangeBehaviourSettings } from "@/work/rangeBehaviour"
 
+import { resolveAlignLocale } from "./alignLanguage"
 import type { ControlMessage, RestartMode } from "./distributor"
 import {
   type AlignmentJobSummary,
@@ -133,15 +134,7 @@ export default async function processBook({
 
   const bookRefForLog = `"${book.title}" (uuid: ${bookUuid})`
 
-  const runLanguage = config?.language ?? book.language
-  let locale: Intl.Locale
-  if (runLanguage) {
-    locale = new Intl.Locale(runLanguage)
-  } else {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    using epub = await Epub.from(book.ebook!.filepath)
-    locale = (await epub.getLanguage()) ?? new Intl.Locale("en-US")
-  }
+  const locale = await resolveAlignLocale(book, config)
 
   let startIndex = stageStartIndex(book.readaloud?.currentStage)
   if (startIndex > 0) {

@@ -55,9 +55,11 @@ import {
 export function ProcessingSettingsFields({
   collapsible = false,
   restart,
+  showAutoAlign = false,
 }: {
   collapsible?: boolean
   restart?: ProcessRestart
+  showAutoAlign?: boolean
 } = {}) {
   const tt = useTranslation("SettingsPage.tabs.processing.sections.alignment")
 
@@ -67,6 +69,24 @@ export function ProcessingSettingsFields({
   return (
     <SettingsSection id="alignment">
       <SettingsCard collapsible={collapsible} defaultOpen title={tt("title")}>
+        {showAutoAlign && (
+          <SettingsFormField
+            name="autoAlign"
+            label={tt("autoAlign")}
+            description={tt("autoAlignDescription")}
+            tip={tt("autoAlignTip")}
+            render={(field, _fieldState, isLocked) => (
+              <Switch
+                checked={field.value}
+                onCheckedChange={(checked) => {
+                  field.onChange(checked)
+                }}
+                disabled={isLocked}
+              />
+            )}
+          />
+        )}
+
         <CtcAlignerSettings restart={restart} />
 
         <AdvancedFields>

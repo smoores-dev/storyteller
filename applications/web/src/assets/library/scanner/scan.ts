@@ -9,6 +9,7 @@ import {
 } from "@/database/settingsTypes"
 import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
+import { alignIfReady } from "@/work/autoAlign"
 
 import {
   type PipelineCtx,
@@ -220,6 +221,30 @@ async function resolveDefaultImportMode(opts: {
   return await getSetting("importMode")
 }
 
+type AutoAlignCandidates = {
+  candidateBookUuids: Set<UUID>
+  readaloudBookUuids: Set<UUID>
+}
+
+async function queueAutoAlignments(
+  { candidateBookUuids, readaloudBookUuids }: AutoAlignCandidates,
+  ctx: ScanCtx,
+) {
+  for (const bookUuid of candidateBookUuids) {
+    if (ctx.signal.aborted) return
+    if (readaloudBookUuids.has(bookUuid)) continue
+    try {
+      await alignIfReady(bookUuid)
+    } catch (err) {
+      ctx.report.warn({
+        step: "auto-align",
+        msg: `Failed to queue alignment for book ${bookUuid}`,
+        err,
+      })
+    }
+  }
+}
+
 export async function scan(opts: {
   source: ScanSource
   request: ScanRequest
@@ -285,9 +310,21 @@ export async function scan(opts: {
       report.setInputsTotal(candidates.length)
 
       const scannedBookUuids = new Set<UUID>()
+      const autoAlign: AutoAlignCandidates = {
+        candidateBookUuids: new Set(),
+        readaloudBookUuids: new Set(),
+      }
       const concurrency =
         baseOptions.concurrency ?? defaultConcurrency(opts.source)
-      await runWorkers(candidates, ctx, concurrency, scannedBookUuids)
+      await runWorkers(
+        candidates,
+        ctx,
+        concurrency,
+        scannedBookUuids,
+        autoAlign,
+      )
+
+      await queueAutoAlignments(autoAlign, ctx)
 
       return { scannedBookUuids, processedCandidates: candidates.length }
     },
@@ -345,6 +382,7 @@ async function runWorkers(
   ctx: ScanCtx,
   concurrency: number,
   scannedBookUuids: Set<UUID>,
+  autoAlign: AutoAlignCandidates,
 ) {
   const total = candidates.length
   if (total === 0) {
@@ -401,6 +439,11 @@ async function runWorkers(
           : await scanEbook(ingested, pipelineCtx)
       if (book) {
         scannedBookUuids.add(book.uuid)
+        if (ingested.format === "readaloud") {
+          autoAlign.readaloudBookUuids.add(book.uuid)
+        } else if (!ingested.hadBothFormats) {
+          autoAlign.candidateBookUuids.add(book.uuid)
+        }
       }
       reportDelta(`${candidate.format} ${candidate.filepath}`, memBefore)
       return book

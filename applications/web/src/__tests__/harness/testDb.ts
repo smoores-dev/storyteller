@@ -60,6 +60,7 @@ const DEFAULT_SETTINGS: Settings = {
   audioImportStrategy: "skip",
   audioTranscodeSuffix: DEFAULT_AUDIO_TRANSCODE_SUFFIX,
   cleanCacheAfterReadaloud: true,
+  autoAlign: false,
   metadataAutoImportThresholds: { audnexus: "high", hardcover: "high" },
   metadataFieldOverrides: {
     cover: "merge",

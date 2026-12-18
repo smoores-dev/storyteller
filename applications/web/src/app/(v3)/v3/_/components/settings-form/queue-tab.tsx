@@ -51,6 +51,7 @@ import {
 import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { GradePill } from "@/app/(v3)/v3/_/components/books/grade-pill"
+import { JobErrorMessage } from "@/app/(v3)/v3/_/components/processing/JobErrorMessage"
 import { StaticProgressBar } from "@/app/(v3)/v3/_/components/processing/ProgressVisualization"
 import {
   jobToView,
@@ -649,7 +650,9 @@ function JobItem({
         })
       : null,
     configSummary || null,
-    job.error ?? null,
+    job.error ? (
+      <JobErrorMessage key="error" error={job.error} bookUuid={job.bookUuid} />
+    ) : null,
   ].filter((part) => part != null)
 
   return (

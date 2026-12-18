@@ -18,6 +18,7 @@ import { useReportPanel } from "@v3/_/hooks/use-report-panel"
 import { cn } from "@v3/_/lib/utils"
 
 import { GRADE_TILE } from "@/app/(v3)/v3/_/components/books/grade-pill"
+import { JobErrorMessage } from "@/app/(v3)/v3/_/components/processing/JobErrorMessage"
 import { useStageLabels } from "@/app/(v3)/v3/_/components/processing/useStageLabels"
 import {
   useFormatDate,
@@ -126,7 +127,20 @@ export function ProcessingSection({ book }: { book: BookWithRelations }) {
     { skip: readaloudStatus !== "PROCESSING" },
   )
 
+  const { data: latestFailedJobs } = useGetJobsQuery(
+    {
+      statuses: ["ERROR"],
+      jobType: "book_align",
+      bookUuid: book.uuid,
+      sort: "finishedAt",
+      order: "desc",
+      limit: 1,
+    },
+    { skip: readaloudStatus !== "ERROR" },
+  )
+
   const activeJob = activeJobs?.[0]
+  const latestFailedJob = latestFailedJobs?.[0]
 
   const activeEngine = activeJob?.config?.ctcEngine
 
@@ -257,12 +271,22 @@ export function ProcessingSection({ book }: { book: BookWithRelations }) {
       )}
 
       {(readaloudStatus === "ERROR" || readaloudStatus === "STOPPED") && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm">
-            <icon.AlertTriangle className="text-destructive h-4 w-4" />
-            <span>
-              {readaloudStatus === "ERROR" ? t("error") : t("stopped")}
-            </span>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-col gap-1 text-sm">
+            <div className="flex items-center gap-2">
+              <icon.AlertTriangle className="text-destructive h-4 w-4" />
+              <span>
+                {readaloudStatus === "ERROR" ? t("error") : t("stopped")}
+              </span>
+            </div>
+            {readaloudStatus === "ERROR" && latestFailedJob?.error && (
+              <span className="text-muted-foreground">
+                <JobErrorMessage
+                  error={latestFailedJob.error}
+                  bookUuid={book.uuid}
+                />
+              </span>
+            )}
           </div>
           {canProcess && (
             <ProcessingDropdown

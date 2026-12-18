@@ -370,6 +370,7 @@ export const SettingsSchema = z.object({
   deleteRuleUuids: z.array(z.string()).optional(),
   // Cache cleanup
   cleanCacheAfterReadaloud: z.boolean(),
+  autoAlign: z.boolean(),
   preferenceDefaults: PreferenceDefaultsSchema.optional(),
 })
 export type Settings = z.infer<typeof SettingsSchema>
@@ -418,6 +419,7 @@ export const SETTINGS_DEFAULTS = {
   audioImportStrategy: "skip",
   audioTranscodeSuffix: DEFAULT_AUDIO_TRANSCODE_SUFFIX,
   cleanCacheAfterReadaloud: false,
+  autoAlign: false,
   metadataAutoImportThresholds: { audnexus: "high", hardcover: "high" },
 } satisfies Settings
 

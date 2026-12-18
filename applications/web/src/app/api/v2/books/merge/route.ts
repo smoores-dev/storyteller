@@ -9,6 +9,7 @@ import { withHasPermission } from "@/auth/auth"
 import { getBooks, updateBook } from "@/database/books"
 import { uuidv4 } from "@/schemas/uuid"
 import { BookUpdateRequestSchemaV2 } from "@/schemas/v2/book"
+import { alignIfReady } from "@/work/autoAlign"
 import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 const { shape } = BookUpdateRequestSchemaV2.in
@@ -114,6 +115,10 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
   await extractAndPersistAudioCover(merged, audiobookPath, readaloudPath)
 
   await queueWritesToFiles(merged.uuid)
+
+  if (!books.some((b) => !!b.ebook && !!b.audiobook)) {
+    await alignIfReady(merged.uuid)
+  }
 
   return Response.json(merged)
 })

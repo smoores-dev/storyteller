@@ -17,7 +17,10 @@ it("resumes an interrupted align job ahead of a queued transcode", async () => {
   } as unknown as Piscina
   const { pump } = await import("@/work/distributor")
 
-  const { uuid: bookUuid } = await createBook({ title: "Interrupted" })
+  const { uuid: bookUuid } = await createBook({
+    title: "Interrupted",
+    language: "en",
+  })
   const align = await createJob({
     type: "book_align",
     bookUuid,

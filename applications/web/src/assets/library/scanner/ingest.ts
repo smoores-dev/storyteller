@@ -35,6 +35,7 @@ type IngestedBase = {
   book: BookWithRelations
   filepath: string
   isNew: boolean
+  hadBothFormats: boolean
 }
 
 export type IngestedEpub = IngestedBase & {
@@ -193,6 +194,7 @@ async function ingestNewEbook(
     filepath: relocated.filepath,
     format: epubFormat,
     isNew: true,
+    hadBothFormats: false,
     // unix rename/unlink keeps the fd valid against the original inode, so
     // the handle still reads correctly after relocateIfNeeded.
     preopenedEpub: openedEpub,
@@ -244,6 +246,7 @@ async function ingestNewAudiobook(
     filepath: relocated.filepath,
     format: "audiobook",
     isNew: true,
+    hadBothFormats: false,
     preopenedAudiobook,
   }
 }
@@ -264,6 +267,7 @@ export async function ingestCandidate(
   if (existing) {
     await ensureCollections(existing, candidate.collections)
 
+    const hadBothFormats = !!existing.ebook && !!existing.audiobook
     const format = classifyExistingFormat(existing, candidate)
     const storedPath = pathForFormat(existing, format)
     const importMode = candidate.importMode ?? ctx.defaultImportMode
@@ -278,10 +282,20 @@ export async function ingestCandidate(
       if (format === "audiobook") {
         await enqueueTranscodeIfNeeded(placed.book, candidate)
       }
-      return assembleExisting(placed.book, placed.filepath, format)
+      return assembleExisting(
+        placed.book,
+        placed.filepath,
+        format,
+        hadBothFormats,
+      )
     }
 
-    return assembleExisting(existing, candidate.filepath, format)
+    return assembleExisting(
+      existing,
+      candidate.filepath,
+      format,
+      hadBothFormats,
+    )
   }
 
   if (isOrphanInAssetsDir(candidate, existing)) return null
@@ -297,6 +311,7 @@ function assembleExisting(
   book: BookWithRelations,
   filepath: string,
   format: ScanFormat,
+  hadBothFormats: boolean,
 ): IngestResult {
   if (format === "audiobook") {
     return {
@@ -304,6 +319,7 @@ function assembleExisting(
       filepath,
       format,
       isNew: false,
+      hadBothFormats,
       preopenedAudiobook: null,
     }
   }
@@ -312,6 +328,7 @@ function assembleExisting(
     filepath,
     format,
     isNew: false,
+    hadBothFormats,
     preopenedEpub: null,
   }
 }

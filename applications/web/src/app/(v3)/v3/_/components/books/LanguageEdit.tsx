@@ -4,6 +4,7 @@ import { useLocale } from "next-intl"
 import { useRef } from "react"
 import { useWatch } from "react-hook-form"
 
+import { useBookEditTarget } from "@/app/(v3)/v3/_/hooks/use-book-edit-target.ts"
 import { cn } from "@/cn"
 
 import { SEAMLESS_BOX } from "./BookDetails/EditableText"
@@ -42,6 +43,7 @@ export function LanguageEdit() {
 
   const language = useWatch({ control: form.control, name: "language" }) ?? ""
   const displayRef = useRef<HTMLButtonElement>(null)
+  useBookEditTarget("language", displayRef)
 
   const info = describeLanguage(language, locale)
 
