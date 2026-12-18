@@ -1,9 +1,15 @@
 import assert from "node:assert"
-import { join } from "node:path"
+import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { basename, extname, join } from "node:path"
 import { cwd } from "node:process"
 
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
+import {
+  emissionFilestem,
+  listAudiobookFiles,
+} from "../../process/audiobookFiles.ts"
 import { EmissionsReader } from "../fs.ts"
 
 const vocab = new Map([
@@ -32,6 +38,33 @@ const emissions = [
 ]
 
 describe("EmissionsReader", () => {
+  it("orders emissions the same way as the audio they came from", async () => {
+    const fixtures = join(cwd(), "src", "emit", "__fixtures__")
+    const fixture = (await readdir(fixtures)).find((name) =>
+      [".emissions", ".json"].includes(extname(name)),
+    )!
+    const dir = await mkdtemp(join(tmpdir(), "emissions-order-"))
+    try {
+      const stems = ["Dune", "Dune.Epilogue", "Dune-2", "Dune 10", "Dune (3)"]
+      for (const stem of stems) {
+        await copyFile(
+          join(fixtures, fixture),
+          join(dir, `${stem}${extname(fixture)}`),
+        )
+        await writeFile(join(dir, `${stem}.mp3`), "")
+      }
+
+      const audio = await listAudiobookFiles(dir)
+      const reader = await EmissionsReader.from(dir)
+
+      expect(
+        reader.frameMap.map(([path]) => emissionFilestem(basename(path))),
+      ).toEqual(audio.map(emissionFilestem))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it("should read header data correctly", async () => {
     const path = join(cwd(), "src", "emit", "__fixtures__")
     const reader = await EmissionsReader.from(path)

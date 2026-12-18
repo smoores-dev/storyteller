@@ -2,12 +2,10 @@ import {
   argument,
   command,
   constant,
-  flag,
   merge,
   message,
   object,
   option,
-  or,
 } from "@optique/core"
 import { path } from "@optique/run"
 
@@ -19,28 +17,17 @@ export const snapshotParser = merge(
       "--epub",
       path({ mustExist: true, type: "file", extensions: [".epub"] }),
       {
-        description: message`Path to an EPUB file to snapshot. This EPUB must have Media Overlays and audio files corresponding to the transcription files passed to --transcriptions.`,
+        description: message`Path to an EPUB file to snapshot. This EPUB must have Media Overlays and audio files corresponding to the emissions files passed to --emissions.`,
       },
     ),
     output: argument(path({ type: "file", metavar: "OUTPUT_PATH" }), {
       description: message`Path to save the snapshot.`,
     }),
+    emissions: option(
+      "--emissions",
+      path({ mustExist: true, type: "directory" }),
+    ),
   }),
-  or(
-    object({
-      transcriptions: option(
-        "--transcriptions",
-        path({ mustExist: true, type: "directory" }),
-      ),
-    }),
-    object({
-      ctc: flag("--ctc"),
-      emissions: option(
-        "--emissions",
-        path({ mustExist: true, type: "directory" }),
-      ),
-    }),
-  ),
 )
 
 export const snapshotCommand = command(

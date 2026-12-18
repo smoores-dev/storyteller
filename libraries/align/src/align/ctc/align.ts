@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { createWriteStream, rmSync } from "node:fs"
-import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises"
+import { copyFile, cp, mkdir, rm, writeFile } from "node:fs/promises"
 import {
   basename as autoBasename,
   dirname as autoDirname,
@@ -12,10 +12,10 @@ import { LocalizedString } from "@readium/shared"
 import { ZipFile } from "yazl"
 
 import { Epub } from "@storyteller/epub"
-import { isHiddenFile, scratchPath } from "@storyteller/fs"
-import { MediaType } from "@storyteller/media-types"
+import { scratchPath } from "@storyteller/fs"
 
 import { EmissionsReader } from "../../emit/fs.ts"
+import { listAudiobookFiles } from "../../process/audiobookFiles.ts"
 import {
   generateGuidedNavigationDocuments,
   generateGuidedNavigationManifest,
@@ -58,14 +58,11 @@ export async function ctcAlign(
     await copyFile(input, epubPath)
   }
 
-  const audiobookFiles = await readdir(audiobookDir).then((filenames) =>
-    filenames
-      .filter(
-        (f) => !isHiddenFile(f) && MediaType.fromPath(f)?.kind === "audio",
-      )
-      .toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-      .map((f) => autoJoin(audiobookDir, f)),
-  )
+  const audiobookFiles = (
+    await listAudiobookFiles(audiobookDir, {
+      excludePaths: options.excludePaths,
+    })
+  ).map((f) => autoJoin(audiobookDir, f))
 
   using epub = await Epub.from(epubPath)
 
@@ -90,6 +87,7 @@ export async function ctcAlign(
       decisions: options.decisions ?? NO_DECISIONS,
       autoExclude: options.autoExclude ?? true,
     },
+    audiobookDir,
   )
 
   const timing = await aligner.alignBook(options.onProgress)

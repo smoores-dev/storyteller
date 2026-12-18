@@ -1,4 +1,5 @@
 import {
+  deleteEmissions,
   deleteOriginals,
   deleteProcessed,
   isReadaloudInFlight,
@@ -43,6 +44,7 @@ export const DELETE = withHasPermission<Params>("bookProcess")(async (
 
   await Promise.all([
     deleteProcessed(book),
+    deleteEmissions(book),
     ...(includeOriginals ? [deleteOriginals(book)] : []),
   ])
 

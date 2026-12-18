@@ -11,6 +11,7 @@ export function parseJobsQuery(
 
   for (const key of [
     "type",
+    "jobType",
     "bookUuid",
     "search",
     "sort",

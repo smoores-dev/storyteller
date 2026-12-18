@@ -64,7 +64,7 @@ async function dismissGpuWarning(): Promise<void> {
  * @summary Begin processing for a book
  * @desc Use the `restart` param to control restart behavior:
  *       - "full": Delete all cache files and restart from scratch
- *       - "transcription": Delete transcriptions and restart from transcription step
+ *       - "transcription": Delete emissions and restart from the transcription step
  *       - "sync": Keep all files, restart from sync step
  *       - omit or false: Continue from where left off
  *
@@ -120,8 +120,6 @@ export const POST = withHasPermission<Params>("bookProcess")(async (
   let restart: RestartMode = false
   if (restartParam === "full" || restartParam === "true") {
     restart = "full"
-  } else if (restartParam === "transcode") {
-    restart = "transcode"
   } else if (restartParam === "transcription") {
     restart = "transcription"
   } else if (restartParam === "sync") {

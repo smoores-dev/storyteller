@@ -864,6 +864,7 @@ export function booksQuery(userId?: UUID, options?: BooksQueryOptions) {
           ])
           .whereRef("job.bookUuid", "=", "book.uuid")
           .where("job.status", "in", ["QUEUED", "RUNNING", "PAUSED"])
+          .where("job.type", "!=", "book_update_files")
           .orderBy("job.createdAt", "desc")
           .limit(1),
       ).as("processingJob"),
@@ -1798,7 +1799,17 @@ export async function updateBook(
   // move the asset folder when title actually changed
   if (before && before.title !== book.title) {
     const { renameBookAssets } = await import("@/assets/fs")
-    book = await renameBookAssets(before, book)
+    const { withIdleBook } = await import("@/work/bookLock")
+    const current = book
+    const renamed = await withIdleBook(uuid, () =>
+      renameBookAssets(before, current),
+    )
+    if (renamed.busy) {
+      const { queueFileUpdate } = await import("@/writeToFiles/queue")
+      await queueFileUpdate(uuid, { previousTitle: before.title })
+    } else {
+      book = renamed.result
+    }
   }
 
   BookEvents.emit("message", {

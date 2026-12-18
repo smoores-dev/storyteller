@@ -122,31 +122,15 @@ function RunConfigForm({
   const t = useTranslation("Processing")
   const formatDuration = useFormatDuration()
 
-  const watchedAligner = useWatch({ control: form.control, name: "aligner" })
-  const watchedEngine = useWatch({
-    control: form.control,
-    name: "transcriptionEngine",
-  })
-  const watchedModel = useWatch({
-    control: form.control,
-    name: "whisperModel",
-  })
   const watchedCtcEngine = useWatch({
     control: form.control,
     name: "ctcEngine",
   })
 
-  const isCtc = (watchedAligner ?? settings.aligner) === "ctc"
-
   const { data: estimate } = useGetAlignmentEstimateQuery(
     {
       bookUuid: book.uuid,
-      engine: isCtc
-        ? (watchedCtcEngine ?? settings.ctcEngine ?? "ctc-local")
-        : (watchedEngine ?? settings.transcriptionEngine ?? "whisper.cpp"),
-      whisperModel: isCtc
-        ? null
-        : (watchedModel ?? settings.whisperModel ?? null),
+      engine: watchedCtcEngine ?? settings.ctcEngine ?? "ctc-local",
       restart: restart || false,
     },
     { skip: !book.uuid },

@@ -22,11 +22,11 @@ describe("settings encryption", () => {
     const settings = await getSettings()
     await updateSettings({
       ...settings,
-      openAiApiKey: "sk-test-value",
+      ctcServerApiKey: "sk-test-value",
       smtpPassword: "hunter2",
     })
 
-    const storedKey = storedValue(ctx, "openAiApiKey")
+    const storedKey = storedValue(ctx, "ctcServerApiKey")
     const storedPassword = storedValue(ctx, "smtpPassword")
 
     assert.ok(typeof storedKey === "string" && isEncrypted(storedKey))
@@ -35,9 +35,9 @@ describe("settings encryption", () => {
     assert.ok(!storedPassword.includes("hunter2"))
 
     const readBack = await getSettings()
-    assert.strictEqual(readBack.openAiApiKey, "sk-test-value")
+    assert.strictEqual(readBack.ctcServerApiKey, "sk-test-value")
     assert.strictEqual(readBack.smtpPassword, "hunter2")
-    assert.strictEqual(await getSetting("openAiApiKey"), "sk-test-value")
+    assert.strictEqual(await getSetting("ctcServerApiKey"), "sk-test-value")
   })
 
   it("leaves non-secret settings in the clear", async () => {
@@ -87,24 +87,24 @@ describe("settings encryption", () => {
 
     ctx.sqlite
       .prepare(`UPDATE settings SET value = ? WHERE name = ?`)
-      .run(JSON.stringify(tampered), "openAiApiKey")
+      .run(JSON.stringify(tampered), "ctcServerApiKey")
 
     const settings = await getSettings()
-    assert.strictEqual(settings.openAiApiKey, "")
+    assert.strictEqual(settings.ctcServerApiKey, "")
 
     await updateSettings(settings)
 
-    assert.strictEqual(storedValue(ctx, "openAiApiKey"), tampered)
+    assert.strictEqual(storedValue(ctx, "ctcServerApiKey"), tampered)
   })
 
   it("does not re-encrypt on an unchanged save", async () => {
     using ctx = setupTestDb()
 
     const settings = await getSettings()
-    await updateSettings({ ...settings, openAiApiKey: "sk-test-value" })
-    const first = storedValue(ctx, "openAiApiKey")
+    await updateSettings({ ...settings, ctcServerApiKey: "sk-test-value" })
+    const first = storedValue(ctx, "ctcServerApiKey")
 
     await updateSettings(await getSettings())
-    assert.strictEqual(storedValue(ctx, "openAiApiKey"), first)
+    assert.strictEqual(storedValue(ctx, "ctcServerApiKey"), first)
   })
 })

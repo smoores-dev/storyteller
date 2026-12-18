@@ -75,6 +75,17 @@ export function fileName(path: string): string {
   return path.split("/").pop() ?? path
 }
 
+export function trackNameFromHref(href: string): string {
+  const segments = (href.split(/[?#]/)[0] ?? href).split("/")
+  const audioIndex = segments.indexOf("Audio")
+  const name = segments.slice(audioIndex === -1 ? -1 : audioIndex + 1).join("/")
+  try {
+    return decodeURIComponent(name)
+  } catch {
+    return name
+  }
+}
+
 export function stem(path: string): string {
   return fileName(path).replace(/\.[^.]+$/, "")
 }

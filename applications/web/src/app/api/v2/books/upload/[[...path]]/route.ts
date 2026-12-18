@@ -18,6 +18,7 @@ import { UPLOADS_DIR } from "@/directories"
 import { isEpubFile } from "@/epub"
 import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
+import { getUploadAudioImportStrategy } from "@/work/transcodeConfig"
 
 const inProgressBatchScans = new Set<string>()
 
@@ -158,6 +159,7 @@ const server = new Server({
                   bookUuidHint: bookUuid,
                   ...collections,
                   importMode: "move" as const,
+                  audioImportStrategy: await getUploadAudioImportStrategy(),
                 },
               ]
             : []),

@@ -19,6 +19,7 @@ import {
 import { db } from "@/database/connection"
 import { upsertExternalData } from "@/database/externalSources"
 import { type IdentifierKind } from "@/database/identifiers"
+import { type Image } from "@/database/images"
 import { toIsoDateString } from "@/dates"
 import { PROVIDER_SOURCES } from "@/externalSource"
 import { ingestImage } from "@/images"
@@ -280,7 +281,7 @@ export async function applyCoverImport(
   userId?: UUID,
 ): Promise<{
   book: BookWithRelations
-  files: Partial<Record<CoverSide, File>>
+  images: Partial<Record<CoverSide, Image>>
 }> {
   const candidateKey = (candidate: Pick<CoverCandidate, "provider" | "id">) =>
     `${candidate.provider}:${candidate.id}`
@@ -294,7 +295,7 @@ export async function applyCoverImport(
     ).map((candidate) => [candidateKey(candidate), candidate]),
   )
 
-  const files: Partial<Record<CoverSide, File>> = {}
+  const images: Partial<Record<CoverSide, Image>> = {}
   for (const pick of request.covers) {
     const candidate = offered.get(candidateKey(pick))
     if (!candidate?.url.startsWith("https://")) {
@@ -313,18 +314,12 @@ export async function applyCoverImport(
     const targets =
       pick.side === "text" ? textCoverTargets(book) : audioCoverTargets(book)
     await attachCover(book.uuid, targets, image, "user")
-    files[pick.side] = new File(
-      [new Uint8Array(downloaded.bytes)],
-      downloaded.filename,
-      {
-        type: image.mimeType,
-      },
-    )
+    images[pick.side] = image
   }
 
   const updated = await getBook(book.uuid, userId)
   if (!updated) throw new Error(`Book ${book.uuid} disappeared during import`)
-  return { book: updated, files }
+  return { book: updated, images }
 }
 
 const RATING_PROVIDERS = Object.fromEntries(

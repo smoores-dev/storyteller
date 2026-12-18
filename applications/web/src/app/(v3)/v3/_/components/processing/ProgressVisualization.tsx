@@ -4,7 +4,9 @@ import { useReducedMotion } from "motion/react"
 
 import { cn } from "@v3/_/lib/utils"
 
-import { type ProcessingView, STAGE_SEQUENCE, overallProgress } from "./shared"
+import { STAGES } from "@/work/stages"
+
+import { type ProcessingView, overallProgress } from "./shared"
 
 const SEGMENTS = 16
 const MAX_TILT = 40
@@ -69,7 +71,7 @@ function InlineRow({
 
 function Segment({ index, view }: { index: number; view: ProcessingView }) {
   const { stage, stageProgress, status } = view
-  const stageIndex = stage ? STAGE_SEQUENCE.indexOf(stage) : -1
+  const stageIndex = stage ? STAGES.indexOf(stage) : -1
 
   const sweep = stageProgress * SEGMENTS
   const local = Math.min(Math.max(sweep - index, 0), 1)
@@ -90,11 +92,6 @@ function Segment({ index, view }: { index: number; view: ProcessingView }) {
     fillColor = "var(--primary)"
     fill = status === "done" ? 1 : 0
     tiltFactor = 0
-  } else if (stage === "SPLIT_TRACKS") {
-    base = "var(--muted)"
-    fillColor = "var(--muted-foreground)"
-    fill = local
-    tiltFactor = local
   } else if (stage === "TRANSCRIBE_CHAPTERS") {
     base = "var(--muted-foreground)"
     fillColor = ORANGE

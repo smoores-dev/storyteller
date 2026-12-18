@@ -1,9 +1,10 @@
 import z from "zod"
 
 import { ALIGNMENT_GRADES } from "@/fields"
-import { JOB_SORT_OPTIONS, JOB_STATUSES } from "@/jobStatuses"
+import { JOB_SORT_OPTIONS, JOB_STATUSES, JOB_TYPES } from "@/jobStatuses"
 import { uuidv4 } from "@/schemas/uuid"
 import { RunConfigSchema } from "@/work/runConfig"
+import { STAGES } from "@/work/stages"
 
 export const JOB_LIST_TYPES = ["active", "finished", "all"] as const
 export type JobListType = (typeof JOB_LIST_TYPES)[number]
@@ -12,6 +13,9 @@ export const JobsQuerySchemaV2 = z.object({
   type: z.enum(JOB_LIST_TYPES).optional().meta({
     description:
       "Shorthand for a status set. `active` is queued, running and paused, `finished` is done, error and canceled. An explicit `statuses` list takes precedence.",
+  }),
+  jobType: z.enum(JOB_TYPES).optional().meta({
+    description: "Only jobs of this kind.",
   }),
   bookUuid: uuidv4.optional().meta({
     description: "Only jobs for this book.",
@@ -43,26 +47,20 @@ export const JobActionRequestSchemaV2 = z.object({
   action: z.enum(["pause", "resume"]),
 })
 
-export const JobStageSchemaV2 = z.enum([
-  "SPLIT_TRACKS",
-  "TRANSCRIBE_CHAPTERS",
-  "SYNC_CHAPTERS",
-])
-
 export const JobSchemaV2 = z.object({
   uuid: uuidv4,
-  type: z.enum(["book_align"]),
+  type: z.enum(JOB_TYPES),
   bookUuid: z.nullable(uuidv4),
   bookTitle: z.nullable(z.string()),
   status: z.enum(JOB_STATUSES),
-  stage: z.nullable(JobStageSchemaV2),
+  stage: z.nullable(z.enum(STAGES)),
   progress: z.number().min(0).max(1).meta({
     description: "Progress within the current stage.",
   }),
   position: z.int().meta({
     description: "Queue position. Lower runs first.",
   }),
-  restart: z.nullable(z.enum(["full", "transcode", "transcription", "sync"])),
+  restart: z.nullable(z.enum(["full", "transcription", "sync"])),
   error: z.nullable(z.string()),
   startedAt: z.nullable(z.string()),
   finishedAt: z.nullable(z.string()),
@@ -70,14 +68,9 @@ export const JobSchemaV2 = z.object({
   updatedAt: z.string(),
   config: z.nullable(
     RunConfigSchema.pick({
-      aligner: true,
       ctcEngine: true,
-      transcriptionEngine: true,
-      whisperModel: true,
+      ctcModel: true,
       language: true,
-      codec: true,
-      bitrate: true,
-      maxTrackLength: true,
     }),
   ),
   stats: z.nullable(z.unknown()),

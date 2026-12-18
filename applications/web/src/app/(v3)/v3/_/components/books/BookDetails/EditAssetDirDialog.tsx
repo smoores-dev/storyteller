@@ -86,6 +86,11 @@ export function EditAssetDirDialog({
           data?: { conflict?: ConflictInfo }
         }
 
+        if (error.status === 423) {
+          toast.error(t.plain("fileInformation.assetFolderBusy"))
+          return
+        }
+
         if (error.status === 409 && error.data?.conflict) {
           setConflict(error.data.conflict)
 

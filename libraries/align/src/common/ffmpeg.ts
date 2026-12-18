@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process"
-import { copyFile } from "node:fs/promises"
+import { randomUUID } from "node:crypto"
+import { copyFile, rm, writeFile } from "node:fs/promises"
 import { extname } from "node:path"
 import { promisify } from "node:util"
 
@@ -7,6 +8,7 @@ import memoize from "memoize"
 import { type Logger } from "pino"
 
 import { AUDIO_ENCODERS, canCopyCodec } from "@storyteller/audiobooks"
+import { scratchPath } from "@storyteller/fs"
 import { MediaType } from "@storyteller/media-types"
 
 import { type AudioEncoding } from "../process/AudioEncoding.ts"
@@ -95,6 +97,59 @@ export const getTrackInfo = memoize(async function getTrackInfo(
 export async function getTrackDuration(path: string, logger?: Logger) {
   const info = await getTrackInfo(path, logger)
   return info["duration"]
+}
+
+export interface AudioProbe {
+  duration: number | null
+  codec: string | null
+  bitRate: number | null
+}
+
+type FfprobeAudioProbeOutput = {
+  format?: { duration?: string; bit_rate?: string }
+  streams?: Array<{
+    codec_type?: string
+    codec_name?: string
+    bit_rate?: string
+  }>
+}
+
+function parsePositiveNumber(value: unknown): number | null {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
+}
+
+export async function probeAudioFile(
+  path: string,
+  logger?: Logger | null,
+): Promise<AudioProbe> {
+  const stdout = await execCmd(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-i",
+      path,
+      "-show_entries",
+      "format=duration,bit_rate",
+      "-show_entries",
+      "stream=codec_type,codec_name,bit_rate",
+      "-of",
+      "json",
+    ],
+    logger,
+  )
+
+  const { format, streams } = JSON.parse(stdout) as FfprobeAudioProbeOutput
+  const audioStream = streams?.find((stream) => stream.codec_type === "audio")
+
+  return {
+    duration: parsePositiveNumber(format?.duration),
+    codec: audioStream?.codec_name ?? null,
+    bitRate:
+      parsePositiveNumber(audioStream?.bit_rate) ??
+      parsePositiveNumber(format?.bit_rate),
+  }
 }
 
 /**
@@ -303,8 +358,14 @@ function commonFfmpegArguments(options: FfmpegArgumentOptions) {
 
   args.push("-map", "0:a")
 
-  if (destExtension === ".mp4") {
+  if (MediaType.MP4_AUDIO.extensions.includes(destExtension)) {
+    // mp4-family chapters come from the writeTrackMetadata post-pass
     args.push("-map_chapters", "-1")
+  }
+
+  if (destExtension === ".m4b") {
+    // ffmpeg's ipod muxer for .m4b outputs rejects opus
+    args.push("-f", "mp4")
   }
 
   if (MediaType.MP4_AUDIO.extensions.includes(destExtension)) {
@@ -314,22 +375,20 @@ function commonFfmpegArguments(options: FfmpegArgumentOptions) {
   return args
 }
 
-export async function splitFile(
+/**
+ * Stream-cuts `start`-`end` seconds out of `input`. Drops cover art and
+ * chapters; the caller re-attaches them after stitching.
+ */
+export async function cutFile(
   input: string,
   output: string,
   start: number,
   end: number,
-  encoding?: AudioEncoding | null,
   signal?: AbortSignal | null,
   logger?: Logger | null,
 ) {
-  if (start === end) return false
+  logger?.info(`Cutting ${input} from ${start}s to ${end}s into ${output}`)
 
-  logger?.info(
-    `Splitting ${input} start: ${start} end: ${end}${encoding?.codec ? ` codec: ${encoding.codec}` : ""}`,
-  )
-
-  const command = "ffmpeg"
   const args = [
     "-nostdin",
     "-ss",
@@ -338,21 +397,127 @@ export async function splitFile(
     String(end),
     "-i",
     input,
-    ...commonFfmpegArguments({
-      sourceExtension: extname(input),
-      destExtension: extname(output),
-      codec: encoding?.codec ?? null,
-      bitrate: encoding?.bitrate ?? null,
-    }),
-    output,
+    "-vn",
+    "-map",
+    "0:a",
+    "-map_chapters",
+    "-1",
+    "-c",
+    "copy",
   ]
 
-  await execCmd(command, args, logger, signal)
+  if (extname(output) === ".m4b") {
+    args.push("-f", "mp4")
+  }
 
-  return true
+  args.push(output)
+
+  await execCmd("ffmpeg", args, logger, signal)
 }
 
-export async function transcodeFile(
+/**
+ * Joins `inputs` into `output` with the concat demuxer, stream copy. All
+ * inputs must share codec and container. Forces the mov muxer for `.m4b`
+ * because the ipod muxer rejects opus.
+ */
+export async function stitchFiles(
+  inputs: string[],
+  output: string,
+  metadataSource: string,
+  signal?: AbortSignal | null,
+  logger?: Logger | null,
+) {
+  if (!inputs.length) {
+    throw new Error("Cannot stitch zero files")
+  }
+
+  const listFilepath = scratchPath(
+    `storyteller-align-concat-${randomUUID()}.txt`,
+  )
+
+  await using stack = new AsyncDisposableStack()
+  stack.defer(async () => {
+    await rm(listFilepath, { force: true })
+  })
+
+  await writeFile(
+    listFilepath,
+    `${inputs.map((input) => `file '${input}'`).join("\n")}\n`,
+  )
+
+  const args = [
+    "-nostdin",
+    "-f",
+    "concat",
+    "-safe",
+    "0",
+    "-i",
+    listFilepath,
+    "-i",
+    metadataSource,
+    "-map",
+    "0:a",
+    "-map_metadata",
+    "1",
+    "-map_chapters",
+    "-1",
+    "-c",
+    "copy",
+  ]
+
+  if (extname(output) === ".m4b") {
+    args.push("-f", "mp4")
+  }
+
+  args.push(output)
+
+  await execCmd("ffmpeg", args, logger, signal)
+}
+
+export async function hashAudioStream(
+  filepath: string,
+  signal?: AbortSignal | null,
+  logger?: Logger | null,
+): Promise<string> {
+  const stdout = await execCmd(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-v",
+      "error",
+      "-i",
+      filepath,
+      "-map",
+      "0:a",
+      "-c",
+      "copy",
+      "-f",
+      "hash",
+      "-hash",
+      "sha256",
+      "-",
+    ],
+    logger,
+    signal,
+  )
+  return stdout.trim()
+}
+
+/** Decodes `filepath` fully, failing on the first error. */
+export async function assertCleanDecode(
+  filepath: string,
+  signal?: AbortSignal | null,
+  logger?: Logger | null,
+) {
+  await execCmd(
+    "ffmpeg",
+    ["-nostdin", "-xerror", "-i", filepath, "-f", "null", "-"],
+    logger,
+    signal,
+  )
+}
+
+export async function transcode(
   input: string,
   output: string,
   encoding?: AudioEncoding | null,

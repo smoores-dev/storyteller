@@ -1,11 +1,12 @@
 import { type FileHandle, open, readFile } from "node:fs/promises"
-import { basename, extname, join } from "node:path/posix"
+import { basename, dirname, extname, join } from "node:path/posix"
 
 import { framesToSeconds, secondsToFrames } from "@storyteller/align/emissions"
 import {
   type ChapterAudio,
   type ChapterAudioClip,
 } from "@storyteller/alignment-reports/chapter-audio"
+import { trackNameFromHref } from "@storyteller/alignment-reports/view"
 import {
   type Epub,
   findXmlChildByName,
@@ -35,6 +36,11 @@ function parseClock(value: string | null | undefined): number | null {
   return parts.reduce((total, part) => total * 60 + part, 0)
 }
 
+function safeTrackName(src: string): string {
+  const name = trackNameFromHref(src)
+  return name.split("/").includes("..") ? basename(name) : name
+}
+
 function parsOf(nodes: DomNode[]): Par[] {
   const pars: Par[] = []
   for (const node of nodes) {
@@ -53,7 +59,7 @@ function parsOf(nodes: DomNode[]): Par[] {
     if (!fragment || !src || start === null || end === null) continue
     pars.push({
       fragment,
-      audio: basename(decodeURIComponent(src)),
+      audio: safeTrackName(src),
       start,
       end,
       audioOnly: node.getAttribute("epub:type") === AUDIO_ONLY_TYPE,
@@ -180,7 +186,7 @@ export async function readChapterAudio(
   let source: ChapterAudio["source"] = null
   const heardByAudio = new Map<string, Heard[]>()
   for (const [audio, list] of byAudio) {
-    const stem = basename(audio, extname(audio))
+    const stem = join(dirname(audio), basename(audio, extname(audio)))
     const from = Math.min(...list.map((par) => par.start))
     const to = Math.max(...list.map((par) => par.end))
 

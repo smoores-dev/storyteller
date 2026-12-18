@@ -307,8 +307,14 @@ export function holeSeconds(holes: Hole[]): number {
   return holes.reduce((sum, hole) => sum + (hole.end - hole.start), 0)
 }
 
+export type ChapterMark = {
+  start: number
+  end: number
+  title: string | null
+}
+
 export type AudioChapterPlan = {
-  trackTitle: (audiofile: string) => string | null
+  chapterMarks: (audiofile: string) => ChapterMark[]
   chapterTitle?: ((chapterId: string) => string | null) | undefined
   excludedBetween?:
     | ((prev: string | null, next: string | null) => ExistingChapter[])
@@ -324,10 +330,47 @@ function betweenChapters(key: string): [string | null, string | null] {
   return [chapterOf(slots[0]), chapterOf(slots[1])]
 }
 
+const MARK_TOLERANCE_SECONDS = 1
+
+function splitAtMarks(hole: Hole, marks: ChapterMark[]): Hole[] {
+  const cuts = marks
+    .map((mark) => mark.start)
+    .filter(
+      (start) =>
+        start > hole.start + MARK_TOLERANCE_SECONDS &&
+        start < hole.end - MARK_TOLERANCE_SECONDS,
+    )
+    .toSorted((a, b) => a - b)
+  const edges = [hole.start, ...new Set(cuts), hole.end]
+  return edges
+    .slice(1)
+    .map((end, i) => ({ ...hole, start: edges[i] ?? hole.start, end }))
+}
+
+function overlapSeconds(hole: Hole, mark: ChapterMark) {
+  return Math.min(hole.end, mark.end) - Math.max(hole.start, mark.start)
+}
+
+function mergeAdjacent(holes: Hole[]): Hole[] {
+  const merged: Hole[] = []
+  for (const hole of holes) {
+    const previous = merged.at(-1)
+    if (
+      previous &&
+      previous.audiofile === hole.audiofile &&
+      previous.end === hole.start
+    ) {
+      merged[merged.length - 1] = { ...previous, end: hole.end }
+    } else {
+      merged.push(hole)
+    }
+  }
+  return merged
+}
+
 export function planAudioChapters(
   holes: Hole[],
   behaviour: RangeBehaviour,
-  durations: Record<string, number>,
   plan: AudioChapterPlan,
 ): { chapters: AudioChapter[]; remaining: Hole[] } {
   const threshold = behaviour.audioChapterSeconds
@@ -341,21 +384,31 @@ export function planAudioChapters(
       continue
     }
     const list = groups.get(hole.between) ?? []
-    list.push(hole)
+    list.push(...splitAtMarks(hole, plan.chapterMarks(hole.audiofile)))
     groups.set(hole.between, list)
   }
 
-  const wholeTitledTrack = (hole: Hole) =>
-    hole.start === 0 &&
-    hole.end === (durations[hole.audiofile] ?? 0) &&
-    plan.trackTitle(hole.audiofile) !== null
+  const markFor = (hole: Hole) =>
+    plan
+      .chapterMarks(hole.audiofile)
+      .toSorted((a, b) => overlapSeconds(hole, b) - overlapSeconds(hole, a))[0]
+
+  const wholeTitledChapter = (hole: Hole) => {
+    const mark = markFor(hole)
+    return (
+      mark !== undefined &&
+      mark.title !== null &&
+      hole.start <= mark.start + MARK_TOLERANCE_SECONDS &&
+      hole.end >= mark.end - MARK_TOLERANCE_SECONDS
+    )
+  }
 
   const chapters: AudioChapter[] = []
   for (const [key, group] of groups) {
     const runs: { anchor: HoleAnchor; holes: Hole[] }[] = []
     for (const hole of group) {
       const current = runs.at(-1)
-      if (!current || wholeTitledTrack(hole)) {
+      if (!current || wholeTitledChapter(hole)) {
         runs.push({ anchor: hole.anchor, holes: [hole] })
         continue
       }
@@ -370,15 +423,18 @@ export function planAudioChapters(
       }
       const title =
         run.holes
-          .filter((hole) => {
-            const duration = durations[hole.audiofile] ?? 0
-            return duration > 0 && (hole.end - hole.start) / duration >= 0.5
+          .map((hole) => {
+            const mark = markFor(hole)
+            if (!mark) return null
+            const duration = mark.end - mark.start
+            return duration > 0 && overlapSeconds(hole, mark) / duration >= 0.5
+              ? mark.title
+              : null
           })
-          .map((hole) => plan.trackTitle(hole.audiofile))
           .find((candidate) => candidate !== null) ?? null
       kept.push({
         anchor: run.anchor,
-        holes: run.holes,
+        holes: mergeAdjacent(run.holes),
         title,
         anchorTitle: plan.chapterTitle?.(run.anchor.chapterId) ?? null,
         existing: null,
@@ -393,5 +449,5 @@ export function planAudioChapters(
     chapters.push(...kept)
   }
 
-  return { chapters, remaining }
+  return { chapters, remaining: mergeAdjacent(remaining) }
 }

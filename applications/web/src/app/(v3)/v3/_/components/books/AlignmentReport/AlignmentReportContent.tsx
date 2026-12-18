@@ -31,10 +31,7 @@ import { createStorytellerHost } from "./storytellerHost"
 
 function engineLabel(config: ReportJob["config"]): string | null {
   if (!config) return null
-  const parts =
-    config.aligner === "ctc"
-      ? [config.ctcEngine, config.ctcModel]
-      : [config.transcriptionEngine, config.whisperModel]
+  const parts = [config.ctcEngine, config.ctcModel]
   const label = parts.filter(Boolean).join(" ")
   return label || null
 }

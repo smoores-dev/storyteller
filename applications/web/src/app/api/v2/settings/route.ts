@@ -56,6 +56,7 @@ export const GET = withHasPermission("settingsUpdate")(async (req) => {
     importRules: importRules.map((r) => ({
       importMode: r.importMode,
       epub2ImportStrategy: r.epub2ImportStrategy,
+      audioImportStrategy: r.audioImportStrategy,
       path: r.path,
       kind: r.kind,
     })),
@@ -142,6 +143,7 @@ async function reconcileImportRules(incoming: ImportRuleInput[]) {
         path: rule.path,
         importMode: rule.importMode ?? null,
         epub2ImportStrategy: rule.epub2ImportStrategy ?? null,
+        audioImportStrategy: rule.audioImportStrategy ?? null,
         collectionUuids: rule.collectionUuids as UUID[] | undefined,
       })
     } else {
@@ -150,6 +152,7 @@ async function reconcileImportRules(incoming: ImportRuleInput[]) {
         path: rule.path,
         importMode: rule.importMode ?? null,
         epub2ImportStrategy: rule.epub2ImportStrategy ?? null,
+        audioImportStrategy: rule.audioImportStrategy ?? null,
         collectionUuids: rule.collectionUuids as UUID[] | undefined,
       })
     }

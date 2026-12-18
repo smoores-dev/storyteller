@@ -11,7 +11,7 @@ import {
   updateBook,
 } from "@/database/books"
 import { type UUID } from "@/uuid"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 export const POST = withHasPermission("bookCreate")(async (request) => {
   const body = (await request.json()) as {
@@ -86,7 +86,7 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
   await extractAndPersistTextCover(merged, ebookPath, readaloudPath)
   await extractAndPersistAudioCover(merged, audiobookPath, readaloudPath)
 
-  void queueWritesToFiles(merged.uuid)
+  await queueWritesToFiles(merged.uuid)
 
   return Response.json(merged)
 })

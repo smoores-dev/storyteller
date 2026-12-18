@@ -246,7 +246,7 @@ export async function createBookFromOpenedEpub(
             readaloud: {
               filepath: candidate.filepath,
               status: "ALIGNED",
-              currentStage: "SPLIT_TRACKS",
+              currentStage: "TRANSCRIBE_CHAPTERS",
             },
             ...(candidate.collections?.length && {
               collections: candidate.collections,

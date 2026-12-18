@@ -26,6 +26,7 @@ import {
 } from "@storyteller/ghost-story"
 
 import { type EmissionTimings } from "../align/ctc/emissions.ts"
+import { compareFilestems } from "../process/audiobookFiles.ts"
 
 export async function writeEmissionsFile(
   path: string,
@@ -244,7 +245,7 @@ export class EmissionsReader {
           !isHiddenFile(f) &&
           (extname(f) === ".emissions" || extname(f) === ".json"),
       )
-      .toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .toSorted(compareFilestems)
       .map((f) => join(fileOrDirectory, f))
   }
 

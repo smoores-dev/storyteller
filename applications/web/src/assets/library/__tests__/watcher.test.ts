@@ -2,7 +2,7 @@ import assert from "node:assert"
 import { join } from "node:path"
 
 import parcelWatcher from "@parcel/watcher"
-import { describe, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { setupTestDb } from "@/__tests__/harness/testDb"
 import { createTestLibrary, waitForWatcher } from "@/__tests__/harness/testFs"
@@ -10,6 +10,7 @@ import { canonicalizePath } from "@/assets/library/scanner/folder"
 import { Watcher } from "@/assets/library/scanner/triggers/watcher"
 import { getBooks } from "@/database/books"
 import { createImportRule } from "@/database/importRules"
+import { getJobs } from "@/database/jobs"
 
 describe("Watcher", () => {
   it("resubscribes after the subscription dies and picks up missed changes", async () => {
@@ -98,6 +99,41 @@ describe("Watcher", () => {
     const books = await getBooks()
     assert.strictEqual(books.length, 1)
     assert.strictEqual(books[0]?.title, "Moby Dick; Or, The Whale")
+  })
+
+  it("applies the rule's import strategies on the first scan", async () => {
+    using _db = setupTestDb({
+      audioImportStrategy: "replace",
+      codec: "libopus",
+    })
+    await using library = await createTestLibrary("watcher-first-scan")
+
+    const folder = await library.createBookFolder("archive")
+    await folder.addFixture(".", {
+      name: "moby-dick",
+      type: "audiobooks",
+      contents: true,
+    })
+
+    const absoluteRoot = await canonicalizePath(library.root)
+    await createImportRule({
+      kind: "watch",
+      path: absoluteRoot,
+      audioImportStrategy: "skip",
+    })
+
+    await using watcher = new Watcher()
+    await watcher.start()
+
+    await vi.waitFor(
+      async () => {
+        expect(await getBooks()).toHaveLength(1)
+      },
+      { timeout: 10_000, interval: 250 },
+    )
+    await waitForWatcher(1000)
+
+    expect(await getJobs()).toEqual([])
   })
 
   it("stops cleanly and ignores subsequent file additions", async () => {

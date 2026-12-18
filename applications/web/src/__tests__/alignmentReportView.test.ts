@@ -1,6 +1,6 @@
 import assert from "node:assert"
 
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import {
   type ReportSpan,
@@ -13,6 +13,7 @@ import {
   type AlignmentOverrides,
   type LegacyReport,
   type ReportV3,
+  audioHrefs,
   buildReportView,
   fromLegacyReport,
   gradeForScore,
@@ -842,5 +843,22 @@ describe("summarizeReport for the stored columns", () => {
     assert.strictEqual(summary.failedChapters, 2)
     assert.strictEqual(summary.unalignedAudio, 1)
     assert.strictEqual(summary.grade, "D")
+  })
+})
+
+describe("audioHrefs", () => {
+  it("keeps tracks with the same file name apart", () => {
+    const hrefs = audioHrefs({
+      readingOrder: [],
+      resources: [
+        { href: "OEBPS/Audio/Disc%201/01.mp3", type: "audio/mpeg" },
+        { href: "OEBPS/Audio/Disc%202/01.mp3", type: "audio/mpeg" },
+      ],
+    })
+
+    expect([...hrefs]).toEqual([
+      ["Disc 1/01.mp3", "OEBPS/Audio/Disc%201/01.mp3"],
+      ["Disc 2/01.mp3", "OEBPS/Audio/Disc%202/01.mp3"],
+    ])
   })
 })

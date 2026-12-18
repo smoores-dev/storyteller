@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
-import { createWriteStream, rmSync } from "node:fs"
+import { constants, createWriteStream, rmSync } from "node:fs"
 import {
+  copyFile,
   cp,
   mkdir,
   readFile,
@@ -109,6 +110,12 @@ export class TmpFsAdapter implements EpubStorageAdapter {
     const path = this.diskPath(entry)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, data, encoding)
+  }
+
+  async writeFromFile(entry: string, sourcePath: string): Promise<void> {
+    const path = this.diskPath(entry)
+    await mkdir(dirname(path), { recursive: true })
+    await copyFile(sourcePath, path, constants.COPYFILE_FICLONE)
   }
 
   async remove(entry: string): Promise<void> {

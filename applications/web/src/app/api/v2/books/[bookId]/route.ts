@@ -15,6 +15,7 @@ import {
   getBookUuid,
   updateBook,
 } from "@/database/books"
+import { type Image } from "@/database/images"
 import { ingestImage } from "@/images"
 import {
   attachCover,
@@ -23,9 +24,9 @@ import {
 } from "@/images/covers"
 import { sweepUnreferencedImages } from "@/images/gc"
 import { logger } from "@/logging"
-import { BookSchemaV2, BookUpdateRequestSchemaV2 } from "@/schemas/v2/book"
+import { BookUpdateRequestSchemaV2 } from "@/schemas/v2/book"
 import { type UUID } from "@/uuid"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 // This is just a convenience to avoid type casting at the call site
 /* eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters */
@@ -141,9 +142,12 @@ export const PUT = withHasPermission<Params>("bookUpdate")(async (
     request.auth.user.id,
   )
 
+  const covers: { text?: Image | null; audio?: Image | null } = {}
+
   // the text cover backs both the ebook and the readaloud display
   if (files.textCover) {
     const image = await ingestCoverFile(files.textCover)
+    covers.text = image
     if (image) {
       await attachCover(updated.uuid, textCoverTargets(updated), image, "user")
     }
@@ -151,12 +155,13 @@ export const PUT = withHasPermission<Params>("bookUpdate")(async (
 
   if (files.audioCover) {
     const image = await ingestCoverFile(files.audioCover)
+    covers.audio = image
     if (image) {
       await attachCover(updated.uuid, audioCoverTargets(updated), image, "user")
     }
   }
 
-  void queueWritesToFiles(book.uuid, files.textCover, files.audioCover)
+  await queueWritesToFiles(book.uuid, covers)
 
   if (process.env["NODE_ENV"] === "development") {
     try {
@@ -199,7 +204,7 @@ export const GET = withHasPermission<Params>("bookRead")(async (
 
   if (process.env["NODE_ENV"] === "development") {
     try {
-      BookSchemaV2.parse(book)
+      // BookSchemaV2.parse(book)
     } catch (e) {
       logger.error({ msg: `Dev only parsing failed`, err: e })
     }

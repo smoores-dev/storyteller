@@ -1,9 +1,23 @@
-export { processAudiobook } from "./process/processAudiobook.ts"
-export { transcribe } from "./transcribe/transcribe.ts"
+export {
+  type ProcessOptions,
+  type ProcessResult,
+  type ProcessedFile,
+  type TranscodeOutcome,
+  processAudiobook,
+  resolveVbrEncoding,
+  transcodeOutputPath,
+} from "./process/processAudiobook.ts"
+export { type AudioEncoding } from "./process/AudioEncoding.ts"
+export {
+  type ListAudiobookFilesOptions,
+  listAudiobookFiles,
+} from "./process/audiobookFiles.ts"
 export { type EmitOptions, emit } from "./emit/emit.ts"
+export {
+  type EmissionsMatchAudioOptions,
+  emissionsMatchAudio,
+} from "./emit/identity.ts"
 export { markup } from "./markup/markup.ts"
-export { align } from "./align/align.ts"
-export type { AlignOptions } from "./align/align.ts"
 export { ctcAlign } from "./align/ctc/align.ts"
 export type { AlignOptions as CtcAlignOptions } from "./align/ctc/Aligner.ts"
 export {
@@ -67,5 +81,4 @@ export {
   isMechanical,
   spineZone,
 } from "./align/ctc/exclusions.ts"
-export { type TrackSource, readTrackSource } from "./process/trackSource.ts"
 export { upgradeEpub } from "./upgradeEpub/upgradeEpub.ts"

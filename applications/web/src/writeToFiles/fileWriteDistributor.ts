@@ -1,22 +1,19 @@
 import { join } from "node:path"
 import { cwd } from "node:process"
-import { MessageChannel } from "node:worker_threads"
 
-import Piscina, { transferableSymbol, valueSymbol } from "piscina"
+import Piscina from "piscina"
 
-import {
-  releasePrefixAfterSettle,
-  suppressPrefix,
-} from "@/assets/library/scanner/write-intent"
-import { getBook, updateBook } from "@/database/books"
+import { renameBookAssets } from "@/assets/fs"
+import { holdSuppression } from "@/assets/library/scanner/write-intent"
+import { renameTranscodeOutputs } from "@/assets/library/transcodeSuffix"
+import { getInternalBookDirectory } from "@/assets/paths"
+import { type BookWithRelations, getBook, updateBook } from "@/database/books"
+import { type Job } from "@/database/jobs"
 import { env } from "@/env"
-import { logger } from "@/logging"
-import type { UUID } from "@/uuid"
+import { rescanAudiobook } from "@/work/transcode"
 
-import type {
-  FileWriteWorkerMessage,
-  WriteMetadataToFilesInput,
-} from "./fileWriteWorker"
+import type writeMetadataToFiles from "./fileWriteWorker"
+import { FileUpdateConfigSchema } from "./queue"
 
 /**
  * Next.js app directory seems to have a bug where, in production,
@@ -29,18 +26,8 @@ import type {
  */
 declare global {
   // variables declared with const/let cannot be added to the global scope
-  /* eslint-disable no-var */
-  var fileWriteQueue: UUID[] | undefined
+  // eslint-disable-next-line no-var
   var fileWritePiscina: Piscina | undefined
-  /* eslint-enable no-var */
-}
-
-let fileWriteQueue: UUID[]
-if (globalThis.fileWriteQueue) {
-  fileWriteQueue = globalThis.fileWriteQueue
-} else {
-  fileWriteQueue = []
-  globalThis.fileWriteQueue = fileWriteQueue
 }
 
 const filename = join(
@@ -72,102 +59,45 @@ if (globalThis.fileWritePiscina) {
   globalThis.fileWritePiscina = fileWritePiscina
 }
 
-export function cancelProcessing(bookUuid: UUID) {
-  const index = fileWriteQueue.findIndex((enqueued) => bookUuid === enqueued)
-  if (index === -1) return
-  fileWriteQueue.splice(index, 1)
+function watchedPaths(book: BookWithRelations): string[] {
+  return [
+    getInternalBookDirectory(book),
+    book.ebook?.filepath,
+    book.audiobook?.filepath,
+    book.readaloud?.filepath,
+  ].filter((path): path is string => !!path)
 }
 
-export async function queueWritesToFiles(
-  bookUuid: UUID,
-  textCover?: File,
-  audioCover?: File,
-) {
-  if (fileWriteQueue.includes(bookUuid)) return
+export async function runFileUpdateJob(job: Job): Promise<void> {
+  const config = FileUpdateConfigSchema.parse(job.config)
+  let book = job.bookUuid ? await getBook(job.bookUuid) : null
+  if (!book) return
 
-  fileWriteQueue.push(bookUuid)
+  using suppression = holdSuppression(watchedPaths(book))
 
-  const { port1, port2 } = new MessageChannel()
-
-  port2.on("message", async (message: FileWriteWorkerMessage) => {
-    if (message.type === "started") {
-      const index = fileWriteQueue.findIndex(
-        (bookUuid) => bookUuid === message.bookUuid,
-      )
-      fileWriteQueue.splice(index, 1)
-      return
-    }
-
-    try {
-      await updateBook(message.bookUuid, null, message.relations)
-    } catch (e) {
-      logger.error({
-        err: e,
-        msg: `Failed to update book ${message.bookUuid} from file write worker`,
-      })
-    }
-    port2.postMessage({ requestId: message.requestId })
-  })
-
-  const transferableTextCover = textCover && {
-    name: textCover.name,
-    type: textCover.type,
-    arrayBuffer: await textCover.arrayBuffer(),
-
-    get [transferableSymbol]() {
-      return [this.arrayBuffer]
-    },
-
-    get [valueSymbol]() {
-      return {
-        name: this.name,
-        type: this.type,
-        arrayBuffer: this.arrayBuffer,
-      }
-    },
-  }
-
-  const transferableAudioCover = audioCover && {
-    name: audioCover.name,
-    type: audioCover.type,
-    arrayBuffer: await audioCover.arrayBuffer(),
-
-    get [transferableSymbol]() {
-      return [this.arrayBuffer]
-    },
-
-    get [valueSymbol]() {
-      return {
-        name: this.name,
-        type: this.type,
-        arrayBuffer: this.arrayBuffer,
-      }
-    },
-  }
-
-  const book = await getBook(bookUuid)
-  const filepaths: string[] = []
-  if (book?.ebook?.filepath) filepaths.push(book.ebook.filepath)
-  if (book?.readaloud?.filepath) filepaths.push(book.readaloud.filepath)
-
-  const dirpaths: string[] = []
-  if (book?.audiobook?.filepath) dirpaths.push(book.audiobook.filepath)
-
-  for (const fp of filepaths) suppressPrefix(fp)
-  for (const dp of dirpaths) suppressPrefix(dp)
-
-  try {
-    await fileWritePiscina.run(
-      {
-        bookUuid,
-        textCover: transferableTextCover,
-        audioCover: transferableAudioCover,
-        port: port1,
-      } satisfies WriteMetadataToFilesInput,
-      { transferList: [port1] as never },
+  if (config.previousTitle !== null) {
+    book = await renameBookAssets(
+      { ...book, title: config.previousTitle },
+      book,
     )
-  } finally {
-    for (const fp of filepaths) releasePrefixAfterSettle(fp)
-    for (const dp of dirpaths) releasePrefixAfterSettle(dp)
+    suppression.add(...watchedPaths(book))
+  }
+
+  let renamed = 0
+  for (const { from, to } of config.suffixRenames) {
+    renamed += (await renameTranscodeOutputs(book.uuid, from, to)).renamed
+  }
+  if (renamed > 0) await rescanAudiobook(book.uuid)
+
+  if (config.metadata) {
+    const { failures, relations } = (await fileWritePiscina.run({
+      bookUuid: book.uuid,
+      textCover: config.textCover,
+      audioCover: config.audioCover,
+    } satisfies Parameters<typeof writeMetadataToFiles>[0])) as Awaited<
+      ReturnType<typeof writeMetadataToFiles>
+    >
+    await updateBook(book.uuid, null, relations)
+    if (failures.length) throw new Error(failures.join("; "))
   }
 }

@@ -113,7 +113,7 @@ export async function relocateIfNeeded(
         filepath: dest,
         missing: false,
         status: book.readaloud?.status ?? "ALIGNED",
-        currentStage: book.readaloud?.currentStage ?? "SPLIT_TRACKS",
+        currentStage: book.readaloud?.currentStage ?? "TRANSCRIBE_CHAPTERS",
       },
     })
     return { book: updated, filepath: dest }

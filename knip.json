@@ -40,7 +40,7 @@
     },
     "libraries/align": {
       "entry": ["src/cli/bin.ts", "scripts/**/*.{js,mjs,mts,ts}"],
-      "ignoreDependencies": ["kuromoji", "node-gyp", "node-addon-api"]
+      "ignoreDependencies": ["kuromoji"]
     },
     "libraries/alignment-reviewer": {
       "ignoreDependencies": ["tailwindcss", "tw-animate-css"]

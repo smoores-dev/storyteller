@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs"
-import { mkdir, readdir, stat } from "node:fs/promises"
-import { basename, dirname, extname, join, resolve, sep } from "node:path"
+import { mkdir, stat } from "node:fs/promises"
+import { basename, dirname, extname, resolve, sep } from "node:path"
 
 import { after } from "next/server"
 
 import { MediaType } from "@storyteller/media-types"
 
+import { getAudiobookTracks } from "@/assets/audiobooks.ts"
 import { getProcessedAudioFilepath } from "@/assets/paths"
 import { getTrackChapters, splitTrack } from "@/audio"
 import { withHasPermission } from "@/auth/auth"
@@ -126,9 +127,10 @@ export const GET = withHasPermission<Params>("bookRead")(async (
       return Response.json({ message: "File not found" }, { status: 404 })
     }
 
-    let dir: string[]
+    let m4bFiles: string[]
     try {
-      dir = await readdir(audiobookPath)
+      const tracks = await getAudiobookTracks(audiobookPath)
+      m4bFiles = tracks.filter((f) => extname(f).toLowerCase() === ".m4b")
     } catch (error) {
       if (
         error instanceof Error &&
@@ -164,18 +166,15 @@ export const GET = withHasPermission<Params>("bookRead")(async (
       return await streamPartialFile(request, processed)
     }
 
-    const m4bFiles = dir.filter((f) => extname(f).toLowerCase() === ".m4b")
-    const m4bFile = m4bFiles[0]
+    const m4bPath = m4bFiles[0]
 
     if (
       m4bFiles.length !== 1 ||
-      !m4bFile ||
+      !m4bPath ||
       !isChapterFilename(requestedFile)
     ) {
       return Response.json({ message: "File not found" }, { status: 404 })
     }
-
-    const m4bPath = join(audiobookPath, m4bFile)
 
     const [chapters, codec, bitrate] = await Promise.all([
       getTrackChapters(m4bPath),

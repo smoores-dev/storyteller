@@ -1,9 +1,8 @@
-import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
-import { basename, extname, join } from "node:path"
+import { mkdir, rm, stat, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 
 import { type Logger } from "pino"
 
-import { isHiddenFile } from "@storyteller/fs"
 import {
   type CtcServer,
   type LoadedCtcModel,
@@ -25,17 +24,17 @@ import {
   type CtcDevice,
   type CtcEngine,
   type CtcModelFamily,
-  type CtcModelVariant,
 } from "@storyteller/ghost-story/constants"
-import { MediaType } from "@storyteller/media-types"
 
+import { hashAudioStream } from "../common/ffmpeg.ts"
 import {
-  type TrackSource,
-  pruneStaleOutputs,
-  readTrackSource,
-} from "../process/trackSource.ts"
+  emissionFilestem,
+  listAudiobookFiles,
+} from "../process/audiobookFiles.ts"
+import { pruneStaleOutputs } from "../process/staleOutputs.ts"
 
 import { replaceFile, writeEmissionsStream } from "./fs.ts"
+import { type EmissionsIdentity, readEmissionsIdentity } from "./identity.ts"
 
 const REMOTE_TRACKS_IN_FLIGHT = 3
 
@@ -52,23 +51,14 @@ export interface EmitOptions {
   serverUrl?: string | null | undefined
   serverApiKey?: string | null | undefined
   logger?: Logger | null | undefined
-}
-
-type Identity = {
-  engine: CtcEngine
-  model: CtcModelVariant
-  dtype: CtcDataType
-  chunkSeconds: number
-  startOffsetSeconds: number
-  endOffsetSeconds: number
-  track: TrackSource | null
+  excludePaths?: string[] | null | undefined
 }
 
 type PlannedTrack = {
   filepath: string
   emissionFilepath: string
   identityFilepath: string
-  identity: Identity
+  identity: EmissionsIdentity
   status: "cached" | "stale" | "missing"
 }
 
@@ -81,16 +71,9 @@ export async function emit(
 
   await mkdir(output, { recursive: true })
 
-  const allFiles = await readdir(input, { recursive: true })
-  const filenames = allFiles
-    .filter((f) => !isHiddenFile(f) && MediaType.fromPath(f)?.kind === "audio")
-    .toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-
-  if (!filenames.length) {
-    throw new Error(
-      `Failed to transcribe audio: found no audio files in ${input}`,
-    )
-  }
+  const filenames = await listAudiobookFiles(input, {
+    excludePaths: options.excludePaths,
+  })
 
   await pruneStaleOutputs(output, filenames)
 
@@ -136,9 +119,10 @@ export async function emit(
     signal?.throwIfAborted()
 
     const filepath = join(input, filename)
-    const emissionName = basename(filename, extname(filename))
+    const emissionName = emissionFilestem(filename)
     const emissionFilepath = join(output, `${emissionName}.emissions`)
     const identityFilepath = join(output, `${emissionName}.identity`)
+    await mkdir(dirname(emissionFilepath), { recursive: true })
     const identity = {
       engine,
       model: run.variant,
@@ -146,7 +130,7 @@ export async function emit(
       chunkSeconds: run.chunkSeconds,
       startOffsetSeconds: run.startOffsetSeconds,
       endOffsetSeconds: run.endOffsetSeconds,
-      track: await readTrackSource(filepath),
+      audioHash: await hashAudioStream(filepath, signal, options.logger),
     }
 
     const emissionSize = await stat(emissionFilepath).then(
@@ -156,12 +140,7 @@ export async function emit(
 
     let status: PlannedTrack["status"] = "missing"
     if (emissionSize > 0) {
-      const cachedIdentity = (await readFile(identityFilepath, {
-        encoding: "utf-8",
-        ...(signal ? { signal } : {}),
-      })
-        .then((file) => JSON.parse(file) as Record<string, unknown>)
-        .catch(() => ({}))) as Partial<Identity>
+      const cachedIdentity = await readEmissionsIdentity(identityFilepath)
 
       const cachedEngine =
         cachedIdentity.engine === ("wav2vec-local" as string)
@@ -174,8 +153,7 @@ export async function emit(
         cachedIdentity.chunkSeconds === identity.chunkSeconds &&
         cachedIdentity.startOffsetSeconds === identity.startOffsetSeconds &&
         cachedIdentity.endOffsetSeconds === identity.endOffsetSeconds &&
-        JSON.stringify(cachedIdentity.track ?? "") ===
-          JSON.stringify(identity.track ?? "")
+        cachedIdentity.audioHash === identity.audioHash
           ? "cached"
           : "stale"
     }

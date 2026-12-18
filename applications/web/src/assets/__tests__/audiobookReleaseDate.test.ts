@@ -4,10 +4,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { cwd } from "node:process"
 
-import { afterEach, describe, it } from "vitest"
+import { afterAll, afterEach, describe, it } from "vitest"
 
 import { Audiobook } from "@storyteller/audiobooks"
 
+import { setupTestDb } from "@/__tests__/harness/testDb"
 import {
   getMetadataFromAudiobook,
   writeMetadataToAudiobook,
@@ -19,7 +20,13 @@ const TRACK = join(
   "src/__fixtures__/books/audiobooks/moby-dick/mobydick_001_002_melville.mp3",
 )
 
+const testDb = setupTestDb()
+
 const directories: string[] = []
+
+afterAll(() => {
+  testDb[Symbol.dispose]()
+})
 
 afterEach(async () => {
   await Promise.all(

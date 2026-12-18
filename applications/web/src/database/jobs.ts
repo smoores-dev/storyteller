@@ -1,9 +1,13 @@
-import { type Selectable } from "kysely"
+import { type Selectable, sql } from "kysely"
 import { jsonObjectFrom } from "kysely/helpers/sqlite"
 
 import { type JobEvent, JobEvents } from "@/jobEvents"
 import { type JobListFilter, jobListStatuses } from "@/jobList"
-import { ACTIVE_JOB_STATUSES, type JobStatus } from "@/jobStatuses"
+import {
+  ACTIVE_JOB_STATUSES,
+  type JobStatus,
+  type JobType,
+} from "@/jobStatuses"
 import { type AlignmentGrade } from "@/shelves"
 import type { UUID } from "@/uuid"
 import type { RestartMode } from "@/work/distributor"
@@ -13,12 +17,12 @@ import {
   type RunConfigSummary,
   summarizeRunConfig,
 } from "@/work/runConfig"
+import type { Stage } from "@/work/stages"
+import type { TranscodeJobConfig } from "@/work/transcodeConfig"
+import type { FileUpdateConfig } from "@/writeToFiles/queue"
 
-import { type Readaloud } from "./books"
 import { db } from "./connection"
 import { type DB } from "./schema"
-
-export type JobType = "book_align"
 
 type JobRow = Selectable<DB["job"]>
 
@@ -62,13 +66,13 @@ export type NewJob = {
   type: JobType
   bookUuid: UUID
   restart: RestartMode
-  config: RunConfig | null
+  config: RunConfig | TranscodeJobConfig | FileUpdateConfig | null
   position: number
 }
 
 export type JobUpdate = Partial<{
   status: JobStatus
-  stage: Readaloud["currentStage"] | null
+  stage: Stage | null
   progress: number
   error: string | null
   startedAt: string | null
@@ -101,6 +105,90 @@ export async function createJob(job: NewJob): Promise<DisplayJob> {
   }
   emit({ type: "jobCreated", jobUuid: row.uuid, payload: createdJob })
   return createdJob
+}
+
+export async function mergeFileUpdateJob(
+  bookUuid: UUID,
+  merge: (existing: unknown) => FileUpdateConfig,
+): Promise<void> {
+  const existing = await db.transaction().execute(async (tr) => {
+    const row = await tr
+      .selectFrom("job")
+      .select(["uuid", "config"])
+      .where("bookUuid", "=", bookUuid)
+      .where("type", "=", "book_update_files")
+      .where("status", "in", ["QUEUED", "PAUSED", "ERROR"])
+      .orderBy("createdAt", "desc")
+      .executeTakeFirst()
+    if (!row) return null
+
+    await tr
+      .updateTable("job")
+      .set({
+        config: JSON.stringify(merge(row.config)),
+        status: "QUEUED",
+        error: null,
+        finishedAt: null,
+      })
+      .where("uuid", "=", row.uuid)
+      .execute()
+    return row.uuid
+  })
+
+  if (existing) {
+    const payload = await getDisplayJob(existing)
+    if (payload) emit({ type: "jobUpdated", jobUuid: existing, payload })
+    return
+  }
+
+  await createJob({
+    type: "book_update_files",
+    bookUuid,
+    restart: false,
+    config: merge(null),
+    position: 0,
+  })
+}
+
+export async function clearPendingRename(bookUuid: UUID): Promise<void> {
+  await db
+    .updateTable("job")
+    .set({ config: sql`json_set(config, '$.previousTitle', null)` })
+    .where("bookUuid", "=", bookUuid)
+    .where("type", "=", "book_update_files")
+    .where("status", "!=", "RUNNING")
+    .execute()
+}
+
+export async function deleteJob(uuid: UUID): Promise<void> {
+  await db.deleteFrom("job").where("uuid", "=", uuid).execute()
+  emit({ type: "jobDeleted", jobUuid: uuid, payload: undefined })
+}
+
+export async function replaceTranscodeSuffix(
+  from: string,
+  to: string,
+): Promise<UUID[]> {
+  return await db.transaction().execute(async (tr) => {
+    const jobs = await tr
+      .selectFrom("job")
+      .select(["uuid", "bookUuid", "config"])
+      .where("type", "=", "book_transcode")
+      .where("status", "in", ACTIVE_JOB_STATUSES)
+      .execute()
+
+    const bookUuids: UUID[] = []
+    for (const { uuid, bookUuid, config } of jobs) {
+      if (!config || !("suffix" in config) || config.suffix !== from) continue
+      await tr
+        .updateTable("job")
+        .set({ config: JSON.stringify({ ...config, suffix: to }) })
+        .where("uuid", "=", uuid)
+        .execute()
+      if (bookUuid) bookUuids.push(bookUuid)
+    }
+    return bookUuids
+  })
 }
 
 export async function getJob(uuid: UUID): Promise<Job | null> {
@@ -185,6 +273,16 @@ export async function getDisplayJobs(
   if (statuses) {
     query = query.where("job.status", "in", statuses)
   }
+  if (filter?.jobType) {
+    query = query.where("job.type", "=", filter.jobType)
+  } else {
+    query = query.where((eb) =>
+      eb.or([
+        eb("job.type", "!=", "book_update_files"),
+        eb("job.status", "=", "ERROR"),
+      ]),
+    )
+  }
   if (filter?.bookUuid) {
     query = query.where("job.bookUuid", "=", filter.bookUuid)
   }
@@ -225,12 +323,17 @@ export async function getDisplayJobs(
 
 export async function getActiveJobForBook(
   bookUuid: UUID,
+  type?: JobType,
 ): Promise<DisplayJob | null> {
-  const row = await db
+  let query = db
     .selectFrom("job")
     .select("uuid")
     .where("bookUuid", "=", bookUuid)
     .where("status", "in", ACTIVE_JOB_STATUSES)
+  if (type) {
+    query = query.where("type", "=", type)
+  }
+  const row = await query
     .orderBy("createdAt", "desc")
     .limit(1)
     .executeTakeFirst()
@@ -245,6 +348,28 @@ export async function getActiveJobForBook(
   }
 
   return job
+}
+
+export async function getBlockingJobForBook(
+  job: Pick<Job, "uuid" | "bookUuid" | "type">,
+): Promise<Job | null> {
+  if (!job.bookUuid || job.type === "book_update_files") return null
+
+  const isAlign = job.type === "book_align"
+  const blockedTypes: JobType[] = isAlign ? ["book_transcode"] : ["book_align"]
+  const blockedStatuses = isAlign ? ACTIVE_JOB_STATUSES : (["RUNNING"] as const)
+
+  const row = await db
+    .selectFrom("job")
+    .selectAll()
+    .where("bookUuid", "=", job.bookUuid)
+    .where("uuid", "!=", job.uuid)
+    .where("type", "in", blockedTypes)
+    .where("status", "in", blockedStatuses)
+    .limit(1)
+    .executeTakeFirst()
+
+  return row ?? null
 }
 
 export async function updateJob(uuid: UUID, patch: JobUpdate): Promise<Job> {

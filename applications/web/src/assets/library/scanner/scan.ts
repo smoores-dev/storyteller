@@ -3,6 +3,7 @@ import { type BookWithRelations, getBooks } from "@/database/books"
 import { getWatchRules } from "@/database/importRules"
 import { getSetting } from "@/database/settings"
 import {
+  type AudioImportStrategy,
   type Epub2ImportStrategy,
   type ImportMode,
 } from "@/database/settingsTypes"
@@ -34,6 +35,7 @@ export type ScanRequest =
         collections?: UUID[]
         importMode?: ImportMode
         epub2ImportStrategy?: Epub2ImportStrategy
+        audioImportStrategy?: AudioImportStrategy
       }[]
       includeOrphanedBooks?: boolean
     }
@@ -53,6 +55,7 @@ function defaultConcurrency(source: ScanSource): number {
     case "watcher":
     case "upload":
     case "readaloud-creation":
+    case "transcode":
       return 1
     case "manual":
     case "scheduled":
@@ -146,6 +149,7 @@ async function materializeCandidates(
           collections: request.collections,
           importMode: ctx.options.importMode,
           epub2ImportStrategy: ctx.options.epub2ImportStrategy,
+          audioImportStrategy: ctx.options.audioImportStrategy,
         },
         ctx,
       )
@@ -182,6 +186,7 @@ async function materializeCandidates(
           importRoot: canonicalRoot,
           importMode: root.importMode,
           epub2ImportStrategy: root.epub2ImportStrategy,
+          audioImportStrategy: root.audioImportStrategy,
         },
         ctx,
       )
@@ -310,6 +315,7 @@ export async function scanLibrary(opts: {
     collections: rule.collections.map((c) => c.uuid),
     importMode: rule.importMode ?? undefined,
     epub2ImportStrategy: rule.epub2ImportStrategy ?? undefined,
+    audioImportStrategy: rule.audioImportStrategy ?? undefined,
   }))
 
   return scan({

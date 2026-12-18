@@ -11,6 +11,7 @@ import { TmpFsAdapter } from "#tmpfs"
 import type {
   AdapterOptions,
   ArchiveSource,
+  FileContents,
   EpubStorageAdapter,
   EpubStorageAdapterClass,
   EpubStorageKind,
@@ -49,6 +50,7 @@ export type {
   EpubStorageAdapterClass,
   EpubStorageCapabilities,
   EpubStorageKind,
+  FileContents,
 } from "./adapters/interface.ts"
 export { MemoryAdapter, type MemoryAdapterOptions } from "./adapters/memory.ts"
 
@@ -3077,7 +3079,8 @@ export class Epub {
    *
    * @param id The id of the manifest item to write new contents for
    * @param contents The new contents. May be either a parsed XML tree
-   *  or a unicode string, as determined by the `as` argument.
+   *  or a unicode string, as determined by the `as` argument. To add a file
+   *  from disk without reading it into memory, pass `{ filepath }`.
    * @param encoding Optional - whether to interpret contents as a parsed
    *  XML tree, a unicode string, or a byte array. Defaults to a byte array.
    *
@@ -3094,12 +3097,25 @@ export class Epub {
     contents: string,
     encoding: "utf-8",
   ): Promise<void>
-  async addManifestItem(item: ManifestItem, contents: Uint8Array): Promise<void>
   async addManifestItem(
     item: ManifestItem,
-    contents: string | Uint8Array | Document,
+    contents: Uint8Array | FileContents,
+  ): Promise<void>
+  async addManifestItem(
+    item: ManifestItem,
+    contents: string | Uint8Array | Document | FileContents,
     encoding?: "utf-8" | "xml",
   ): Promise<void> {
+    const sourcePath =
+      typeof contents === "object" && "filepath" in contents
+        ? contents.filepath
+        : null
+    if (sourcePath !== null && !this.adapter.writeFromFile) {
+      throw new EpubReadOnlyError(
+        `adapter ${this.adapterClass.kind} does not support adding entries from files`,
+      )
+    }
+
     const existingItems = Object.values(await this.getManifest())
 
     if (existingItems.some((existing) => existing.id === item.id)) {
@@ -3149,6 +3165,11 @@ export class Epub {
     const rootfile = await this.getRootfile()
 
     const filename = await this.resolveEntry(rootfile, item.href)
+
+    if (sourcePath !== null) {
+      await this.adapter.writeFromFile?.(filename, sourcePath)
+      return
+    }
 
     /* oxlint-disable typescript/no-unnecessary-type-assertion -- tsgolint treats these casts as unnecessary, but each one still narrows the value that is written out */
     const data =

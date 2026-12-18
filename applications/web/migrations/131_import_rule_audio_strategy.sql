@@ -1,0 +1,1 @@
+ALTER TABLE import_rule ADD COLUMN audio_import_strategy TEXT DEFAULT NULL;

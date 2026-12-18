@@ -134,7 +134,7 @@ export function createStorytellerHost({
       if (envelope.latest) {
         const manifest = await fetchReadingManifest().catch(() => null)
         const href = audioHrefs(manifest).get(ref.track)
-        if (href) return { url: `${api}/read/${encodePath(href)}`, offset: 0 }
+        if (href) return { url: `${api}/read/${href}`, offset: 0 }
       }
       const source = envelope.report.tracks.find(
         (track) => track.name === ref.track,

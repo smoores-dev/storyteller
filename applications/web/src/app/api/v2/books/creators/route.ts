@@ -6,7 +6,7 @@ import {
 } from "@/database/creators"
 import { type Role } from "@/metadata/marcRelators"
 import { type UUID } from "@/uuid"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 export const POST = withHasPermission("bookUpdate")(async (request) => {
   const body = (await request.json()) as {
@@ -21,7 +21,7 @@ export const POST = withHasPermission("bookUpdate")(async (request) => {
   await addCreatorsToBooks(books, normalized, role)
 
   for (const book of books) {
-    void queueWritesToFiles(book)
+    await queueWritesToFiles(book)
   }
 
   return new Response(null, { status: 204 })
@@ -37,7 +37,7 @@ export const DELETE = withHasPermission("bookUpdate")(async (request) => {
   await removeCreatorsFromBooks(books, creators, role)
 
   for (const book of books) {
-    void queueWritesToFiles(book)
+    await queueWritesToFiles(book)
   }
 
   return new Response(null, { status: 204 })

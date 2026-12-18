@@ -27,7 +27,7 @@ export async function register() {
   const { migrate } = await import("./database/migrate")
   const { syncChangelog } = await import("./database/changelog")
   const { getQueuedBooks } = await import("./database/books")
-  // const { startProcessing, pump } = await import("./work/distributor")
+  // const { enqueueBookAlign, pump } = await import("./work/distributor")
   const { getReadiumService } = await import("./services/readiumService")
   const { env } = await import("./env")
   const { startLogRetention } = await import("./logRetention")
@@ -103,13 +103,21 @@ export async function register() {
         msg: `Processing ${book.title} was not automatically restarted, you should restart it manually`,
       })
       // logger.info(`Adding ${book.title} to the queue`)
-      // void startProcessing(book.uuid, book.readaloud?.restartPending || false)
+      // void enqueueBookAlign(book.uuid, book.readaloud?.restartPending || false)
     }
     // if (queue.length) {
     //   void pump()
     // }
   } catch (err) {
     logger.error("Failed to restart processing queue")
+    logger.error(err)
+  }
+
+  try {
+    await import("./work/distributor")
+    globalThis.wakeJobQueue?.()
+  } catch (err) {
+    logger.error("Failed to resume pending file updates")
     logger.error(err)
   }
 

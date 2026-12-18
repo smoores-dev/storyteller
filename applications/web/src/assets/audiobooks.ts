@@ -1,22 +1,19 @@
 import assert from "node:assert"
-import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 
+import { listAudiobookFiles } from "@storyteller/align/process"
 import { type AudiobookInputs } from "@storyteller/audiobooks"
-import { isHiddenFile } from "@storyteller/fs"
 
-import { isAudioFile } from "@/audio.ts"
+import { getImportBackupIgnorePaths } from "@/database/importRules"
 
 export async function getAudiobookTracks(
   directory: string,
 ): Promise<AudiobookInputs> {
-  const entries = await readdir(directory, { recursive: true })
-  const tracks = entries
-    .filter((entry) => isAudioFile(entry) && !isHiddenFile(entry))
-    .map((entry) => join(directory, entry))
-    .toSorted((a, b) => {
-      return a.localeCompare(b, undefined, { numeric: true })
-    })
+  const files = await listAudiobookFiles(directory, {
+    excludePaths: await getImportBackupIgnorePaths(),
+  })
+
+  const tracks = files.map((file) => join(directory, file))
 
   const [first, ...rest] = tracks
   assert(

@@ -207,6 +207,17 @@ export async function getUnreferencedImages(): Promise<
               ),
           ),
         ),
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("job")
+              .select((inner) => inner.lit(1).as("one"))
+              .where("job.type", "=", "book_update_files")
+              .where(
+                sql<boolean>`instr(job.config, '"' || image.sha256 || '"') > 0`,
+              ),
+          ),
+        ),
       ]),
     )
     .execute()

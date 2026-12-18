@@ -3,30 +3,26 @@ import { getFinishedJobStats } from "@/database/jobs"
 import type { UUID } from "@/uuid"
 
 import type { RestartMode } from "./distributor"
-import type { JobStats, StageName } from "./jobStats"
+import type { JobStats } from "./jobStats"
 import type { RunConfig } from "./runConfig"
+import { STAGES, type Stage, getStartStage, stageStartIndex } from "./stages"
 
 export interface EstimateTarget {
   audioDurationSeconds: number | null
   engine: string
-  whisperModel: string | null
   restart: RestartMode
 }
 
 export interface EstimateResult {
   estimateSeconds: number | null
-  stageSeconds: Partial<Record<StageName, number>>
+  stageSeconds: Partial<Record<Stage, number>>
   sampleSize: number
 }
 
-type HistoryRow = { config: RunConfig; restart: RestartMode; stats: JobStats }
-
-function stagesForRestart(restart: RestartMode): StageName[] {
-  if (restart === "sync") return ["SYNC_CHAPTERS"]
-  if (restart === "transcode") return ["SPLIT_TRACKS", "SYNC_CHAPTERS"]
-  if (restart === "transcription")
-    return ["TRANSCRIBE_CHAPTERS", "SYNC_CHAPTERS"]
-  return ["SPLIT_TRACKS", "TRANSCRIBE_CHAPTERS", "SYNC_CHAPTERS"]
+type HistoryRow = {
+  config: RunConfig & { aligner?: string | null }
+  restart: RestartMode
+  stats: JobStats
 }
 
 export function estimateAlignment(
@@ -37,22 +33,19 @@ export function estimateAlignment(
     return { estimateSeconds: null, stageSeconds: {}, sampleSize: 0 }
   }
 
-  const matching = history.filter((row) => {
-    if (row.config.aligner === "ctc") {
-      return row.config.ctcEngine === target.engine
-    }
-    return (
-      row.config.transcriptionEngine === target.engine &&
-      row.config.whisperModel === target.whisperModel
-    )
-  })
+  const matching = history.filter(
+    ({ config }) =>
+      (config.aligner ?? "ctc") === "ctc" && config.ctcEngine === target.engine,
+  )
 
   if (matching.length === 0) {
     return { estimateSeconds: null, stageSeconds: {}, sampleSize: 0 }
   }
 
-  const requiredStages = stagesForRestart(target.restart)
-  const stageSeconds: Partial<Record<StageName, number>> = {}
+  const requiredStages = STAGES.slice(
+    stageStartIndex(getStartStage(target.restart, null)),
+  )
+  const stageSeconds: Partial<Record<Stage, number>> = {}
   let totalEstimateMs = 0
 
   for (const stage of requiredStages) {
@@ -89,7 +82,6 @@ export async function getEstimate(
   bookUuid: UUID,
   options: {
     engine: string
-    whisperModel: string | null
     restart: RestartMode
   },
 ): Promise<EstimateResult> {
@@ -102,7 +94,6 @@ export async function getEstimate(
     {
       audioDurationSeconds,
       engine: options.engine,
-      whisperModel: options.whisperModel,
       restart: options.restart,
     },
     history,

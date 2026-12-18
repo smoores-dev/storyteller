@@ -27,6 +27,14 @@ export function jobMatchesFilter(
 ): boolean {
   const statuses = jobListStatuses(filter)
   if (statuses && !statuses.includes(job.status)) return false
+  if (filter?.jobType && job.type !== filter.jobType) return false
+  if (
+    !filter?.jobType &&
+    job.type === "book_update_files" &&
+    job.status !== "ERROR"
+  ) {
+    return false
+  }
   if (filter?.bookUuid && job.bookUuid !== filter.bookUuid) return false
   if (filter?.search) {
     const title = job.bookTitle?.toLowerCase() ?? null

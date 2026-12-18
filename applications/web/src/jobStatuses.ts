@@ -1,3 +1,10 @@
+export const JOB_TYPES = [
+  "book_align",
+  "book_transcode",
+  "book_update_files",
+] as const
+export type JobType = (typeof JOB_TYPES)[number]
+
 export const JOB_STATUSES = [
   "QUEUED",
   "RUNNING",

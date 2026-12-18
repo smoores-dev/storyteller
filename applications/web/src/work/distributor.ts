@@ -6,24 +6,23 @@ import { AsyncMutex } from "@esfx/async-mutex"
 import Piscina from "piscina"
 
 import { filepathFolder, pathBelongsTo } from "@/assets/library/paths"
-import {
-  releasePrefixAfterSettle,
-  suppressPrefix,
-} from "@/assets/library/scanner/write-intent"
+import { holdSuppression } from "@/assets/library/scanner/write-intent"
 import { getReadaloudFilepath } from "@/assets/paths"
 import {
   type BookRelationsUpdate,
   type BookUpdate,
-  type BookWithRelations,
-  type Readaloud,
   getBookOrThrow,
   updateBook,
 } from "@/database/books"
+import { getImportBackupIgnorePaths } from "@/database/importRules"
 import {
   type DisplayJob,
   type Job,
+  type JobUpdate,
   createJob,
+  deleteJob,
   getActiveJobForBook,
+  getBlockingJobForBook,
   getJob,
   getJobs,
   getNextJobPosition,
@@ -37,25 +36,24 @@ import { queueJobNext } from "@/jobList"
 import { ACTIVE_JOB_STATUSES } from "@/jobStatuses"
 import { logger } from "@/logging"
 import type { UUID } from "@/uuid"
+import { runFileUpdateJob } from "@/writeToFiles/fileWriteDistributor"
 
+import { isBookLocked } from "./bookLock"
 import type { JobStats } from "./jobStats"
 import { type RunConfig, buildRunConfig } from "./runConfig"
-import { STAGE_ORDER } from "./stages"
+import { getStartStage, stageStartIndex } from "./stages"
+import { runTranscodeJob } from "./transcode"
+import { type TranscodeJobConfig } from "./transcodeConfig"
 import type processBook from "./worker"
 
-export type RestartMode =
-  | false
-  | "full"
-  | "transcode"
-  | "transcription"
-  | "sync"
+export type RestartMode = false | "full" | "transcription" | "sync"
 
 const MAX_CONCURRENT = 1
 const WORKER_STOP_GRACE_MS = 30_000
 
 export type ControlMessage = { type: "abort" }
 
-type AbortIntent = "cancel" | "pause" | "requeue"
+export type AbortIntent = "cancel" | "pause" | "requeue"
 
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -79,6 +77,7 @@ declare global {
   var jobControllers: Map<UUID, AbortController> | undefined
   var jobAbortIntents: Map<UUID, AbortIntent> | undefined
   var alignmentPiscina: Piscina | undefined
+  var jobQueueStarted: boolean | undefined
   /* eslint-enable no-var */
 }
 
@@ -130,7 +129,7 @@ export async function enqueueBookAlign(
   restart: RestartMode,
   overrides?: Partial<RunConfig>,
 ): Promise<DisplayJob> {
-  const existing = await getActiveJobForBook(bookUuid)
+  const existing = await getActiveJobForBook(bookUuid, "book_align")
   if (existing) {
     return existing
   }
@@ -139,8 +138,10 @@ export async function enqueueBookAlign(
   const settings = await getSettings()
   const config = buildRunConfig(settings, book.language ?? null, overrides)
 
-  const effectiveRestart = clampRestart(restart, book)
-  const startStage = getStartStage(effectiveRestart, book)
+  const currentStage = book.readaloud?.currentStage
+  const effectiveRestart =
+    restart === "sync" && stageStartIndex(currentStage) === 0 ? false : restart
+  const startStage = getStartStage(effectiveRestart, currentStage)
   const position = await getNextJobPosition()
 
   const job = await createJob({
@@ -166,14 +167,48 @@ export async function enqueueBookAlign(
   return job
 }
 
+export async function enqueueBookTranscode(
+  bookUuid: UUID,
+  config: TranscodeJobConfig,
+): Promise<DisplayJob> {
+  const existing = await getActiveJobForBook(bookUuid, "book_transcode")
+  if (existing) {
+    return existing
+  }
+
+  const position = await getNextJobPosition()
+  const job = await createJob({
+    type: "book_transcode",
+    bookUuid,
+    restart: false,
+    config,
+    position,
+  })
+
+  void pump()
+  return job
+}
+
 async function claimNextJob(): Promise<
-  { job: Job; resumed: boolean } | undefined
+  { job: Job; resumed: boolean; signal: AbortSignal } | undefined
 > {
   await pumpMutex.lock()
   try {
     if (controllers.size >= MAX_CONCURRENT) return undefined
 
-    const [next] = await getJobs({ statuses: ["QUEUED", "RUNNING"] })
+    const jobs = await getJobs({ statuses: ["QUEUED", "RUNNING"] })
+    const candidates = jobs.filter((job) => job.type === "book_update_files")
+    if (globalThis.jobQueueStarted) {
+      candidates.push(...jobs.filter((job) => job.type !== "book_update_files"))
+    }
+    let next: Job | undefined
+    for (const candidate of candidates) {
+      const interrupted = candidate.status === "RUNNING"
+      if (!interrupted && (await getBlockingJobForBook(candidate))) continue
+      if (isBookLocked(candidate.bookUuid)) continue
+      next = candidate
+      break
+    }
     if (!next) return undefined
 
     const abortController = new AbortController()
@@ -183,34 +218,134 @@ async function claimNextJob(): Promise<
       startedAt: nowTimestamp(),
       error: null,
     })
-    return { job, resumed: next.startedAt !== null }
+    return {
+      job,
+      resumed: next.startedAt !== null,
+      signal: abortController.signal,
+    }
   } finally {
     pumpMutex.unlock()
   }
 }
 
 export async function pump(): Promise<void> {
-  const claimed = await claimNextJob()
-  if (!claimed) return
+  globalThis.jobQueueStarted = true
+  await runNextJob()
+}
 
-  const { job, resumed } = claimed
-  void runJob(job, resumed).finally(() => {
-    controllers.delete(job.uuid)
-    abortIntents.delete(job.uuid)
-    void pump()
+globalThis.wakeJobQueue = () => {
+  runNextJob().catch((err: unknown) => {
+    logger.error({ msg: "Failed to start the next job", err })
   })
 }
 
-async function runJob(job: Job, resumed: boolean): Promise<void> {
-  if (!job.bookUuid) {
-    logger.error(`Job ${job.uuid} is not a runnable book_align job`)
-    await updateJob(job.uuid, { status: "ERROR", error: "invalid job" })
-    return
+async function runNextJob(): Promise<void> {
+  const claimed = await claimNextJob()
+  if (!claimed) return
+
+  const { job, resumed, signal } = claimed
+  void runJob(job, resumed, signal).finally(() => {
+    controllers.delete(job.uuid)
+    abortIntents.delete(job.uuid)
+    globalThis.wakeJobQueue?.()
+  })
+}
+
+async function runJob(
+  job: Job,
+  resumed: boolean,
+  signal: AbortSignal,
+): Promise<void> {
+  try {
+    let stats: JobStats | undefined
+    if (job.type === "book_update_files") {
+      await runFileUpdateJob(job)
+      await deleteJob(job.uuid)
+      return
+    } else if (job.type === "book_transcode") {
+      await runTranscodeJob(job, signal)
+    } else {
+      stats = await runAlignJob(job, resumed, signal)
+    }
+    await updateJob(job.uuid, {
+      status: "DONE",
+      progress: 1,
+      finishedAt: nowTimestamp(),
+      stats,
+    })
+  } catch (err) {
+    try {
+      await recordUnfinishedJob(job, signal, err)
+    } catch (recordError) {
+      logger.error({
+        msg: `Failed to record the outcome of job ${job.uuid}`,
+        err: recordError,
+      })
+    }
+  }
+}
+
+async function recordUnfinishedJob(
+  job: Job,
+  signal: AbortSignal,
+  err: unknown,
+): Promise<void> {
+  const aborted =
+    job.type !== "book_update_files" &&
+    (signal.aborted || (err instanceof Error && err.name === "AbortError"))
+  const intent = aborted ? (abortIntents.get(job.uuid) ?? "cancel") : null
+
+  let update: JobUpdate
+  if (intent) {
+    logger.info(`Job ${job.uuid} (${job.type}) stopped by user: ${intent}`)
+    update = {
+      status:
+        intent === "pause"
+          ? "PAUSED"
+          : intent === "requeue"
+            ? "QUEUED"
+            : "CANCELED",
+      finishedAt: intent === "cancel" ? nowTimestamp() : null,
+    }
+  } else {
+    logger.error({
+      msg: `Job ${job.uuid} (${job.type}) failed for book ${job.bookUuid}`,
+      err,
+    })
+    update = {
+      status: "ERROR",
+      finishedAt: nowTimestamp(),
+      error: err instanceof Error ? err.message : String(err),
+    }
   }
 
+  if (job.type === "book_align" && job.bookUuid) {
+    const { readaloud } = await getBookOrThrow(job.bookUuid)
+    const stage = readaloud?.currentStage ?? "TRANSCRIBE_CHAPTERS"
+    if (intent) update.stage = stage
+    await updateBook(job.bookUuid, null, {
+      readaloud: {
+        status: !intent ? "ERROR" : intent === "requeue" ? "QUEUED" : "STOPPED",
+        currentStage: stage,
+        queuePosition:
+          intent === "requeue"
+            ? ((await getJob(job.uuid))?.position ?? job.position)
+            : null,
+        restartPending: null,
+      },
+    })
+  }
+
+  await updateJob(job.uuid, update)
+}
+
+async function runAlignJob(
+  job: Job,
+  resumed: boolean,
+  signal: AbortSignal,
+): Promise<JobStats | undefined> {
   const bookUuid = job.bookUuid
-  const abortController = controllers.get(job.uuid)
-  if (!abortController) return
+  if (!bookUuid) throw new Error("invalid job")
 
   const book = await getBookOrThrow(bookUuid)
 
@@ -226,12 +361,12 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
   const realFilePaths = filePaths.filter(
     (path) => !dirs.some((dir) => pathBelongsTo(dir, path)),
   )
-  const toSupress = [...dirs, ...realFilePaths]
+  using suppression = holdSuppression([...dirs, ...realFilePaths])
 
   if (book.ebook?.filepath) {
     try {
       const settings = await getSettings()
-      toSupress.push(getReadaloudFilepath(book, settings))
+      suppression.add(getReadaloudFilepath(book, settings))
     } catch (err) {
       logger.warn({
         msg: "Failed to predict readaloud filepath for suppression",
@@ -241,15 +376,13 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
     }
   }
 
-  const refreshSuppression = () => {
-    for (const fp of toSupress) suppressPrefix(fp)
-  }
+  const excludePaths = await getImportBackupIgnorePaths()
 
   const { port1, port2 } = new MessageChannel()
 
   const terminate = new AbortController()
   let terminateTimer: NodeJS.Timeout | undefined
-  abortController.signal.addEventListener(
+  signal.addEventListener(
     "abort",
     () => {
       port2.postMessage({ type: "abort" } satisfies ControlMessage)
@@ -270,10 +403,8 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
       update: BookUpdate | null
       relations: BookRelationsUpdate
     }) => {
-      refreshSuppression()
-
       if (message.relations.readaloud?.filepath) {
-        toSupress.push(message.relations.readaloud.filepath)
+        suppression.add(message.relations.readaloud.filepath)
       }
 
       const updated = await updateBook(
@@ -294,8 +425,6 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
     },
   )
 
-  refreshSuppression()
-
   try {
     const stats = (await alignmentPiscina.run(
       {
@@ -303,6 +432,7 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
         bookUuid,
         restart: resumed ? false : (job.restart ?? false),
         config: job.config,
+        excludePaths,
         port: port1,
       } satisfies Parameters<typeof processBook>[0],
       { transferList: [port1] as never, signal: terminate.signal },
@@ -311,15 +441,7 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
     const finished = await getBookOrThrow(bookUuid)
 
     if (finished.readaloud?.status === "ERROR") {
-      logger.error(
-        `Processing for "${finished.title}" (${bookUuid}) failed during ${finished.readaloud.currentStage}. See the error log above for details.`,
-      )
-      await updateJob(job.uuid, {
-        status: "ERROR",
-        finishedAt: nowTimestamp(),
-        error: `failed during ${finished.readaloud.currentStage}`,
-      })
-      return
+      throw new Error(`failed during ${finished.readaloud.currentStage}`)
     }
 
     if (!finished.readaloud?.filepath) {
@@ -346,66 +468,9 @@ async function runJob(job: Job, resumed: boolean): Promise<void> {
       signal: AbortSignal.timeout(10000),
     })
 
-    await updateJob(job.uuid, {
-      status: "DONE",
-      progress: 1,
-      finishedAt: nowTimestamp(),
-      stats: stats ?? undefined,
-    })
-  } catch (err) {
-    if (
-      abortController.signal.aborted ||
-      (err instanceof Error && err.name === "AbortError")
-    ) {
-      const intent = abortIntents.get(job.uuid) ?? "cancel"
-      const current = await getBookOrThrow(bookUuid)
-      const stage = current.readaloud?.currentStage ?? "SPLIT_TRACKS"
-      const requeued = intent === "requeue"
-      const position = requeued
-        ? ((await getJob(job.uuid))?.position ?? job.position)
-        : null
-
-      logger.info(`Processing for job ${job.uuid} ${intent}d by user`)
-
-      await updateBook(bookUuid, null, {
-        readaloud: {
-          status: requeued ? "QUEUED" : "STOPPED",
-          currentStage: stage,
-          queuePosition: position,
-          restartPending: null,
-        },
-      })
-
-      await updateJob(job.uuid, {
-        status:
-          intent === "pause" ? "PAUSED" : requeued ? "QUEUED" : "CANCELED",
-        stage,
-        finishedAt: intent === "cancel" ? nowTimestamp() : null,
-      })
-      return
-    }
-
-    const current = await getBookOrThrow(bookUuid)
-    await updateBook(bookUuid, null, {
-      readaloud: {
-        status: "ERROR",
-        currentStage: current.readaloud?.currentStage ?? "SPLIT_TRACKS",
-        queuePosition: null,
-        restartPending: null,
-      },
-    })
-
-    await updateJob(job.uuid, {
-      status: "ERROR",
-      finishedAt: nowTimestamp(),
-      error: err instanceof Error ? err.message : String(err),
-    })
-
-    logger.error(`Processing for job ${job.uuid} failed unexpectedly`)
-    logger.error(err)
+    return stats
   } finally {
     clearTimeout(terminateTimer)
-    for (const fp of toSupress) releasePrefixAfterSettle(fp)
   }
 }
 
@@ -421,11 +486,11 @@ export async function cancelJob(jobUuid: UUID): Promise<void> {
   }
 
   await updateJob(jobUuid, { status: "CANCELED", finishedAt: nowTimestamp() })
-  if (job.bookUuid) {
+  if (job.bookUuid && job.type === "book_align") {
     await updateBook(job.bookUuid, null, {
       readaloud: {
         status: "STOPPED",
-        currentStage: job.stage ?? "SPLIT_TRACKS",
+        currentStage: job.stage ?? "TRANSCRIBE_CHAPTERS",
         queuePosition: null,
         restartPending: null,
       },
@@ -458,11 +523,11 @@ export async function resumeJob(jobUuid: UUID): Promise<void> {
   const active = await getJobs({ statuses: ACTIVE_JOB_STATUSES })
   const order = queueJobNext(active, jobUuid)
   await reorderActiveJobs(order)
-  if (job.bookUuid) {
+  if (job.bookUuid && job.type === "book_align") {
     await updateBook(job.bookUuid, null, {
       readaloud: {
         status: "QUEUED",
-        currentStage: job.stage ?? "SPLIT_TRACKS",
+        currentStage: job.stage ?? "TRANSCRIBE_CHAPTERS",
         queuePosition: order.indexOf(jobUuid),
       },
     })
@@ -475,7 +540,7 @@ export async function reorderJobs(orderedUuids: UUID[]): Promise<void> {
   await reorderActiveJobs(orderedUuids)
 
   const running = active.find((job) => job.status === "RUNNING")
-  if (!running) {
+  if (!running || running.type === "book_update_files") {
     void pump()
     return
   }
@@ -494,39 +559,6 @@ export async function reorderJobs(orderedUuids: UUID[]): Promise<void> {
 }
 
 export async function cancelProcessing(bookUuid: UUID): Promise<void> {
-  const job = await getActiveJobForBook(bookUuid)
+  const job = await getActiveJobForBook(bookUuid, "book_align")
   if (job) await cancelJob(job.uuid)
-}
-
-export async function startProcessing(
-  bookUuid: UUID,
-  restart: RestartMode,
-): Promise<void> {
-  await enqueueBookAlign(bookUuid, restart)
-}
-
-function clampRestart(
-  restart: RestartMode,
-  book: BookWithRelations,
-): RestartMode {
-  if (restart === false || restart === "full" || restart === "transcode")
-    return restart
-
-  const bookStage = book.readaloud?.currentStage ?? "SPLIT_TRACKS"
-  const targetStage: Readaloud["currentStage"] =
-    restart === "transcription" ? "TRANSCRIBE_CHAPTERS" : "SYNC_CHAPTERS"
-
-  if (STAGE_ORDER[targetStage] > STAGE_ORDER[bookStage]) return false
-
-  return restart
-}
-
-function getStartStage(
-  restart: RestartMode,
-  book: BookWithRelations,
-): Readaloud["currentStage"] {
-  if (restart === "full" || restart === "transcode") return "SPLIT_TRACKS"
-  if (restart === "transcription") return "TRANSCRIBE_CHAPTERS"
-  if (restart === "sync") return "SYNC_CHAPTERS"
-  return book.readaloud?.currentStage ?? "SPLIT_TRACKS"
 }

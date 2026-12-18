@@ -12,7 +12,6 @@ export interface Target {
   readiumAsset: string
   ffmpeg: { url: string; binaryPath: string }
   ffprobe: { url: string; binaryPath: string }
-  alignPrebuild: string
 }
 
 const BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
@@ -33,7 +32,6 @@ export const TARGETS: Record<string, Target> = {
       url: `${RIEDL}/macos/arm64/release/ffprobe.zip`,
       binaryPath: "ffprobe",
     },
-    alignPrebuild: "darwin-arm64",
   },
   "x86_64-apple-darwin": {
     triple: "x86_64-apple-darwin",
@@ -49,7 +47,6 @@ export const TARGETS: Record<string, Target> = {
       url: `${RIEDL}/macos/amd64/release/ffprobe.zip`,
       binaryPath: "ffprobe",
     },
-    alignPrebuild: "darwin-x64",
   },
   "x86_64-unknown-linux-gnu": {
     triple: "x86_64-unknown-linux-gnu",
@@ -65,7 +62,6 @@ export const TARGETS: Record<string, Target> = {
       url: `${BTBN}/ffmpeg-master-latest-linux64-gpl.tar.xz`,
       binaryPath: "ffmpeg-master-latest-linux64-gpl/bin/ffprobe",
     },
-    alignPrebuild: "linux-x64",
   },
   "aarch64-unknown-linux-gnu": {
     triple: "aarch64-unknown-linux-gnu",
@@ -81,7 +77,6 @@ export const TARGETS: Record<string, Target> = {
       url: `${BTBN}/ffmpeg-master-latest-linuxarm64-gpl.tar.xz`,
       binaryPath: "ffmpeg-master-latest-linuxarm64-gpl/bin/ffprobe",
     },
-    alignPrebuild: "linux-arm64",
   },
   "x86_64-pc-windows-msvc": {
     triple: "x86_64-pc-windows-msvc",
@@ -97,7 +92,6 @@ export const TARGETS: Record<string, Target> = {
       url: `${BTBN}/ffmpeg-master-latest-win64-gpl.zip`,
       binaryPath: "ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe",
     },
-    alignPrebuild: "win32-x64",
   },
 }
 

@@ -63,7 +63,7 @@ function buildFormatRelation(
     duration: input.duration,
     ...(isNewReadaloudRow && {
       status: "ALIGNED" as const,
-      currentStage: "SPLIT_TRACKS" as const,
+      currentStage: "TRANSCRIBE_CHAPTERS" as const,
     }),
   })
 }

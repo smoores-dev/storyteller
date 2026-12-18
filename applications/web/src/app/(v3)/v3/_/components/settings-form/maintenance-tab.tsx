@@ -34,7 +34,9 @@ import {
   useGetOrphansQuery,
   useGetPathsStatusQuery,
   useGetScanStateQuery,
+  useGetSettingsQuery,
   usePreviewPathRewriteMutation,
+  useTranscodeAllBooksMutation,
   useTriggerScanMutation,
 } from "@/store/api"
 import { formatBytes } from "@/strings"
@@ -173,61 +175,91 @@ function useDestructiveAction({
   })
 }
 
-const PROCESSING_PARTS = [
-  { key: "transcodedAudio", className: "bg-primary" },
-  { key: "transcriptions", className: "bg-primary/60" },
-  { key: "emissions", className: "bg-primary/30" },
-] as const
+const PROCESSING_CACHES = {
+  processing: {
+    parts: [
+      {
+        key: "emissions",
+        labelKey: "processing.emissions",
+        className: "bg-primary/30",
+      },
+    ],
+    includeEmissions: true,
+  },
+  legacyProcessing: {
+    parts: [
+      {
+        key: "transcodedAudio",
+        labelKey: "legacyProcessing.transcodedAudio",
+        className: "bg-primary",
+      },
+      {
+        key: "transcriptions",
+        labelKey: "legacyProcessing.transcriptions",
+        className: "bg-primary/60",
+      },
+    ],
+    includeEmissions: false,
+  },
+} as const
 
-function ProcessingCacheItem() {
-  const t = useTranslation(
-    "SettingsPage.tabs.maintenance.sections.caches.processing",
-  )
+function ProcessingCacheItem({
+  cache,
+  children,
+}: {
+  cache: keyof typeof PROCESSING_CACHES
+  children?: ReactNode
+}) {
+  const t = useTranslation("SettingsPage.tabs.maintenance.sections.caches")
   const { data: usage } = useGetBooksCacheUsageQuery(
     {},
     { refetchOnMountOrArgChange: true },
   )
   const [clearBooksCache] = useClearBooksCacheMutation()
 
+  const { parts, includeEmissions } = PROCESSING_CACHES[cache]
+  const bytes =
+    usage && parts.reduce((total, { key }) => total + usage.parts[key], 0)
+
   const action = useDestructiveAction({
-    title: t("confirmTitle"),
-    description: t("confirmDescription", {
-      size: formatBytes(usage?.bytes ?? 0),
+    title: t(`${cache}.confirmTitle`),
+    description: t(`${cache}.confirmDescription`, {
+      size: formatBytes(bytes ?? 0),
     }),
-    confirmLabel: t("confirm"),
-    error: t("error"),
+    confirmLabel: t(`${cache}.confirm`),
+    error: t(`${cache}.error`),
     run: async () => {
-      await clearBooksCache({}).unwrap()
-      return t("success")
+      await clearBooksCache({ includeEmissions }).unwrap()
+      return t(`${cache}.success`)
     },
   })
 
   return (
     <StorageItem
-      title={t("title")}
-      description={t("description")}
-      summary={t("books", { count: usage?.bookCount ?? 0 })}
-      bytes={usage?.bytes}
-      actionLabel={t("clear")}
-      actionDisabled={!usage?.bytes}
+      title={t(`${cache}.title`)}
+      description={t(`${cache}.description`)}
+      summary={t(`${cache}.books`, { count: usage?.bookCount ?? 0 })}
+      bytes={bytes}
+      actionLabel={t(`${cache}.clear`)}
+      actionDisabled={!bytes}
       onAction={action.confirm}
     >
-      {usage && usage.bytes > 0 && (
+      {usage && !!bytes && (
         <div className="space-y-2">
           <div className="bg-muted flex h-1.5 overflow-hidden rounded-full">
-            {PROCESSING_PARTS.map(({ key, className }) => (
+            {parts.map(({ key, className }) => (
               <div
                 key={key}
                 className={className}
-                style={{ width: `${(usage.parts[key] / usage.bytes) * 100}%` }}
+                style={{ width: `${(usage.parts[key] / bytes) * 100}%` }}
               />
             ))}
           </div>
           <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            {PROCESSING_PARTS.map(({ key, className }) => (
+            {parts.map(({ key, labelKey, className }) => (
               <li key={key} className="flex items-center gap-1.5">
                 <span className={cn("size-2 rounded-full", className)} />
-                {t(key)}
+                {t(labelKey)}
                 <span className="text-foreground tabular-nums">
                   {formatBytes(usage.parts[key])}
                 </span>
@@ -236,7 +268,7 @@ function ProcessingCacheItem() {
           </ul>
         </div>
       )}
-      <SettingsLink section="readaloud">{t("autoCleanLink")}</SettingsLink>
+      {children}
       <ConfirmDialog {...action.dialogProps} />
     </StorageItem>
   )
@@ -329,9 +361,68 @@ function CachesSection() {
         description={t("description")}
         contentClassName="divide-border space-y-0 divide-y"
       >
-        {permissions?.bookProcess && <ProcessingCacheItem />}
+        {permissions?.bookProcess && (
+          <>
+            <ProcessingCacheItem cache="legacyProcessing" />
+            <ProcessingCacheItem cache="processing">
+              <SettingsLink section="readaloud">
+                {t("processing.autoCleanLink")}
+              </SettingsLink>
+            </ProcessingCacheItem>
+          </>
+        )}
         <ImageCacheItem />
         <StaleUploadsItem />
+      </SettingsCard>
+    </SettingsSection>
+  )
+}
+
+function TranscodeSection() {
+  const t = useTranslation(
+    "SettingsPage.tabs.maintenance.sections.transcodeAll",
+  )
+  const { data: settings } = useGetSettingsQuery()
+  const [transcodeAllBooks, { isLoading }] = useTranscodeAllBooksMutation()
+
+  const gated =
+    !settings || settings.audioImportStrategy === "skip" || !settings.codec
+
+  const action = useDestructiveAction({
+    title: t("confirmTitle"),
+    description: t("confirmDescription"),
+    confirmLabel: t("confirm"),
+    error: t("error"),
+    run: async () => {
+      const { enqueued, skipped } = await transcodeAllBooks().unwrap()
+      return t("success", { enqueued, skipped })
+    },
+  })
+
+  return (
+    <SettingsSection id="transcodeAll">
+      <SettingsCard title={t("title")} description={t("description")}>
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={gated || isLoading}
+            onClick={action.confirm}
+          >
+            {t("button")}
+          </Button>
+          <SettingsLink tab="queue">{t("queueLink")}</SettingsLink>
+        </div>
+        {gated && settings && (
+          <p className="text-muted-foreground text-sm">
+            {t("gatedHint")}{" "}
+            <SettingsLink section="importRules">
+              {t("importSettingsLink")}
+            </SettingsLink>
+          </p>
+        )}
+        <ConfirmDialog {...action.dialogProps} />
       </SettingsCard>
     </SettingsSection>
   )
@@ -752,6 +843,7 @@ export function MaintenanceTab() {
     <div className="space-y-6">
       <LibraryScanSection />
       <CachesSection />
+      <TranscodeSection />
       <LeftoversSection />
       <LogsSection />
       <PathRewriteSection />

@@ -33,7 +33,7 @@ export const openEpubStep = defineStep(
               missing: false,
               status: input.book.readaloud?.status ?? "ALIGNED",
               currentStage:
-                input.book.readaloud?.currentStage ?? "SPLIT_TRACKS",
+                input.book.readaloud?.currentStage ?? "TRANSCRIBE_CHAPTERS",
             },
           }
         : { ebook: { filepath: effectivePath, missing: false } },

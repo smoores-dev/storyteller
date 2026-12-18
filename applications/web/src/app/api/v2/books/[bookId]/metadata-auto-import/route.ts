@@ -4,7 +4,7 @@ import { nodekitErrorResponse } from "@/app/api/v2/metadata/nodekitErrors"
 import { withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
 import { autoImportMetadata } from "@/metadataAutoImport"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 export const dynamic = "force-dynamic"
 
@@ -27,7 +27,7 @@ export const POST = withHasPermission<Params>("bookUpdate")(async (
 
   try {
     const result = await autoImportMetadata(book, request.auth.user.id)
-    if (result.fields.length) void queueWritesToFiles(book.uuid)
+    if (result.fields.length) await queueWritesToFiles(book.uuid)
     return NextResponse.json(result)
   } catch (error) {
     return nodekitErrorResponse(error)

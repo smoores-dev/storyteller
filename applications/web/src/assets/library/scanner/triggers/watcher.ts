@@ -17,6 +17,7 @@ import {
   getWatchRules,
 } from "@/database/importRules"
 import {
+  type AudioImportStrategy,
   type Epub2ImportStrategy,
   type ImportMode,
 } from "@/database/settingsTypes"
@@ -103,6 +104,7 @@ export class Watcher {
       assetController,
       undefined,
       undefined,
+      undefined,
       (event) =>
         // do not create new books on asset folder changes
         event.type !== "create" && assetRegex.test(event.path),
@@ -122,6 +124,7 @@ export class Watcher {
         rulesController,
         rule.importMode,
         rule.epub2ImportStrategy,
+        rule.audioImportStrategy,
       )
     }
   }
@@ -164,6 +167,7 @@ export class Watcher {
     controller: AbortController,
     importMode?: ImportMode | null,
     epub2ImportStrategy?: Epub2ImportStrategy | null,
+    audioImportStrategy?: AudioImportStrategy | null,
     filter?: (event: WatcherEvent) => boolean,
   ) {
     let entryLock = this.entryLocks.get(importPath)
@@ -276,6 +280,7 @@ export class Watcher {
               concurrency: 2,
               importMode: importMode ?? undefined,
               epub2ImportStrategy: epub2ImportStrategy ?? undefined,
+              audioImportStrategy: audioImportStrategy ?? undefined,
             },
             signal: controller.signal,
           })
@@ -336,6 +341,8 @@ export class Watcher {
                 path: importPath,
                 collections,
                 importMode: importMode ?? undefined,
+                epub2ImportStrategy: epub2ImportStrategy ?? undefined,
+                audioImportStrategy: audioImportStrategy ?? undefined,
               },
             ],
             includeOrphanedBooks: true,

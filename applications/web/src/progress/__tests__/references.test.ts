@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
+import { setupTestDb } from "@/__tests__/harness/testDb"
 import { type BookWithRelations } from "@/database/books.ts"
 import { readaloudToStandaloneAudioReference } from "@/progress/audio/readaloudToStandalone.ts"
 import { standaloneToReadaloudAudioReference } from "@/progress/audio/standaloneToReadaloud.ts"
@@ -41,6 +42,8 @@ let books!: {
   /** the readaloud, paired with a track whose name needs encoding */
   encodedAudio: BookWithRelations
 }
+
+const testDb = setupTestDb()
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "storyteller-progress-references-"))
@@ -86,6 +89,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
+  testDb[Symbol.dispose]()
 })
 
 /** The fragment string of the first reference of `kind` in `format`. */

@@ -1,6 +1,5 @@
-import { existsSync } from "node:fs"
-import { readdir, stat } from "node:fs/promises"
-import { basename, extname, join } from "node:path"
+import { stat } from "node:fs/promises"
+import { basename, extname, relative } from "node:path"
 
 import {
   Contributor,
@@ -12,27 +11,16 @@ import {
   Metadata,
 } from "@readium/shared"
 
+import { toHref } from "@storyteller/align/process"
 import { Audiobook, outputContainer } from "@storyteller/audiobooks"
 import { MediaType } from "@storyteller/media-types"
 
+import { getAudiobookTracks } from "@/assets/audiobooks.ts"
 import { getMetadataFromAudiobook } from "@/assets/metadata"
-import {
-  getTrackChapters,
-  getTrackInfo,
-  isAudioFile,
-  lookupAudioMime,
-} from "@/audio"
+import { getTrackChapters, getTrackInfo, lookupAudioMime } from "@/audio"
 import { getSetting } from "@/database/settings"
 import { getCoverUrl } from "@/store/urls"
 import type { UUID } from "@/uuid"
-
-export interface AudioFileInfo {
-  filename: string
-  filepath: string
-  size: number
-  duration?: number
-  mimeType: string
-}
 
 export interface ManifestOptions {
   bookId: UUID
@@ -42,49 +30,6 @@ export interface ManifestOptions {
   description?: string
   language?: string
   baseUrl?: string
-}
-
-/**
- * get audio file information including metadata
- */
-export async function getAudioFileInfo(
-  filepath: string,
-): Promise<AudioFileInfo> {
-  const stats = await stat(filepath)
-  const filename = basename(filepath)
-  const mimeType = lookupAudioMime(filepath) || MediaType.MPEG_AUDIO.mime
-
-  return {
-    filename,
-    filepath,
-    size: stats.size,
-    mimeType,
-  }
-}
-
-/**
- * scan directory for audio files and return sorted list
- */
-export async function getDirectoryAudioFiles(
-  dirPath: string,
-): Promise<AudioFileInfo[]> {
-  if (!existsSync(dirPath)) {
-    return []
-  }
-
-  const files = await readdir(dirPath)
-  const audioFiles: AudioFileInfo[] = []
-
-  for (const file of files) {
-    const filepath = join(dirPath, file)
-
-    if (isAudioFile(file)) {
-      const fileInfo = await getAudioFileInfo(filepath)
-      audioFiles.push(fileInfo)
-    }
-  }
-
-  return audioFiles.sort((a, b) => a.filename.localeCompare(b.filename))
 }
 
 /**
@@ -203,19 +148,20 @@ export async function createM4bManifest(
  */
 export async function createDirectoryManifest(
   dirPath: string,
+  filepaths: string[],
   options: ManifestOptions,
 ): Promise<Manifest> {
-  const audioFiles = await getDirectoryAudioFiles(dirPath)
-
-  if (audioFiles.length === 0) {
-    throw new Error("No audio files found in directory")
-  }
-
   // gotta get that track info
   const tracks = await Promise.all(
-    audioFiles.map(async (file) => {
-      const track = await getTrackInfo(file.filepath)
-      return { ...file, ...track, href: file.filename }
+    filepaths.map(async (filepath) => {
+      const stats = await stat(filepath)
+      const track = await getTrackInfo(filepath)
+      return {
+        ...track,
+        size: stats.size,
+        mimeType: lookupAudioMime(filepath) || MediaType.MPEG_AUDIO.mime,
+        href: toHref(relative(dirPath, filepath)),
+      }
     }),
   )
 
@@ -273,20 +219,20 @@ export async function createAudiobookManifest(
   audiobookPath: string,
   options: ManifestOptions,
 ): Promise<Manifest> {
-  const dir = await readdir(audiobookPath)
+  const filepaths = await getAudiobookTracks(audiobookPath)
 
   // check for single m4b file
-  const m4bFiles = dir.filter((f) => extname(f).toLowerCase() === ".m4b")
+  const m4bFiles = filepaths.filter((f) => extname(f).toLowerCase() === ".m4b")
 
   if (m4bFiles.length === 1) {
     const m4bFile = m4bFiles[0]
     if (!m4bFile) {
       throw new Error("M4B file not found")
     }
-    const m4bPath = join(audiobookPath, m4bFile)
-    return createM4bManifest(m4bPath, options)
+    const chapters = await getTrackChapters(m4bFile)
+    if (chapters.length) return createM4bManifest(m4bFile, options)
   }
 
   // fallback to directory-based manifest
-  return createDirectoryManifest(audiobookPath, options)
+  return createDirectoryManifest(audiobookPath, filepaths, options)
 }

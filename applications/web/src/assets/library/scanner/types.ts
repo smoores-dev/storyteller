@@ -1,5 +1,6 @@
 import { type BookWithRelations } from "@/database/books"
 import {
+  type AudioImportStrategy,
   type Epub2ImportStrategy,
   type ImportMode,
 } from "@/database/settingsTypes"
@@ -40,6 +41,7 @@ export type Candidate = {
    * UPLOADS_DIR. falls back to the global setting when absent.
    */
   epub2ImportStrategy?: Epub2ImportStrategy
+  audioImportStrategy?: AudioImportStrategy
 }
 
 export type EpubScanFormat = Extract<ScanFormat, "ebook" | "readaloud">

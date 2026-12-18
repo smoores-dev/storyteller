@@ -12,6 +12,14 @@ export type EpubStorageKind = "tmp-dir" | "in-memory" | (string & {})
 export type ArchiveSource = string | Uint8Array | Blob
 
 /**
+ * Entry contents that live in a file on disk. The file is copied into the
+ * publication without being read into memory.
+ */
+export interface FileContents {
+  filepath: string
+}
+
+/**
  * A file in an opened zip archive. Directory entries are left out.
  */
 export interface ZipEntry {
@@ -74,6 +82,9 @@ export interface EpubStorageAdapter {
   /** Required for any mutation method on Epub */
   write?(entry: string, data: Uint8Array): Promise<void>
   write?(entry: string, data: string, encoding: "utf-8"): Promise<void>
+
+  /** Required for adding an entry from a {@link FileContents} */
+  writeFromFile?(entry: string, sourcePath: string): Promise<void>
 
   /** Required for removeManifestItem / setCoverImage replacement */
   remove?(entry: string): Promise<void>

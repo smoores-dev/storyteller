@@ -26,17 +26,9 @@ different server / machine entirely.
 
 :::note
 
-This guide primarily focuses on the new CTC based alignment process introduced
-in Storyteller `v3.0.0-beta.44`. For those on Storyteller v2 or wanting to use
-the old whisper-based aligner, you can still get the same behavior as described
-in
-[this guide](../versioned_docs/version-v2/tutorials/offloading-transcription.mdx)
-by running
-
-```sh
-# note the `server`, not `serve`
-ghost-story server
-```
+This guide focuses on the CTC based alignment process, the new alignment system
+introduced in Storyteller v3. For those on Storyteller v2, see
+[this guide](../versioned_docs/version-v2/tutorials/offloading-transcription.mdx).
 
 :::
 
@@ -191,15 +183,16 @@ It'll print a bunch of IP addresses, you will need those later!
 
 ## Configuring Storyteller
 
-In the Storyteller settings, under "Transcription settings", set the following:
+In the Storyteller settings, under "Processing", set the following in the
+"Alignment" section:
 
-- "Aligner" to "`CTC Forced Alignment`"
-- "API Key" to the api key you passed with `--api-key`
-- "Base URL" to the URL w the IP address `ghost-story` printed when you ran it,
-  for example `http://192.168.2.40:8765`. (See
+- "Transcription location" to "`On another server`"
+- "Server URL" to the URL with the IP address `ghost-story` printed when you ran
+  it, for example `http://192.168.2.40:8765`. (See
   [determining the server host below](../versioned_docs/version-v2/tutorials/offloading-transcription.mdx#determining-the-server-host))
+- "API key" to the api key you passed with `--api-key`
 
-![Aligner settings screen with the CTC forced alignment option selected and remote server settings below](/img/offloading-processing-selection.png)
+![Settings screen with Transcription location set to On another server, with the Server URL and API key fields below](/img/offloading-processing-selection.png)
 
 The default port is `8765` but you can change it with the `--port` flag.
 

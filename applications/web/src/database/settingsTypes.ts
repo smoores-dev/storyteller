@@ -1,14 +1,10 @@
 import { z } from "zod"
 
 import {
-  ALIGNERS,
   CTC_MODEL_FAMILIES,
-  LANGUAGES,
-  RECOGNITION_ENGINES,
   CTC_DEVICES,
   CTC_DTYPES,
   CTC_ENGINES,
-  WHISPER_MODELS,
 } from "@storyteller/ghost-story/constants"
 
 import { Providers } from "@/auth/providers"
@@ -22,11 +18,6 @@ import { MATCH_CONFIDENCES } from "@/metadata/match"
 import { type RegistrySortField, SORTABLE_FIELDS } from "@/sort"
 import { type UUID } from "@/uuid"
 
-export const TranscriptionEngineSchema = z.enum(RECOGNITION_ENGINES)
-
-export const AlignerSchema = z.enum(ALIGNERS)
-export type Aligner = z.infer<typeof AlignerSchema>
-
 export const CtcEngineSchema = z.enum(CTC_ENGINES)
 export type CtcEngine = z.infer<typeof CtcEngineSchema>
 
@@ -36,16 +27,6 @@ export type CtcDevice = z.infer<typeof CtcDeviceSchema>
 export const CtcModelFamilySchema = z.enum(CTC_MODEL_FAMILIES)
 export const CtcDtypeSchema = z.enum(CTC_DTYPES)
 export type CtcModelFamily = z.infer<typeof CtcModelFamilySchema>
-
-export const WhisperModelSchema = z.enum(WHISPER_MODELS)
-export type WhisperModel = z.infer<typeof WhisperModelSchema>
-
-export const WhisperCpuFallbackSchema = z.enum(["blas", "cpu"]).nullable()
-
-export const WhisperModelOverridesSchema = z.record(
-  z.enum(LANGUAGES),
-  WhisperModelSchema,
-)
 
 export const METADATA_FIELDS = [
   "cover",
@@ -122,6 +103,28 @@ export function renderEpubSuffix(template: string, version: 2 | 3): string {
   return version === 2 ? template : LEGACY_EPUB3_SUFFIX
 }
 
+export const AUDIO_IMPORT_STRATEGIES = [
+  "backup-and-convert",
+  "convert-alongside",
+  "replace",
+  "skip",
+] as const
+export type AudioImportStrategy = (typeof AUDIO_IMPORT_STRATEGIES)[number]
+
+export const AudioImportStrategySchema = z.enum(AUDIO_IMPORT_STRATEGIES)
+
+export const DEFAULT_AUDIO_TRANSCODE_SUFFIX = "_transcoded"
+
+export function resolveTranscodeSuffix(suffix: string): string {
+  return suffix.trim() || DEFAULT_AUDIO_TRANSCODE_SUFFIX
+}
+
+export const AudioTranscodeSuffixSchema = z
+  .string()
+  .refine((suffix) => !suffix.includes("/") && !suffix.includes("\\"), {
+    message: "must not contain path separators",
+  })
+
 export const OpdsFormatSchema = z.enum(["readaloud", "ebook", "audiobook"])
 export type OpdsFormat = z.infer<typeof OpdsFormatSchema>
 
@@ -179,6 +182,7 @@ export const ImportRuleSchema = z.object({
   path: z.string(),
   importMode: ImportModeSchema.nullish(),
   epub2ImportStrategy: Epub2ImportStrategySchema.nullish(),
+  audioImportStrategy: AudioImportStrategySchema.nullish(),
 })
 
 export type ImportRule = z.infer<typeof ImportRuleSchema>
@@ -189,6 +193,7 @@ export const ImportRuleInputSchema = z.object({
   path: z.string().min(1, "Pick a folder"),
   importMode: ImportModeSchema.nullish(),
   epub2ImportStrategy: Epub2ImportStrategySchema.nullish(),
+  audioImportStrategy: AudioImportStrategySchema.nullish(),
   collectionUuids: z.array(z.string()).optional(),
   source: z.string().optional(),
 })
@@ -270,13 +275,6 @@ export const ImportRulesSchema = z
 
 export const ENCRYPTED_SETTING_KEYS = [
   "smtpPassword",
-  "whisperServerApiKey",
-  "googleCloudApiKey",
-  "azureSubscriptionKey",
-  "amazonTranscribeAccessKeyId",
-  "amazonTranscribeSecretAccessKey",
-  "openAiApiKey",
-  "deepgramApiKey",
   "ctcServerApiKey",
   "hardcoverApiToken",
 ] as const
@@ -313,8 +311,6 @@ export const SettingsSchema = z.object({
   // Audio settings
   codec: z.string().nullable(),
   bitrate: z.string().nullable(),
-  maxTrackLength: z.coerce.number<number>().nullable(),
-  aligner: AlignerSchema.nullable(),
   alignmentGranularity: z.enum(ALIGNMENT_GRANULARITY_OPTIONS).nullable(),
   alignmentAutoExclude: z.boolean().nullable(),
   ctcEngine: CtcEngineSchema.nullable(),
@@ -324,28 +320,6 @@ export const SettingsSchema = z.object({
   ctcBatchSize: z.coerce.number<number>().nullable(),
   ctcServerUrl: z.string().nullable(),
   ctcServerApiKey: z.string().nullable(),
-  // Transcription settings
-  transcriptionEngine: TranscriptionEngineSchema.nullable(),
-  whisperModel: WhisperModelSchema.nullable(),
-  whisperThreads: z.number(),
-  // whisperModelOverrides: WhisperModelOverridesSchema,
-  autoDetectLanguage: z.boolean(),
-  whisperCpuFallback: WhisperCpuFallbackSchema,
-  whisperServerUrl: z.string().nullable(),
-  whisperServerApiKey: z.string().nullable(),
-  googleCloudApiKey: z.string().nullable(),
-  azureSubscriptionKey: z.string().nullable(),
-  azureServiceRegion: z.string().nullable(),
-  amazonTranscribeRegion: z.string().nullable(),
-  amazonTranscribeAccessKeyId: z.string().nullable(),
-  amazonTranscribeSecretAccessKey: z.string().nullable(),
-  amazonTranscribeBucketName: z.string().nullable(),
-  openAiApiKey: z.string().nullable(),
-  openAiOrganization: z.string().nullable(),
-  openAiBaseUrl: z.string().nullable(),
-  openAiModelName: z.string().nullable(),
-  deepgramApiKey: z.string().nullable(),
-  deepgramModel: z.string().nullable(),
   hardcoverApiToken: z.string().nullable().optional(),
   metadataAutoImportThresholds: z.object({
     audnexus: z.enum(MATCH_CONFIDENCES),
@@ -353,7 +327,6 @@ export const SettingsSchema = z.object({
   }),
   // Parallelization settings
   parallelTranscodes: z.number(),
-  parallelTranscribes: z.number(),
   // Auth settings
   authProviders: z.array(AuthProviderSchema),
   disablePasswordLogin: z.boolean(),
@@ -378,6 +351,8 @@ export const SettingsSchema = z.object({
   // EPUB 2 import settings
   epub2ImportStrategy: Epub2ImportStrategySchema,
   epub2BackupSuffix: z.string(),
+  audioImportStrategy: AudioImportStrategySchema,
+  audioTranscodeSuffix: AudioTranscodeSuffixSchema,
   // Import rules (user-managed, editable)
   importRules: ImportRulesSchema.optional(),
   // Auto-ignore rules (system-generated, read-only display)
@@ -412,8 +387,6 @@ export const SETTINGS_DEFAULTS = {
   importMode: "reference",
   codec: null,
   bitrate: null,
-  maxTrackLength: 2,
-  aligner: "whisper",
   alignmentGranularity: "sentence",
   alignmentAutoExclude: true,
   ctcEngine: "ctc-local",
@@ -423,29 +396,8 @@ export const SETTINGS_DEFAULTS = {
   ctcBatchSize: null,
   ctcServerUrl: null,
   ctcServerApiKey: null,
-  transcriptionEngine: "whisper.cpp",
-  whisperModel: "tiny",
-  whisperThreads: 1,
-  autoDetectLanguage: false,
-  whisperCpuFallback: null,
-  whisperServerUrl: null,
-  whisperServerApiKey: null,
-  googleCloudApiKey: null,
-  azureSubscriptionKey: null,
-  azureServiceRegion: null,
-  amazonTranscribeRegion: null,
-  amazonTranscribeAccessKeyId: null,
-  amazonTranscribeSecretAccessKey: null,
-  amazonTranscribeBucketName: null,
-  openAiApiKey: null,
-  openAiOrganization: null,
-  openAiBaseUrl: null,
-  openAiModelName: null,
-  deepgramApiKey: null,
-  deepgramModel: "nova-3",
   hardcoverApiToken: null,
   parallelTranscodes: 1,
-  parallelTranscribes: 1,
   authProviders: [],
   disablePasswordLogin: false,
   readaloudLocationType: "SUFFIX",
@@ -463,6 +415,8 @@ export const SETTINGS_DEFAULTS = {
   metadataFieldOverrides: defaultMetadataFieldOverrides(),
   epub2ImportStrategy: "backup-and-convert",
   epub2BackupSuffix: DEFAULT_EPUB_SUFFIX_TEMPLATE,
+  audioImportStrategy: "skip",
+  audioTranscodeSuffix: DEFAULT_AUDIO_TRANSCODE_SUFFIX,
   cleanCacheAfterReadaloud: false,
   metadataAutoImportThresholds: { audnexus: "high", hardcover: "high" },
 } satisfies Settings

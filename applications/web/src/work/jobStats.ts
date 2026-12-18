@@ -2,7 +2,7 @@ import type { TimingSummary } from "@storyteller/ghost-story"
 
 import { type AlignmentGrade } from "@/shelves"
 
-export type StageName = "SPLIT_TRACKS" | "TRANSCRIBE_CHAPTERS" | "SYNC_CHAPTERS"
+import { type Stage } from "./stages"
 
 export interface AlignmentJobSummary {
   grade: AlignmentGrade
@@ -19,13 +19,12 @@ export interface AlignmentJobSummary {
 export interface JobStats {
   audioDurationSeconds: number | null
   pageCount: number | null
-  stages: Partial<Record<StageName, number>>
+  stages: Partial<Record<Stage, number>>
   totalWallMs: number
   alignment?: AlignmentJobSummary | null
 }
 
-const PHASE_TO_STAGE: Record<string, StageName> = {
-  split_tracks: "SPLIT_TRACKS",
+const PHASE_TO_STAGE: Record<string, Stage> = {
   transcribe_chapters: "TRANSCRIBE_CHAPTERS",
   sync: "SYNC_CHAPTERS",
 }
@@ -38,7 +37,7 @@ export function buildJobStats(
     alignment?: AlignmentJobSummary | null
   },
 ): JobStats {
-  const stages: Partial<Record<StageName, number>> = {}
+  const stages: Partial<Record<Stage, number>> = {}
 
   for (const phase of summary.phases) {
     const stage = PHASE_TO_STAGE[phase.name]

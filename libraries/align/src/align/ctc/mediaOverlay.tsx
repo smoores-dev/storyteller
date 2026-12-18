@@ -1,12 +1,11 @@
 /** @jsxImportSource @storyteller/epub */
 
-import { basename } from "node:path"
-
 import { type SegmentationResult } from "@echogarden/text-segmentation"
 import { enumerate } from "itertools"
 
 import { type ManifestItem } from "@storyteller/epub"
 
+import { readaloudAudioHref } from "../../process/audiobookFiles.ts"
 import {
   type RangeState,
   type SentenceRange,
@@ -38,12 +37,13 @@ function holePar(
   fragment: string,
   id: string,
   hole: { audiofile: string; start: number; end: number },
+  audiobookDir: string | null,
 ) {
   return (
     <par id={id} epub:type={AUDIO_ONLY_TYPE}>
       <text src={`../${chapter.href}#${fragment}`} />
       <audio
-        src={`../Audio/${encodeURIComponent(basename(hole.audiofile))}`}
+        src={`../${readaloudAudioHref(hole.audiofile, audiobookDir)}`}
         clipBegin={`${hole.start.toFixed(3)}s`}
         clipEnd={`${hole.end.toFixed(3)}s`}
       />
@@ -57,6 +57,7 @@ function holesAround(
   fragment: string,
   holes: ChapterHole[],
   position: "before" | "after",
+  audiobookDir: string | null,
 ) {
   return holes
     .filter(
@@ -68,6 +69,7 @@ function holesAround(
         fragment,
         `${chapter.id}-s${sentenceId}-${position}${index}`,
         hole,
+        audiobookDir,
       ),
     )
 }
@@ -76,6 +78,7 @@ export function createAudioChapterOverlay(
   chapter: ManifestItem,
   headingId: string,
   holes: { audiofile: string; start: number; end: number }[],
+  audiobookDir: string | null = null,
 ) {
   return (
     <smil
@@ -91,7 +94,13 @@ export function createAudioChapterOverlay(
           epub:type="chapter"
         >
           {holes.map((hole, index) =>
-            holePar(chapter, headingId, `${chapter.id}-a${index}`, hole),
+            holePar(
+              chapter,
+              headingId,
+              `${chapter.id}-a${index}`,
+              hole,
+              audiobookDir,
+            ),
           )}
         </seq>
       </body>
@@ -108,6 +117,7 @@ export function createMediaOverlay(
   sentenceIdToFragment: Map<number, string>,
   wordIdToFragment: Map<number, Map<number, string>>,
   holes: ChapterHole[] = [],
+  audiobookDir: string | null = null,
 ) {
   const subSequences = sentenceIdToBlockFragment
     ? createTextRangeLargeSequences(
@@ -119,6 +129,7 @@ export function createMediaOverlay(
         sentenceIdToFragment,
         wordIdToFragment,
         holes,
+        audiobookDir,
       )
     : createTextRangeSmallSequences(
         chapter,
@@ -128,6 +139,7 @@ export function createMediaOverlay(
         sentenceIdToFragment,
         wordIdToFragment,
         holes,
+        audiobookDir,
       )
 
   return (
@@ -159,6 +171,7 @@ function createTextRangeLargeSequences(
   sentenceIdToFragment: Map<number, string>,
   wordIdToFragment: Map<number, Map<number, string>>,
   holes: ChapterHole[],
+  audiobookDir: string | null,
 ) {
   const blockStarts = sentenceIdToBlockFragment
     .entries()
@@ -188,6 +201,7 @@ function createTextRangeLargeSequences(
           sentenceIdToFragment,
           wordIdToFragment,
           holes,
+          audiobookDir,
         )}
       </seq>
     )
@@ -202,6 +216,7 @@ function createTextRangeSmallSequences(
   sentenceIdToFragment: Map<number, string>,
   wordIdToFragment: Map<number, Map<number, string>>,
   holes: ChapterHole[],
+  audiobookDir: string | null,
 ) {
   return sentenceRanges.flatMap((sentenceRange) => {
     const fragment = sentenceIdToFragment.get(sentenceRange.id) ?? ""
@@ -211,6 +226,7 @@ function createTextRangeSmallSequences(
       fragment,
       holes,
       "before",
+      audiobookDir,
     )
     const after = holesAround(
       chapter,
@@ -218,6 +234,7 @@ function createTextRangeSmallSequences(
       fragment,
       holes,
       "after",
+      audiobookDir,
     )
     return [...before, ...sentenceElements(sentenceRange), ...after]
   })
@@ -237,7 +254,7 @@ function createTextRangeSmallSequences(
             src={`../${chapter.href}#${sentenceIdToFragment.get(sentenceRange.id)}`}
           />
           <audio
-            src={`../Audio/${encodeURIComponent(basename(range.audiofile))}`}
+            src={`../${readaloudAudioHref(range.audiofile, audiobookDir)}`}
             clipBegin={`${range.start.toFixed(3)}s`}
             clipEnd={`${range.end.toFixed(3)}s`}
           />
@@ -263,7 +280,7 @@ function createTextRangeSmallSequences(
           >
             <text src={`../${chapter.href}#${wordToFragment.get(word.id)}`} />
             <audio
-              src={`../Audio/${encodeURIComponent(basename(word.audiofile))}`}
+              src={`../${readaloudAudioHref(word.audiofile, audiobookDir)}`}
               clipBegin={`${word.start.toFixed(3)}s`}
               clipEnd={`${word.end.toFixed(3)}s`}
             />

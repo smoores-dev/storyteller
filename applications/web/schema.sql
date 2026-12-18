@@ -525,7 +525,7 @@ CREATE TABLE import_rule (
   ),
   book_uuid text DEFAULT NULL REFERENCES book (uuid) ON DELETE SET NULL,
   epub2_import_strategy TEXT DEFAULT NULL
-);
+, audio_import_strategy TEXT DEFAULT NULL);
 CREATE UNIQUE INDEX idx_import_rule_path ON import_rule (path);
 CREATE INDEX idx_import_rule_book_uuid ON import_rule (book_uuid);
 CREATE TABLE user_book_rating (
@@ -1733,3 +1733,26 @@ WHERE
 
 END;
 CREATE INDEX idx_api_token_user ON api_token (user_id);
+CREATE TABLE transcoded_file (
+  uuid TEXT PRIMARY KEY NOT NULL DEFAULT (uuid ()),
+  audiobook_uuid TEXT NOT NULL,
+  filepath TEXT NOT NULL,
+  source_filepath TEXT,
+  audio_hash TEXT,
+  source_hash TEXT,
+  codec TEXT NOT NULL,
+  bitrate TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (audiobook_uuid) REFERENCES audiobook (uuid) ON DELETE CASCADE,
+  UNIQUE (audiobook_uuid, filepath)
+);
+CREATE TRIGGER transcoded_file_update_trigger AFTER
+UPDATE ON transcoded_file FOR EACH ROW BEGIN
+UPDATE transcoded_file
+SET
+  updated_at = CURRENT_TIMESTAMP
+WHERE
+  uuid = OLD.uuid;
+
+END;

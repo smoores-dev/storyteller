@@ -2,14 +2,10 @@ import { z } from "zod"
 
 import { type Settings } from "@/apiModels"
 import { SettingsSchema } from "@/database/settingsTypes"
+import type { TranscodeJobConfig } from "@/work/transcodeConfig"
+import type { FileUpdateConfig } from "@/writeToFiles/queue"
 
 export const RUN_CONFIG_SETTING_KEYS = [
-  // split tracks
-  "maxTrackLength",
-  "codec",
-  "bitrate",
-  "parallelTranscodes",
-  "aligner",
   "ctcEngine",
   "ctcDevice",
   "ctcModel",
@@ -19,27 +15,6 @@ export const RUN_CONFIG_SETTING_KEYS = [
   "alignmentAutoExclude",
   "ctcServerUrl",
   "ctcServerApiKey",
-  // transcription
-  "transcriptionEngine",
-  "whisperModel",
-  "whisperThreads",
-  "whisperCpuFallback",
-  "parallelTranscribes",
-  "whisperServerUrl",
-  "whisperServerApiKey",
-  "googleCloudApiKey",
-  "azureSubscriptionKey",
-  "azureServiceRegion",
-  "amazonTranscribeRegion",
-  "amazonTranscribeAccessKeyId",
-  "amazonTranscribeSecretAccessKey",
-  "amazonTranscribeBucketName",
-  "openAiApiKey",
-  "openAiOrganization",
-  "openAiBaseUrl",
-  "openAiModelName",
-  "deepgramApiKey",
-  "deepgramModel",
 ] as const satisfies (keyof Settings)[]
 
 export const RunConfigSchema = SettingsSchema.pick(
@@ -54,31 +29,17 @@ export type RunConfig = z.infer<typeof RunConfigSchema>
 
 export type RunConfigSummary = Pick<
   RunConfig,
-  | "aligner"
-  | "ctcModel"
-  | "ctcEngine"
-  | "transcriptionEngine"
-  | "whisperModel"
-  | "language"
-  | "codec"
-  | "bitrate"
-  | "maxTrackLength"
+  "ctcEngine" | "ctcModel" | "language"
 >
 
 export function summarizeRunConfig(
-  config: RunConfig | null,
+  config: RunConfig | TranscodeJobConfig | FileUpdateConfig | null,
 ): RunConfigSummary | null {
-  if (!config) return null
+  if (!config || !("ctcEngine" in config)) return null
   return {
-    aligner: config.aligner,
     ctcEngine: config.ctcEngine,
     ctcModel: config.ctcModel,
-    transcriptionEngine: config.transcriptionEngine,
-    whisperModel: config.whisperModel,
     language: config.language,
-    codec: config.codec,
-    bitrate: config.bitrate,
-    maxTrackLength: config.maxTrackLength,
   }
 }
 

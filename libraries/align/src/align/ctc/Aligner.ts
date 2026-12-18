@@ -1,7 +1,10 @@
-import { readFile } from "node:fs/promises"
-import { basename as autoBasename } from "node:path"
+import { randomUUID } from "node:crypto"
+import { rm } from "node:fs/promises"
+import { availableParallelism } from "node:os"
+import { extname } from "node:path"
 import { basename, dirname, parse, relative } from "node:path/posix"
 
+import { AsyncSemaphore } from "@esfx/async-semaphore"
 import { enumerate, max } from "itertools"
 import memoize from "memoize"
 import { type Logger } from "pino"
@@ -12,6 +15,7 @@ import {
   type ReportV4,
   emptyReport,
 } from "@storyteller/alignment-reports"
+import { type AudiobookChapter, Audiobook } from "@storyteller/audiobooks"
 import {
   addLinkToXhtmlHead,
   Epub,
@@ -19,6 +23,7 @@ import {
   xmlId,
   type ManifestItem,
 } from "@storyteller/epub"
+import { scratchPath } from "@storyteller/fs"
 import {
   type Timing,
   createAggregator,
@@ -28,11 +33,16 @@ import {
 import { type Mapping } from "@storyteller/mapping"
 import { MediaType } from "@storyteller/media-types"
 
+import { transcode } from "../../common/ffmpeg.ts"
 import { type EmissionsReader } from "../../emit/fs.ts"
 import { parseDom } from "../../markup/parseDom.ts"
 import { segmentChapter } from "../../markup/segmentation.ts"
 import { inlineFootnotes, liftText } from "../../markup/transform.ts"
-import { readTrackSource } from "../../process/trackSource.ts"
+import {
+  audioTrackName,
+  readaloudAudioHref,
+} from "../../process/audiobookFiles.ts"
+import { resolveVbrEncoding } from "../../process/processAudiobook.ts"
 import {
   READALOUD_STYLESHEET,
   type WrittenAudioChapter,
@@ -165,6 +175,7 @@ export interface AlignOptions {
   dropUnread?: boolean | null | undefined
   decisions?: AlignmentDecisions | null | undefined
   autoExclude?: boolean | null | undefined
+  excludePaths?: string[] | null | undefined
 }
 
 /**
@@ -357,6 +368,8 @@ export class Aligner {
 
   private titles = new Map<string, string>()
 
+  private audioConversions = new AsyncSemaphore(availableParallelism())
+
   constructor(
     public epub: Epub,
     private audiofiles: string[],
@@ -368,6 +381,7 @@ export class Aligner {
     private abortSignal?: AbortSignal | null,
     private behaviour: RangeBehaviour = LEGACY_RANGE_BEHAVIOUR,
     private exclusions: ExclusionOptions = NO_EXCLUSIONS,
+    private audiobookDir: string | null = null,
   ) {
     this.audiofileFrames = new Map()
     this.audiofileEmissionTimings = new Map()
@@ -418,7 +432,10 @@ export class Aligner {
 
   private excludedAudio(): [string, [number, number]][] {
     const byName = new Map(
-      this.audiofiles.map((audiofile) => [basename(audiofile), audiofile]),
+      this.audiofiles.map((audiofile) => [
+        audioTrackName(audiofile, this.audiobookDir),
+        audiofile,
+      ]),
     )
     const ranges: [string, [number, number]][] = []
     for (const exclusion of this.exclusions.decisions.audio) {
@@ -525,9 +542,7 @@ export class Aligner {
       audiofiles.map(async (audiofile) => {
         this.abortSignal?.throwIfAborted()
 
-        const base = autoBasename(audiofile)
-
-        const epubAudioHref = `Audio/${encodeURIComponent(base)}`
+        const epubAudioHref = readaloudAudioHref(audiofile, this.audiobookDir)
 
         // Make sure this file hasn't already been added
         // from a previous chapter
@@ -544,19 +559,65 @@ export class Aligner {
         const duration = this.audioFileDurations[audiofile]!
         this.totalDuration += duration
 
-        const audio = await readFile(audiofile)
-
-        const mediaType = MediaType.fromPath(base)?.mime
-        await this.epub.addManifestItem(
-          {
-            id,
-            href: epubAudioHref,
-            mediaType,
-          },
-          audio,
+        const mediaType = MediaType.fromPath(audiofile)?.mime
+        await this.withSeekableAudio(audiofile, (filepath) =>
+          this.epub.addManifestItem(
+            { id, href: epubAudioHref, mediaType },
+            { filepath },
+          ),
         )
       }),
     )
+  }
+
+  private async withSeekableAudio(
+    audiofile: string,
+    add: (filepath: string) => Promise<void>,
+  ) {
+    await this.audioConversions.wait()
+    try {
+      this.abortSignal?.throwIfAborted()
+
+      const encoding = await resolveVbrEncoding(audiofile, null, this.logger)
+      if (!encoding?.codec) {
+        await add(audiofile)
+        return
+      }
+
+      const converted = scratchPath(
+        `storyteller-align-cbr-${randomUUID()}${extname(audiofile)}`,
+      )
+      try {
+        await transcode(
+          audiofile,
+          converted,
+          encoding,
+          this.abortSignal,
+          this.logger,
+        )
+        await add(converted)
+      } finally {
+        await rm(converted, { force: true })
+      }
+    } finally {
+      this.audioConversions.release()
+    }
+  }
+
+  private async readChapterMarks(audiofiles: string[]) {
+    const marks = new Map<string, AudiobookChapter[]>()
+    for (const audiofile of new Set(audiofiles)) {
+      try {
+        using audiobook = await Audiobook.from(audiofile)
+        marks.set(audiofile, await audiobook.getChapters())
+      } catch (err) {
+        this.logger?.warn({
+          msg: `Failed to read the chapters of ${audiofile}`,
+          err,
+        })
+      }
+    }
+    return marks
   }
 
   private async addMediaOverlay(
@@ -587,6 +648,7 @@ export class Aligner {
           sentenceIdToFragment,
           wordIdToFragment,
           holes,
+          this.audiobookDir,
         ),
       ),
       "xml",
@@ -1644,24 +1706,17 @@ export class Aligner {
       this.behaviour,
     )
 
-    const sources = new Map(
-      await Promise.all(
-        this.audiofiles.map(
-          async (file) => [file, await readTrackSource(file)] as const,
-        ),
-      ),
+    const chapterMarks = await this.readChapterMarks(
+      this.behaviour.audioChapterSeconds === null
+        ? []
+        : holes.filter((hole) => hole.boundary).map((hole) => hole.audiofile),
     )
     const spine = audioChapterSpine(this.pendingSpine.values())
-    const { chapters, remaining } = planAudioChapters(
-      holes,
-      this.behaviour,
-      this.audioFileDurations,
-      {
-        trackTitle: (file) => sources.get(file)?.title ?? null,
-        chapterTitle: spine.chapterTitle,
-        excludedBetween: spine.excludedBetween,
-      },
-    )
+    const { chapters, remaining } = planAudioChapters(holes, this.behaviour, {
+      chapterMarks: (audiofile) => chapterMarks.get(audiofile) ?? [],
+      chapterTitle: spine.chapterTitle,
+      excludedBetween: spine.excludedBetween,
+    })
 
     const holesByChapter = new Map<string, ChapterHole[]>()
     for (const hole of remaining) {
@@ -1700,14 +1755,19 @@ export class Aligner {
       this.languageOverride ??
       (await this.epub.getLanguage()) ??
       new Intl.Locale("en-US")
-    this.audioChapters = await writeAudioChapters(this.epub, chapters, locale)
+    this.audioChapters = await writeAudioChapters(
+      this.epub,
+      chapters,
+      locale,
+      this.audiobookDir,
+    )
     await this.addAudio(
       this.audioChapters.flatMap((chapter) =>
         chapter.holes.map((hole) => hole.audiofile),
       ),
     )
 
-    this.report = await this.buildReport(collapsed, remaining, sources)
+    this.report = await this.buildReport(collapsed, remaining)
 
     await this.epub.addMetadata({
       type: "meta",
@@ -1737,15 +1797,14 @@ export class Aligner {
   private async buildReport(
     ranges: SentenceRange[],
     holes: Hole[],
-    sources: Map<string, Awaited<ReturnType<typeof readTrackSource>>>,
   ): Promise<ReportV4> {
     const finalSpine = await this.epub.getSpineItems()
     return buildAlignerReport({
       aligner: "ctc",
       autoExclude: this.exclusions.autoExclude,
       audiofiles: this.audiofiles,
+      audiobookDir: this.audiobookDir,
       durations: this.audioFileDurations,
-      sources,
       spineIndex: new Map(finalSpine.map((item, i) => [item.id, i])),
       pending: this.pendingSpine.values(),
       ranges,

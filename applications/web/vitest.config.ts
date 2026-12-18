@@ -15,6 +15,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    setupFiles: ["src/__tests__/harness/workerDataDir.ts"],
     env: {
       STORYTELLER_DATA_DIR: join(
         import.meta.dirname,

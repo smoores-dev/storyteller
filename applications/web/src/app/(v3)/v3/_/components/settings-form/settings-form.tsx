@@ -47,7 +47,10 @@ import {
 } from "@/apiModels"
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
 import { cn } from "@/cn"
-import { SettingsSchema } from "@/database/settingsTypes"
+import {
+  SettingsSchema,
+  resolveTranscodeSuffix,
+} from "@/database/settingsTypes"
 import { useInitialData } from "@/hooks/useInitialData"
 import * as icon from "@/icons"
 import {
@@ -63,6 +66,7 @@ import {
 import { BackupsTab } from "./backups-tab"
 import { ChangelogTab } from "./changelog-tab"
 import { FilesPage } from "./files-page"
+import { TranscodeSuffixRenameDialog } from "./files-tab"
 import { LogsTab } from "./logs-tab"
 import { MaintenanceTab } from "./maintenance-tab"
 import { MetadataPage } from "./metadata-page"
@@ -215,23 +219,8 @@ function settingsFormValues(settings: Settings) {
         : null,
     ctcServerUrl: settings.ctcServerUrl ?? "",
     ctcServerApiKey: settings.ctcServerApiKey ?? "",
-    whisperServerUrl: settings.whisperServerUrl ?? "",
-    whisperServerApiKey: settings.whisperServerApiKey ?? "",
     codec: settings.codec ?? "",
     bitrate: settings.bitrate ?? "",
-    googleCloudApiKey: settings.googleCloudApiKey ?? "",
-    azureSubscriptionKey: settings.azureSubscriptionKey ?? "",
-    azureServiceRegion: settings.azureServiceRegion ?? "",
-    amazonTranscribeRegion: settings.amazonTranscribeRegion ?? "",
-    amazonTranscribeAccessKeyId: settings.amazonTranscribeAccessKeyId ?? "",
-    amazonTranscribeSecretAccessKey:
-      settings.amazonTranscribeSecretAccessKey ?? "",
-    amazonTranscribeBucketName: settings.amazonTranscribeBucketName ?? "",
-    openAiApiKey: settings.openAiApiKey ?? "",
-    openAiOrganization: settings.openAiOrganization ?? "",
-    openAiBaseUrl: settings.openAiBaseUrl ?? "",
-    openAiModelName: settings.openAiModelName ?? "",
-    deepgramApiKey: settings.deepgramApiKey ?? "",
     disablePasswordLogin: settings.disablePasswordLogin,
     importRules: settings.importRules ?? [],
     autoIgnoreRules: settings.autoIgnoreRules ?? [],
@@ -280,6 +269,12 @@ export function SettingsForm({
   })
   const errorCount = Object.keys(errors).length
 
+  const lastSavedAudioSuffix = useRef(settings.audioTranscodeSuffix)
+  const [suffixRename, setSuffixRename] = useState<{
+    from: string
+    to: string
+  } | null>(null)
+
   const onSubmit = async (data: z.output<typeof SettingsSchema>) => {
     const changed = Object.keys(dirtyFields) as (keyof Settings)[]
     const payload = Object.fromEntries(
@@ -288,8 +283,14 @@ export function SettingsForm({
 
     try {
       const saved = await updateSettings(payload).unwrap()
+      const fromSuffix = resolveTranscodeSuffix(lastSavedAudioSuffix.current)
+      const toSuffix = resolveTranscodeSuffix(data.audioTranscodeSuffix)
+      lastSavedAudioSuffix.current = saved.audioTranscodeSuffix
       form.reset(settingsFormValues(saved))
       toast.success(t("settingsSavedSuccessfully"))
+      if (fromSuffix !== toSuffix) {
+        setSuffixRename({ from: fromSuffix, to: toSuffix })
+      }
     } catch (error) {
       toast.error(applyServerErrors(form, error, t("failedToSaveSettings")))
     }
@@ -570,6 +571,16 @@ export function SettingsForm({
     </SettingsFormProvider>
   )
 
+  const suffixRenameDialog = suffixRename ? (
+    <TranscodeSuffixRenameDialog
+      from={suffixRename.from}
+      to={suffixRename.to}
+      onDone={() => {
+        setSuffixRename(null)
+      }}
+    />
+  ) : null
+
   if (isMobile) {
     if (showMobileSidebar) {
       return (
@@ -620,6 +631,8 @@ export function SettingsForm({
         {contentArea}
 
         {lockedKeys.size > 0 && <LockedSettingsBanner t={t} />}
+
+        {suffixRenameDialog}
       </div>
     )
   }
@@ -647,6 +660,8 @@ export function SettingsForm({
         {contentArea}
 
         {lockedKeys.size > 0 && <LockedSettingsBanner t={t} />}
+
+        {suffixRenameDialog}
       </PageMain>
     </PageLayout>
   )

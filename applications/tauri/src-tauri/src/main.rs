@@ -1044,7 +1044,6 @@ fn spawn_server(
                     | "NODE_ENV"
                     | "NODE_OPTIONS"
                     | "READIUM_PORT"
-                    | "ERROR_ALIGN_NATIVE_BINDING"
                     | "MLX_AUDIO_NATIVE_BINDING"
             )
         {
@@ -1066,13 +1065,6 @@ fn spawn_server(
         .env("STORYTELLER_WORKER", "worker.mjs")
         .env("STORYTELLER_FILE_WRITE_WORKER", "fileWriteWorker.mjs")
         .env("STORYTELLER_TAURI", "1")
-        .env(
-            "ERROR_ALIGN_NATIVE_BINDING",
-            web_dir
-                .join("work-dist")
-                .join("@storyteller")
-                .join("align"),
-        )
         .env(
             "MLX_AUDIO_NATIVE_BINDING",
             web_dir

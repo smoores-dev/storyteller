@@ -1,12 +1,5 @@
 import { type DisplayJob } from "@/database/jobs"
-
-export const STAGE_SEQUENCE = [
-  "SPLIT_TRACKS",
-  "TRANSCRIBE_CHAPTERS",
-  "SYNC_CHAPTERS",
-] as const
-
-export type Stage = (typeof STAGE_SEQUENCE)[number]
+import { STAGES, type Stage } from "@/work/stages"
 
 export type ProcessingStatus =
   | "queued"
@@ -47,10 +40,10 @@ export function jobToView(
   }
 }
 
-// overall progress across the three stages, 0..1.
+// overall progress across the two stages, 0..1.
 export function overallProgress(view: ProcessingView): number {
   if (view.status === "done") return 1
-  if (view.stage == null) return 0
-  const index = STAGE_SEQUENCE.indexOf(view.stage)
-  return (index + view.stageProgress) / STAGE_SEQUENCE.length
+  if (view.stage == null) return view.stageProgress
+  const index = STAGES.indexOf(view.stage)
+  return (index + view.stageProgress) / STAGES.length
 }

@@ -112,6 +112,13 @@ export async function withScanLock<T>(
   }
 }
 
+/** Waits for the scan lock to be free without holding it */
+export async function waitForScanLock(): Promise<void> {
+  const m = get()
+  await m.lock.lock()
+  m.lock.unlock()
+}
+
 export function pushRecentReport(report: ScanReport) {
   const m = get()
   m.recent.push(report)

@@ -10,6 +10,7 @@ import { decryptSecret, encryptSecret } from "@/secrets"
 
 import { db } from "./connection"
 import {
+  type AudioImportStrategy,
   type AuthProvider,
   ConfigFileSchema,
   type Epub2ImportStrategy,
@@ -66,32 +67,12 @@ async function encryptSettingValue(name: string, value: unknown) {
   return value
 }
 
-export function formatTranscriptionEngineDetails(settings: Settings) {
-  if (settings.aligner === "ctc") {
-    return settings.ctcEngine ?? "ctc-local"
-  }
-
-  let details = settings.transcriptionEngine ?? "whisper.cpp"
-  if (settings.transcriptionEngine === "whisper.cpp") {
-    details += `:${settings.whisperModel ?? "tiny"}`
-  }
-  if (
-    settings.transcriptionEngine === "openai-cloud" &&
-    settings.openAiModelName
-  ) {
-    details += `:${settings.openAiModelName}`
-  }
-  if (settings.transcriptionEngine === "deepgram" && settings.deepgramModel) {
-    details += `:${settings.deepgramModel}`
-  }
-  return details
-}
-
 export type ConfigImportRuleEntry = {
   kind: "watch" | "ignore"
   path: string
   importMode: ImportMode | null
   epub2ImportStrategy: Epub2ImportStrategy | null
+  audioImportStrategy: AudioImportStrategy | null
 }
 
 type ConfigFileCache = {
@@ -198,6 +179,7 @@ async function loadConfigFile(): Promise<ConfigFileCache> {
       path: e.path,
       importMode: ("importMode" in e ? e.importMode : null) ?? null,
       epub2ImportStrategy: null,
+      audioImportStrategy: null,
     }))
   }
 
@@ -215,6 +197,7 @@ async function loadConfigFile(): Promise<ConfigFileCache> {
       path: rule.path,
       importMode: rule.importMode ?? null,
       epub2ImportStrategy: rule.epub2ImportStrategy ?? null,
+      audioImportStrategy: rule.audioImportStrategy ?? null,
     })
   }
 

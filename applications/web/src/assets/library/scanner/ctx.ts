@@ -1,6 +1,7 @@
 import { type Logger } from "pino"
 
 import {
+  type AudioImportStrategy,
   type Epub2ImportStrategy,
   type ImportMode,
   type MetadataFieldOverrides,
@@ -15,6 +16,7 @@ export type ScanSource =
   | "upload"
   | "api"
   | "readaloud-creation"
+  | "transcode"
 
 export type ScanOptions = {
   force?: boolean
@@ -24,6 +26,7 @@ export type ScanOptions = {
   importMode?: ImportMode
   /** Override the EPUB 2 import strategy for this scan run. */
   epub2ImportStrategy?: Epub2ImportStrategy
+  audioImportStrategy?: AudioImportStrategy
 }
 
 export type ScanCtx = {

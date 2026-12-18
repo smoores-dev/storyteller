@@ -2,7 +2,7 @@ import { type Insertable, type Selectable, type Updateable, sql } from "kysely"
 
 import { BookEvents } from "@/events"
 import type { UUID } from "@/uuid"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 import { type NewBookToSeries, getBooks } from "./books"
 import { type ListOptions } from "./collections"
@@ -112,7 +112,7 @@ export async function addBooksToSeries(
 
   const books = await getBooks(relations.map((relation) => relation.bookUuid))
 
-  books.forEach((book) => {
+  for (const book of books) {
     BookEvents.emit("message", {
       type: "bookUpdated",
       bookUuid: book.uuid,
@@ -121,8 +121,8 @@ export async function addBooksToSeries(
       },
     })
 
-    void queueWritesToFiles(book.uuid)
-  })
+    await queueWritesToFiles(book.uuid)
+  }
 }
 
 export async function removeBooksFromSeries(
@@ -146,7 +146,7 @@ export async function removeBooksFromSeries(
 
   const books = await getBooks(bookUuids)
 
-  books.forEach((book) => {
+  for (const book of books) {
     BookEvents.emit("message", {
       type: "bookUpdated",
       bookUuid: book.uuid,
@@ -155,8 +155,8 @@ export async function removeBooksFromSeries(
       },
     })
 
-    void queueWritesToFiles(book.uuid)
-  })
+    await queueWritesToFiles(book.uuid)
+  }
 }
 
 export async function updateSeries(
@@ -214,7 +214,7 @@ export async function updateSeries(
   if (affectedBooks.size) {
     const books = await getBooks(Array.from(affectedBooks))
 
-    books.forEach((book) => {
+    for (const book of books) {
       // this should probably be connected to writing book files
       BookEvents.emit("message", {
         type: "bookUpdated",
@@ -224,8 +224,8 @@ export async function updateSeries(
         },
       })
 
-      void queueWritesToFiles(book.uuid)
-    })
+      await queueWritesToFiles(book.uuid)
+    }
   }
 
   return await db
@@ -252,7 +252,7 @@ export async function deleteSeries(uuid: UUID) {
 
   const books = await getBooks(bookUuids.map((book) => book.bookUuid))
 
-  books.forEach((book) => {
+  for (const book of books) {
     BookEvents.emit("message", {
       type: "bookUpdated",
       bookUuid: book.uuid,
@@ -260,8 +260,8 @@ export async function deleteSeries(uuid: UUID) {
         series: book.series,
       },
     })
-    void queueWritesToFiles(book.uuid)
-  })
+    await queueWritesToFiles(book.uuid)
+  }
 }
 
 export async function mergeSeries(targetUuid: UUID, sourceUuids: UUID[]) {

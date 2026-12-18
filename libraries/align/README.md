@@ -35,10 +35,9 @@ stalign completion <shell>     # print a shell completion script
 
 With no subcommand, `stalign` runs every step in order:
 
-1. **process** — Split the audiobook to `--max-length` and chapter boundaries,
-   and transcode it if `--codec` asks for something other than `copy`. Skipped
-   entirely when `--ctc` is passed with the default `--codec copy`, in which
-   case the input audio is used as-is.
+1. **process** — Transcode the audiobook if `--codec` is set to something other
+   than `copy`. Skipped entirely with the default `--codec copy`, in which case
+   the input audio is used as-is.
 2. **emit** (with `--ctc`) or **transcribe** (without it) — Analyze or
    transcribe each processed audio file.
 3. **markup** — Wrap every sentence (and word, at `--granularity word`) in the
@@ -94,34 +93,33 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
 
 ## `stalign process`
 
-Process audiobook files for transcription.
+Transcode audiobook files.
 
 ```sh
-stalign process [--parallel INTEGER] [--codec TYPE] [--bitrate BITRATE] [--max-length INTEGER] [--no-progress] [--log-level TYPE] [--time] INPUT OUTPUT
+stalign process [--parallel INTEGER] [--codec TYPE] [--bitrate BITRATE] [--no-progress] [--log-level TYPE] [--time] INPUT OUTPUT
 ```
 
-Takes a directory of audiobook files (treated as a singular audiobook) and:
+Takes a directory of audiobook files (treated as a singular audiobook) and
+transcodes each file to the `--codec` and `--bitrate` arguments, writing the
+results to the output directory under the same names, with the extension of the
+target container. Tags, chapters, and cover art are preserved.
 
-1. Splits them according to `--max-length` (default: 2hrs) and chapter
-   boundaries
-2. Transcodes the audiobook files according to the `--codec` and `--bitrate`
-   arguments, if provided
+Use `--codec copy` to remux without re-encoding. When the output codec is MP3,
+variable-bitrate MP3 sources are converted to constant bitrate. A directory
+holding a single file is split into chunks that transcode in parallel when
+`--parallel` is above 1.
 
-This step is only required for the whisper + error-align (i.e., non-CTC)
-alignment algorithm. You may still use it with CTC if you wish to transcode your
-input audiobook before aligning.
+Zip archives are not supported: extract them before running this command.
 
-| Argument/Flag            | Values                                                                               | Default | Description                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------- |
-| `INPUT`                  | directory                                                                            | –       | Required. Input directory of audiobook files                                                    |
-| `OUTPUT`                 | directory                                                                            | –       | Required. Output directory for the processed files                                              |
-| `--parallel <integer>`   | –                                                                                    | `1`     | See [shared flags](#shared-flags)                                                               |
-| `--codec <type>`         | `libopus`, `libmp3lame`, `aac`, `copy`                                               | `copy`  | The audio codec to transcode to. If unspecified, will copy audio data without transcoding       |
-| `--bitrate <bitrate>`    | `16K`, `32K`, `64K`, `96K` with `--codec libopus`; `0`–`9` with `--codec libmp3lame` | –       | The audio bitrate to transcode to. Only accepted with `--codec libopus` or `--codec libmp3lame` |
-| `--max-length <integer>` | minutes                                                                              | `120`   | The maximum allowed length of a processed audio track, in minutes                               |
+| Argument/Flag          | Values                                                                               | Default | Description                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------- |
+| `INPUT`                | directory                                                                            | –       | Required. Input directory of audiobook files                                                    |
+| `OUTPUT`               | directory                                                                            | –       | Required. Output directory for the transcoded files                                             |
+| `--parallel <integer>` | –                                                                                    | `1`     | See [shared flags](#shared-flags)                                                               |
+| `--codec <type>`       | `libopus`, `libmp3lame`, `aac`, `copy`                                               | `copy`  | The audio codec to transcode to. If unspecified, will copy audio data without transcoding       |
+| `--bitrate <bitrate>`  | `16K`, `32K`, `64K`, `96K` with `--codec libopus`; `0`–`9` with `--codec libmp3lame` | –       | The audio bitrate to transcode to. Only accepted with `--codec libopus` or `--codec libmp3lame` |
 
-`--codec`, `--bitrate`, and `--max-length` are grouped in `--help` under **Audio
-processing**.
+`--codec` and `--bitrate` are grouped in `--help` under **Audio processing**.
 
 ## `stalign transcribe`
 
@@ -317,7 +315,7 @@ publication. However, no EPUB reading systems natively support GNPs yet.
 ## Full pipeline (no subcommand)
 
 ```
-stalign [--processed-audio PATH] [--markedup PATH] [--parallel-transcodes INTEGER] [--parallel-transcribes INTEGER] --output PATH [--codec TYPE] [--bitrate BITRATE] [--max-length INTEGER] (--ctc [--emissions PATH] [emit flags] | --engine <engine> [transcribe flags] [--transcriptions PATH]) [--autoupgrade/-u] [--remove-ncx] [--granularity/-g TYPE] [--language LOCALE] --audiobook PATH --epub PATH [--text-ref TYPE] [--reports PATH] [--out-format TYPE] [--gap-seconds NUMBER] [--audio-chapter-seconds NUMBER] [--drop-unread] [--no-progress] [--log-level TYPE] [--time]
+stalign [--processed-audio PATH] [--markedup PATH] [--parallel-transcodes INTEGER] [--parallel-transcribes INTEGER] --output PATH [--codec TYPE] [--bitrate BITRATE] (--ctc [--emissions PATH] [emit flags] | --engine <engine> [transcribe flags] [--transcriptions PATH]) [--autoupgrade/-u] [--remove-ncx] [--granularity/-g TYPE] [--language LOCALE] --audiobook PATH --epub PATH [--text-ref TYPE] [--reports PATH] [--out-format TYPE] [--gap-seconds NUMBER] [--audio-chapter-seconds NUMBER] [--drop-unread] [--no-progress] [--log-level TYPE] [--time]
 ```
 
 Runs the whole alignment pipeline: process, emit or transcribe, markup, align.

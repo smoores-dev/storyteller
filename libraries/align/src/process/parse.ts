@@ -4,7 +4,6 @@ import {
   command,
   constant,
   dependency,
-  integer,
   merge,
   message,
   object,
@@ -48,12 +47,6 @@ export const processParser = object("Audio processing", {
       description: message`The audio bitrate to transcode to`,
     }),
   ),
-  maxLength: withDefault(
-    option("--max-length", integer(), {
-      description: message`The maximum allowed length of a processed audio track, in minutes`,
-    }),
-    120,
-  ),
 })
 
 export const processCommand = command(
@@ -71,17 +64,18 @@ export const processCommand = command(
     loggingParser,
   ),
   {
-    brief: message`Process audiobook files for transcription.
+    brief: message`Transcode audiobook files.
 
 `,
-    description: message`Takes a directory of audiobook files (treated as a singular audiobook) and:
+    description: message`Takes a directory of audiobook files (treated as a singular audiobook) and transcodes
+each file to the --codec and --bitrate arguments, writing the results to the output directory
+under the same names. Tags, chapters, and cover art are preserved.
 
-1. Splits them according to --max-length (default: 2hrs) and chapter boundaries
+Use --codec copy to remux without re-encoding. When the output codec is MP3, variable-bitrate
+MP3 sources are converted to constant bitrate. A directory holding a single file is split into
+chunks that transcode in parallel when --parallel is above 1.
 
-2. Transcodes the audiobook files according to the --codec and --bitrate arguments, if provided.
-
-This step is only required for the whisper + error-align (i.e., non-CTC) alignment algorithm. You
-may still use it with CTC if you wish to transcode your input audiobook before aligning.
+Zip archives are not supported: extract them before running this command.
 
 `,
   },

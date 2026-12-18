@@ -1,6 +1,3 @@
-import { randomUUID } from "node:crypto"
-import { type MessagePort } from "node:worker_threads"
-
 import { Epub } from "@storyteller/epub"
 
 import { deleteCachedCoverImages } from "@/assets/fs"
@@ -13,49 +10,17 @@ import {
   writeMetadataToEpub,
 } from "@/assets/metadata"
 import { type BookRelationsUpdate, getBookOrThrow } from "@/database/books"
+import { readImageBlob } from "@/images/store"
 import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
 
-interface TransferableFile {
-  name: string
-  type: string
-  arrayBuffer: ArrayBuffer
-}
+import { type FileUpdateConfig } from "./queue"
 
-export type FileWriteWorkerMessage =
-  | { type: "started"; bookUuid: UUID }
-  | {
-      type: "updateBook"
-      requestId: UUID
-      bookUuid: UUID
-      relations: BookRelationsUpdate
-    }
-
-function createPortRpc(port: MessagePort) {
-  return async function send(message: {
-    type: "updateBook"
-    bookUuid: UUID
-    relations: BookRelationsUpdate
-  }) {
-    const requestId = randomUUID()
-    const promise = new Promise<void>((resolve) => {
-      function listener(msg: { requestId: string }) {
-        if (msg.requestId !== requestId) return
-        port.off("message", listener)
-        resolve()
-      }
-      port.on("message", listener)
-    })
-    port.postMessage({ ...message, requestId })
-    return promise
-  }
-}
-
-export type WriteMetadataToFilesInput = {
-  bookUuid: UUID
-  textCover: TransferableFile | undefined
-  audioCover: TransferableFile | undefined
-  port: MessagePort
+async function loadCover(cover: FileUpdateConfig["textCover"]) {
+  if (!cover) return undefined
+  const data = await readImageBlob(cover.sha256)
+  if (!data) throw new Error(`Cover image ${cover.sha256} no longer exists`)
+  return new File([new Uint8Array(data)], cover.name, { type: cover.mimeType })
 }
 
 if (process.env["DEBUG_FILE_WRITE_WORKER"] === "true") {
@@ -65,31 +30,24 @@ if (process.env["DEBUG_FILE_WRITE_WORKER"] === "true") {
 }
 export default async function writeMetadataToFiles({
   bookUuid,
-  textCover: transferableTextCover,
-  audioCover: transferableAudioCover,
-  port,
-}: WriteMetadataToFilesInput) {
-  port.postMessage({ type: "started", bookUuid })
-  const send = createPortRpc(port)
-  const book = await getBookOrThrow(bookUuid)
-
-  const textCover =
-    transferableTextCover &&
-    new File([transferableTextCover.arrayBuffer], transferableTextCover.name, {
-      type: transferableTextCover.type,
-    })
-
-  const audioCover =
-    transferableAudioCover &&
-    new File(
-      [transferableAudioCover.arrayBuffer],
-      transferableAudioCover.name,
-      {
-        type: transferableAudioCover.type,
-      },
+  ...covers
+}: {
+  bookUuid: UUID
+  textCover: FileUpdateConfig["textCover"]
+  audioCover: FileUpdateConfig["audioCover"]
+}): Promise<{ failures: string[]; relations: BookRelationsUpdate }> {
+  const relations: BookRelationsUpdate = {}
+  const failures: string[] = []
+  function fail(format: string, err: unknown) {
+    failures.push(
+      `${format}: ${err instanceof Error ? err.message : String(err)}`,
     )
+  }
+  const book = await getBookOrThrow(bookUuid)
+  const textCover = await loadCover(covers.textCover)
+  const audioCover = await loadCover(covers.audioCover)
 
-  if (book.ebook) {
+  if (book.ebook && !book.ebook.missing) {
     logger.info(`Writing metadata to epub ${book.title} ${book.assetDir}`)
     try {
       using epub = await Epub.from(book.ebook.filepath)
@@ -100,45 +58,42 @@ export default async function writeMetadataToFiles({
       const { fileSize, fingerprint } = await fingerprintFile(
         book.ebook.filepath,
       )
-      await send({
-        type: "updateBook",
-        bookUuid: book.uuid,
-        relations: {
-          ebook: {
-            filepath: book.ebook.filepath,
-            fileSize,
-            fingerprint,
-          },
-        },
-      })
+      relations.ebook = {
+        filepath: book.ebook.filepath,
+        fileSize,
+        fingerprint,
+      }
     } catch (e) {
       logger.error({
         err: e,
         msg: `Failed to write metadata to epub ${book.title} ${book.assetDir}, skipping`,
       })
+      fail("ebook", e)
     }
   }
 
-  if (book.audiobook) {
+  if (book.audiobook && !book.audiobook.missing) {
     logger.info(`Writing metadata to audiobook ${book.title} ${book.assetDir}`)
-    await writeMetadataToAudiobook(book, audioCover)
-    logger.info("Audiobook saved")
+    try {
+      await writeMetadataToAudiobook(book, audioCover)
+      logger.info("Audiobook saved")
+    } catch (e) {
+      logger.error({
+        err: e,
+        msg: `Failed to write metadata to audiobook ${book.title} ${book.assetDir}, skipping`,
+      })
+      fail("audiobook", e)
+    }
 
     try {
       const { fileSize, fingerprint } = await fingerprintAudiobookDirectory(
         book.audiobook.filepath,
       )
-      await send({
-        type: "updateBook",
-        bookUuid: book.uuid,
-        relations: {
-          audiobook: {
-            filepath: book.audiobook.filepath,
-            fileSize,
-            fingerprint,
-          },
-        },
-      })
+      relations.audiobook = {
+        filepath: book.audiobook.filepath,
+        fileSize,
+        fingerprint,
+      }
     } catch (e) {
       logger.error({
         err: e,
@@ -147,7 +102,7 @@ export default async function writeMetadataToFiles({
     }
   }
 
-  if (book.readaloud?.filepath) {
+  if (book.readaloud?.filepath && !book.readaloud.missing) {
     logger.info(`Writing metadata to readaloud ${book.title} ${book.assetDir}`)
     try {
       using epub = await Epub.from(book.readaloud.filepath)
@@ -162,23 +117,18 @@ export default async function writeMetadataToFiles({
       const { fileSize, fingerprint } = await fingerprintFile(
         book.readaloud.filepath,
       )
-      await send({
-        type: "updateBook",
-        bookUuid: book.uuid,
-        relations: {
-          readaloud: {
-            filepath: book.readaloud.filepath,
-            fileSize,
-            fingerprint,
-            currentStage: book.readaloud.currentStage,
-          },
-        },
-      })
+      relations.readaloud = {
+        filepath: book.readaloud.filepath,
+        fileSize,
+        fingerprint,
+        currentStage: book.readaloud.currentStage,
+      }
     } catch (e) {
       logger.error({
         msg: `Failed to write metadata to readaloud ${book.title} ${book.assetDir}, skipping`,
         err: e,
       })
+      fail("readaloud", e)
     }
   }
 
@@ -193,4 +143,6 @@ export default async function writeMetadataToFiles({
       })
     }
   }
+
+  return { failures, relations }
 }

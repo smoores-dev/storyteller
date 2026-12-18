@@ -24,6 +24,7 @@ import { type Candidate, type ScanFormat } from "@/assets/library/scanner/types"
 import { type BookWithRelations, updateBook } from "@/database/books"
 import { type ImportMode } from "@/database/settingsTypes"
 import { isReadaloudEpub } from "@/epub"
+import { buildTranscodeConfig } from "@/work/transcodeConfig"
 
 /**
  * format-agnostic resolved candidate ready to feed into the pipeline. the
@@ -99,7 +100,7 @@ async function placeForExistingBook(
         missing: false,
         ...(format === "readaloud" && {
           status: book.readaloud?.status ?? "ALIGNED",
-          currentStage: book.readaloud?.currentStage ?? "SPLIT_TRACKS",
+          currentStage: book.readaloud?.currentStage ?? "TRANSCRIBE_CHAPTERS",
         }),
       },
     })
@@ -198,6 +199,18 @@ async function ingestNewEbook(
   }
 }
 
+async function enqueueTranscodeIfNeeded(
+  book: BookWithRelations,
+  candidate: Candidate,
+): Promise<boolean> {
+  const transcode = await buildTranscodeConfig(candidate.audioImportStrategy)
+  if (!transcode) return false
+
+  const { enqueueBookTranscode } = await import("@/work/distributor")
+  await enqueueBookTranscode(book.uuid, transcode)
+  return true
+}
+
 async function ingestNewAudiobook(
   candidate: Candidate,
   ctx: PipelineCtx,
@@ -219,9 +232,12 @@ async function ingestNewAudiobook(
     importMode,
   )
 
+  const transcoding = await enqueueTranscodeIfNeeded(relocated.book, candidate)
+
   // if we're moving the audiobook, we shouldnt keep the ref to the original audiobook
   // will reopen during scan
-  const preopenedAudiobook = importMode === "move" ? null : opened.audiobook
+  const preopenedAudiobook =
+    importMode === "move" || transcoding ? null : opened.audiobook
 
   return {
     book: relocated.book,
@@ -259,6 +275,9 @@ export async function ingestCandidate(
         format,
         importMode,
       )
+      if (format === "audiobook") {
+        await enqueueTranscodeIfNeeded(placed.book, candidate)
+      }
       return assembleExisting(placed.book, placed.filepath, format)
     }
 

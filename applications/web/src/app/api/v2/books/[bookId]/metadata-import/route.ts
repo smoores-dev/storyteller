@@ -5,7 +5,7 @@ import { withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
 import { applyMetadataImport } from "@/metadataImport"
 import { MetadataImportRequestSchema } from "@/metadataImportTypes"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 export const dynamic = "force-dynamic"
 
@@ -43,7 +43,7 @@ export const POST = withHasPermission<Params>("bookUpdate")(async (
       parsed.data,
       request.auth.user.id,
     )
-    void queueWritesToFiles(book.uuid)
+    await queueWritesToFiles(book.uuid)
     return NextResponse.json(updated)
   } catch (error) {
     return nodekitErrorResponse(error)

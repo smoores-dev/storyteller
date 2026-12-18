@@ -1,15 +1,24 @@
 import assert from "node:assert"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { buffer } from "node:stream/consumers"
 
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
+import { fromBuffer } from "yauzl"
 
 import { seedBooks, setupTestDb } from "@/__tests__/harness/testDb"
-import { createDebugBundleManifest } from "@/assets/debugBundle"
+import {
+  createDebugBundle,
+  createDebugBundleManifest,
+} from "@/assets/debugBundle"
 import { replaceAlignmentDecisions } from "@/database/alignmentDecisions"
 import {
   type LegacyReport,
   createAlignmentReport,
 } from "@/database/alignmentReports"
 import { getBook } from "@/database/books"
+import { addIgnoreRule } from "@/database/importRules"
 import { createJob } from "@/database/jobs"
 import { getSettings } from "@/database/settings"
 import { type UUID } from "@/uuid"
@@ -40,7 +49,6 @@ describe("createDebugBundleManifest", () => {
         ctcModel: "quartznet15x5",
         ctcServerUrl: "https://ctc.example.com",
         ctcServerApiKey: "secret-key",
-        openAiApiKey: "secret-openai-key",
       }),
     })
     await createAlignmentReport({
@@ -73,11 +81,7 @@ describe("createDebugBundleManifest", () => {
     })
 
     const serialized = JSON.stringify(manifest)
-    for (const secret of [
-      "secret-key",
-      "secret-openai-key",
-      "ctc.example.com",
-    ]) {
+    for (const secret of ["secret-key", "ctc.example.com"]) {
       assert.ok(!serialized.includes(secret), `bundle.json leaks ${secret}`)
     }
   })
@@ -97,5 +101,64 @@ describe("createDebugBundleManifest", () => {
 
     assert.strictEqual(manifest.alignment.jobSettings, null)
     assert.ok(manifest.alignment.reportCreatedAt)
+  })
+})
+
+function zipEntryNames(zip: Buffer): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    fromBuffer(zip, (error, zipfile) => {
+      if (error) {
+        reject(error)
+        return
+      }
+      const names: string[] = []
+      zipfile.on("entry", (entry: { fileName: string }) => {
+        names.push(entry.fileName)
+      })
+      zipfile.on("end", () => {
+        resolve(names)
+      })
+      zipfile.on("error", reject)
+    })
+  })
+}
+
+describe("createDebugBundle", () => {
+  it("leaves out originals that were transcoded alongside", async () => {
+    using ctx = setupTestDb()
+    const dir = await mkdtemp(join(tmpdir(), "debug-bundle-"))
+    try {
+      await mkdir(join(dir, "CD1"))
+      await writeFile(join(dir, "CD1", "01.mp3"), "original")
+      await writeFile(join(dir, "CD1", "01_transcoded.m4b"), "output")
+      await addIgnoreRule(join(dir, "CD1", "01.mp3"), {
+        source: "import-backup",
+      })
+      const [bookUuid] = seedBooks(ctx, [
+        { title: "Alongside bundle", audiobook: dir },
+      ]) as UUID[]
+
+      const book = await getBook(bookUuid!)
+      const { stream } = await createDebugBundle(book!)
+      const names = await zipEntryNames(await buffer(stream))
+
+      expect(names.filter((name) => name.startsWith("audiobook/"))).toEqual([
+        "audiobook/CD1/01_transcoded.m4b",
+      ])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("still builds a bundle when the audiobook folder is gone", async () => {
+    using ctx = setupTestDb()
+    const [bookUuid] = seedBooks(ctx, [
+      { title: "Missing audio bundle", audiobook: "/nonexistent/audio" },
+    ]) as UUID[]
+
+    const book = await getBook(bookUuid!)
+    const { stream } = await createDebugBundle(book!)
+
+    expect(await zipEntryNames(await buffer(stream))).toContain("bundle.json")
   })
 })

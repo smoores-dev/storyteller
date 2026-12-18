@@ -5,6 +5,8 @@ import { changeBookAssetDir } from "@/assets/fs"
 import { getSafeFilepathSegment } from "@/assets/paths"
 import { withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
+import { clearPendingRename } from "@/database/jobs"
+import { withIdleBook } from "@/work/bookLock"
 
 export const dynamic = "force-dynamic"
 
@@ -59,11 +61,24 @@ export const PUT = withHasPermission<Params>("bookUpdate")(async (
     )
   }
 
-  const result = await changeBookAssetDir(
-    book,
-    sanitized,
-    parsed.data.conflictResolution,
-  )
+  const change = await withIdleBook(bookUuid, async () => {
+    const current = await getBook(bookUuid, request.auth.user.id)
+    const changed = await changeBookAssetDir(
+      current ?? book,
+      sanitized,
+      parsed.data.conflictResolution,
+    )
+    if (!("conflict" in changed)) await clearPendingRename(bookUuid)
+    return changed
+  })
+
+  if (change.busy) {
+    return NextResponse.json(
+      { message: "The book is being processed" },
+      { status: 423 },
+    )
+  }
+  const { result } = change
 
   if ("conflict" in result) {
     return NextResponse.json({ conflict: result.conflict }, { status: 409 })

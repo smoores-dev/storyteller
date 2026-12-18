@@ -159,6 +159,7 @@ const TABLES = {
   deviceAuthorization: { exclude: "auth data, not synced" },
   tokenRevokation: { exclude: "auth data, not synced" },
   apiToken: { exclude: "auth data, not synced" },
+  transcodedFile: { exclude: "server-internal" },
   serverIdentity: { exclude: "server-internal" },
   migration: { exclude: "server-internal" },
   eventLog: { exclude: "the event log itself" },
@@ -230,7 +231,7 @@ const TABLES = {
       const bookUuid = await fx.book()
       const { uuid } = await fx.db
         .insertInto("readaloud")
-        .values({ bookUuid, currentStage: "SPLIT_TRACKS" })
+        .values({ bookUuid, currentStage: "TRANSCRIBE_CHAPTERS" })
         .returning("uuid")
         .executeTakeFirstOrThrow()
       return { uuid, bookUuid }
@@ -444,10 +445,13 @@ const TABLES = {
     unscoped: true,
     async insert(fx) {
       // The test harness seeds every setting; make room for an insert
-      await fx.db.deleteFrom("settings").where("name", "=", "aligner").execute()
+      await fx.db
+        .deleteFrom("settings")
+        .where("name", "=", "libraryName")
+        .execute()
       const { uuid } = await fx.db
         .insertInto("settings")
-        .values({ name: "aligner", value: JSON.stringify("whisper") })
+        .values({ name: "libraryName", value: JSON.stringify("Test Library") })
         .returning("uuid")
         .executeTakeFirstOrThrow()
       return { uuid }

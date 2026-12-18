@@ -6,7 +6,10 @@ import { pipeline } from "node:stream/promises"
 
 import { type Entry, open as openZip, type ZipFile as ZipReader } from "yauzl"
 
+import { audioTrackName } from "@storyteller/align/process"
+
 import { type AnyReport } from "@/alignmentReportView"
+import { getAudiobookTracks } from "@/assets/audiobooks"
 import { scan } from "@/assets/library/scanner/scan"
 import { type Candidate } from "@/assets/library/scanner/types"
 import {
@@ -28,6 +31,7 @@ import {
 import { type BookWithRelations, getBook } from "@/database/books"
 import { getJob } from "@/database/jobs"
 import { getSettings } from "@/database/settings"
+import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
 import { getCurrentVersion } from "@/versions"
 import { type RunConfig } from "@/work/runConfig"
@@ -39,10 +43,6 @@ const BUNDLE_MANIFEST = "bundle.json"
  */
 const ALIGNMENT_SETTING_KEYS = [
   "language",
-  "maxTrackLength",
-  "codec",
-  "bitrate",
-  "aligner",
   "ctcEngine",
   "ctcDevice",
   "ctcModel",
@@ -131,12 +131,23 @@ export async function createDebugBundle(book: BookWithRelations) {
   }
 
   if (book.audiobook?.filepath) {
-    await addDirectory(
-      zipfile,
-      book.audiobook.filepath,
-      "audiobook",
-      isAudioFile,
+    const audiobookDir = book.audiobook.filepath
+    const tracks = await getAudiobookTracks(audiobookDir).catch(
+      (err: unknown) => {
+        logger.warn({
+          msg: `Leaving the audiobook out of the debug bundle for ${book.uuid}`,
+          err,
+        })
+        return []
+      },
     )
+    for (const track of tracks) {
+      await addFile(
+        zipfile,
+        track,
+        `audiobook/${audioTrackName(track, audiobookDir)}`,
+      )
+    }
   }
 
   await addDirectory(

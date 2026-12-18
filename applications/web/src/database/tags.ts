@@ -2,7 +2,7 @@ import { type Selectable, sql } from "kysely"
 
 import { BookEvents } from "@/events"
 import type { UUID } from "@/uuid"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 import { type TagUpdate, getBooks } from "./books"
 import { db } from "./connection"
@@ -144,7 +144,7 @@ export async function addTagsToBooks(bookUuids: UUID[], tags: AddTagInput[]) {
     .filter((t) => !!t)
   const books = await getBooks(bookUuids)
 
-  books.forEach((book) => {
+  for (const book of books) {
     const merged = [...book.tags]
     for (const tag of attached) {
       if (!merged.some((t) => t.uuid === tag.uuid)) merged.push(tag)
@@ -155,8 +155,8 @@ export async function addTagsToBooks(bookUuids: UUID[], tags: AddTagInput[]) {
       payload: { tags: merged },
     })
 
-    void queueWritesToFiles(book.uuid)
-  })
+    await queueWritesToFiles(book.uuid)
+  }
 }
 
 export async function removeTagsFromBooks(bookUuids: UUID[], tagUuids: UUID[]) {
@@ -177,7 +177,7 @@ export async function removeTagsFromBooks(bookUuids: UUID[], tagUuids: UUID[]) {
 
   const books = await getBooks(bookUuids)
 
-  books.forEach((book) => {
+  for (const book of books) {
     BookEvents.emit("message", {
       type: "bookUpdated",
       bookUuid: book.uuid,
@@ -186,8 +186,8 @@ export async function removeTagsFromBooks(bookUuids: UUID[], tagUuids: UUID[]) {
       },
     })
 
-    void queueWritesToFiles(book.uuid)
-  })
+    await queueWritesToFiles(book.uuid)
+  }
 }
 
 export async function updateTag(uuid: UUID, update: TagUpdate) {
@@ -219,14 +219,14 @@ export async function deleteTag(uuid: UUID) {
   if (affectedBookUuids.length > 0) {
     const books = await getBooks(affectedBookUuids)
 
-    books.forEach((book) => {
+    for (const book of books) {
       BookEvents.emit("message", {
         type: "bookUpdated",
         bookUuid: book.uuid,
         payload: { tags: book.tags },
       })
-      void queueWritesToFiles(book.uuid)
-    })
+      await queueWritesToFiles(book.uuid)
+    }
   }
 }
 
@@ -286,13 +286,13 @@ export async function mergeTags(targetUuid: UUID, sourceUuids: UUID[]) {
   if (affectedBookUuids.length > 0) {
     const books = await getBooks(affectedBookUuids)
 
-    books.forEach((book) => {
+    for (const book of books) {
       BookEvents.emit("message", {
         type: "bookUpdated",
         bookUuid: book.uuid,
         payload: { tags: book.tags },
       })
-      void queueWritesToFiles(book.uuid)
-    })
+      await queueWritesToFiles(book.uuid)
+    }
   }
 }

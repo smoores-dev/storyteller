@@ -1,5 +1,3 @@
-import { basename } from "node:path"
-
 import {
   type ExcludedRange,
   type ReportChunkDebug,
@@ -12,6 +10,8 @@ import {
   buildChapterSpans,
   roundSeconds,
 } from "@storyteller/alignment-reports"
+
+import { audioTrackName } from "../process/audiobookFiles.ts"
 
 import { type WrittenAudioChapter } from "./audioChapters.tsx"
 import { type SentenceRange } from "./getSentenceRanges.ts"
@@ -29,19 +29,12 @@ export type PendingSpineItem = Pick<
   | "decision"
 > & { chapterId: string }
 
-export type TrackSourceLike = {
-  source: string
-  start: number
-  end: number
-  title?: string | null
-}
-
 export type ReportBuilderInput = {
   aligner: ReportV4["aligner"]
   autoExclude: boolean
   audiofiles: string[]
+  audiobookDir: string | null
   durations: Record<string, number>
-  sources: Map<string, TrackSourceLike | null>
   spineIndex: Map<string, number>
   pending: Iterable<PendingSpineItem>
   ranges: SentenceRange[]
@@ -157,20 +150,18 @@ export async function buildAlignerReport(
   let offset = 0
   for (const [index, audiofile] of input.audiofiles.entries()) {
     const duration = input.durations[audiofile] ?? 0
-    const source = input.sources.get(audiofile) ?? null
+    const name = audioTrackName(audiofile, input.audiobookDir)
     tracks.push({
       index,
-      name: basename(audiofile),
+      name,
       duration: roundSeconds(duration),
       offset: roundSeconds(offset),
-      source: source
-        ? {
-            file: source.source,
-            start: source.start,
-            end: source.end,
-            title: source.title ?? null,
-          }
-        : null,
+      source: {
+        file: name,
+        start: 0,
+        end: roundSeconds(duration),
+        title: null,
+      },
     })
     offset += duration
   }

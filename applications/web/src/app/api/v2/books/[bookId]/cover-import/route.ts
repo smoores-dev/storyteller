@@ -9,7 +9,7 @@ import {
   applyCoverImport,
 } from "@/metadataImport"
 import { coverSidesOf } from "@/metadataImportTypes"
-import { queueWritesToFiles } from "@/writeToFiles/fileWriteDistributor"
+import { queueWritesToFiles } from "@/writeToFiles/queue"
 
 export const dynamic = "force-dynamic"
 
@@ -52,12 +52,12 @@ export const POST = withHasPermission<Params>("bookUpdate")(async (
   }
 
   try {
-    const { book: updated, files } = await applyCoverImport(
+    const { book: updated, images } = await applyCoverImport(
       book,
       parsed.data,
       request.auth.user.id,
     )
-    void queueWritesToFiles(book.uuid, files.text, files.audio)
+    await queueWritesToFiles(book.uuid, images)
     return NextResponse.json(updated)
   } catch (error) {
     if (error instanceof CoverImportError) {

@@ -1,17 +1,10 @@
 import { randomUUID } from "node:crypto"
-import { mkdir, readFile, readdir, rm } from "node:fs/promises"
+import { mkdir, readFile, rm } from "node:fs/promises"
 import { dirname } from "node:path"
 import type { MessagePort } from "node:worker_threads"
 
-import {
-  align,
-  ctcAlign,
-  emit,
-  markup,
-  processAudiobook,
-  transcribe,
-} from "@storyteller/align"
-import { Epub, MemoryAdapter } from "@storyteller/epub"
+import { ctcAlign, emissionsMatchAudio, emit, markup } from "@storyteller/align"
+import { Epub } from "@storyteller/epub"
 import { scratchPath } from "@storyteller/fs"
 import {
   createTiming,
@@ -22,18 +15,15 @@ import { isCtcModelVariant } from "@storyteller/ghost-story/constants"
 
 import { getExtractedCover } from "@/assets/covers"
 import {
+  deleteEmissions,
   deleteProcessed,
-  deleteProcessedAudio,
   deleteTranscriptions,
-  getProcessedAudioFiles,
 } from "@/assets/fs"
 import { writeMetadataToEpub } from "@/assets/metadata"
 import {
   getAlignmentReportFilepath,
   getEmissionsFilepath,
-  getProcessedAudioFilepath,
   getReadaloudFilepath,
-  getTranscriptionsFilepath,
 } from "@/assets/paths"
 import { getAlignmentDecisions } from "@/database/alignmentDecisions"
 import {
@@ -46,11 +36,7 @@ import {
   type BookWithRelations,
   getBookOrThrow,
 } from "@/database/books"
-import {
-  formatTranscriptionEngineDetails,
-  getSetting,
-  getSettings,
-} from "@/database/settings"
+import { getSetting, getSettings } from "@/database/settings"
 import { env } from "@/env"
 import { logger } from "@/logging"
 import type { UUID } from "@/uuid"
@@ -64,8 +50,7 @@ import {
   buildJobStats,
 } from "./jobStats"
 import type { RunConfig } from "./runConfig"
-
-const STAGES = ["SPLIT_TRACKS", "TRANSCRIBE_CHAPTERS", "SYNC_CHAPTERS"] as const
+import { STAGES, getStartStage, stageStartIndex } from "./stages"
 
 if (process.env["DEBUG_WORKER"] === "true") {
   void import("node:inspector").then(({ default: inspector }) =>
@@ -78,12 +63,14 @@ export default async function processBook({
   bookUuid,
   restart,
   config,
+  excludePaths,
   port,
 }: {
   jobUuid: UUID
   bookUuid: UUID
   restart: RestartMode
   config: RunConfig | null
+  excludePaths: string[]
   port: MessagePort
 }): Promise<JobStats | undefined> {
   const abort = new AbortController()
@@ -127,55 +114,23 @@ export default async function processBook({
   let alignmentSummary: AlignmentJobSummary | null = null
 
   if (restart === "full") {
-    await processTiming.timeAsync("delete_all_cache", () =>
-      deleteProcessed(book),
-    )
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "SPLIT_TRACKS",
-        stageProgress: 0,
-      },
-    })
-  } else if (restart === "transcode") {
-    await processTiming.timeAsync("delete_transcoded_audio", () =>
-      deleteProcessedAudio(book),
-    )
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "SPLIT_TRACKS",
-        stageProgress: 0,
-      },
+    await processTiming.timeAsync("delete_all_cache", async () => {
+      await deleteProcessed(book)
+      await deleteEmissions(book)
     })
   } else if (restart === "transcription") {
-    await processTiming.timeAsync("delete_transcriptions", () =>
-      deleteTranscriptions(book),
-    )
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "TRANSCRIBE_CHAPTERS",
-        stageProgress: 0,
-      },
-    })
-  } else if (restart === "sync") {
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "SYNC_CHAPTERS",
-        stageProgress: 0,
-      },
-    })
-  } else {
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: book.readaloud?.currentStage ?? "SPLIT_TRACKS",
-        stageProgress: 0,
-      },
+    await processTiming.timeAsync("delete_transcriptions", async () => {
+      await deleteTranscriptions(book)
+      await deleteEmissions(book)
     })
   }
+  book = await updateBook(null, {
+    readaloud: {
+      status: "PROCESSING",
+      currentStage: getStartStage(restart, book.readaloud?.currentStage),
+      stageProgress: 0,
+    },
+  })
 
   const bookRefForLog = `"${book.title}" (uuid: ${bookUuid})`
 
@@ -189,61 +144,44 @@ export default async function processBook({
     locale = (await epub.getLanguage()) ?? new Intl.Locale("en-US")
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  const stageIndex = STAGES.indexOf(book.readaloud!.currentStage)
-
-  const alignerSettings = await getEffectiveSettings()
-  const alignerInputDir =
-    alignerSettings.aligner === "ctc"
-      ? getEmissionsFilepath(book)
-      : getTranscriptionsFilepath(book)
-  const alignerInputCount = await readdir(alignerInputDir).then(
-    (filenames) =>
-      filenames.filter((f) => f.endsWith(".json") || f.endsWith(".emissions"))
-        .length,
-    () => 0,
-  )
-
-  const processedAudioCount = await getProcessedAudioFiles(book).then(
-    (filenames) => filenames.length,
-    () => 0,
-  )
-
-  const transcribeIndex = STAGES.indexOf("TRANSCRIBE_CHAPTERS")
-  const startIndex =
-    stageIndex > 0 && processedAudioCount === 0
-      ? 0
-      : stageIndex > transcribeIndex && alignerInputCount === 0
-        ? transcribeIndex
-        : stageIndex
-
-  if (startIndex === 0 && stageIndex > 0) {
-    logger.info(
-      `No transcoded audio on disk for ${bookRefForLog}, restarting from the split step`,
-    )
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "SPLIT_TRACKS",
-        stageProgress: 0,
+  let startIndex = stageStartIndex(book.readaloud?.currentStage)
+  if (startIndex > 0) {
+    const emissionsCurrent = await processTiming.timeAsync(
+      "check_emissions",
+      async () => {
+        try {
+          return await emissionsMatchAudio(
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            book.audiobook!.filepath,
+            getEmissionsFilepath(book),
+            { excludePaths, signal, logger },
+          )
+        } catch (err) {
+          if (signal.aborted) throw signal.reason
+          logger.warn({
+            msg: `Failed to check the emissions for ${bookRefForLog}`,
+            err,
+          })
+          return false
+        }
       },
-    })
-  } else if (startIndex < stageIndex) {
-    logger.info(
-      `No ${alignerSettings.aligner === "ctc" ? "emissions" : "transcriptions"} on disk for ${bookRefForLog}, restarting from the transcription step`,
     )
-    book = await updateBook(null, {
-      readaloud: {
-        status: "PROCESSING",
-        currentStage: "TRANSCRIBE_CHAPTERS",
-        stageProgress: 0,
-      },
-    })
+    if (!emissionsCurrent) {
+      startIndex = 0
+      logger.info(
+        `The emissions on disk for ${bookRefForLog} do not match its audio, restarting from the transcription step`,
+      )
+      book = await updateBook(null, {
+        readaloud: {
+          status: "PROCESSING",
+          currentStage: "TRANSCRIBE_CHAPTERS",
+          stageProgress: 0,
+        },
+      })
+    }
   }
 
-  const remainingStages = STAGES.slice(startIndex)
-
-  for (const stage of remainingStages) {
+  for (const stage of STAGES.slice(startIndex)) {
     const PROGRESS_WRITE_STEPS = 100
     let lastWrittenProgress = 0
 
@@ -268,59 +206,36 @@ export default async function processBook({
     try {
       signal.throwIfAborted()
 
-      if (stage === "SPLIT_TRACKS") {
-        await deleteProcessedAudio(book)
-
-        const settings = await getEffectiveSettings()
-        logger.info("Pre-processing...")
-        await processTiming.timeAsync("split_tracks", () =>
-          processAudiobook(
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            book.audiobook!.filepath,
-            getProcessedAudioFilepath(book),
-            {
-              maxLength: settings.maxTrackLength,
-              parallelism: settings.parallelTranscodes,
-              encoding: {
-                codec: settings.codec,
-                bitrate: settings.bitrate,
-              },
-              logger,
-              onProgress,
-              signal,
-            },
-          ),
-        )
-      }
-
       if (stage === "TRANSCRIBE_CHAPTERS") {
         book = await getBookOrThrow(bookUuid)
 
         const settings = await getEffectiveSettings()
 
-        if (settings.aligner === "ctc") {
-          logger.info("Generating emissions...")
-          const engine = settings.ctcEngine ?? "ctc-local"
-          const device =
-            engine === "ctc-local"
-              ? resolveCtcDevice(
-                  settings.ctcDevice,
-                  env.STORYTELLER_WHISPER_VARIANT,
-                )
-              : null
-          const family = settings.ctcModel ?? "quartznet15x5"
-          const model =
-            family === "mms" ||
-            isCtcModelVariant(`${family}_${locale.language}`)
-              ? family
-              : "mms"
-          if (model !== family) {
-            logger.warn(
-              `${family} has no ${locale.language} model, using mms for ${bookRefForLog}`,
-            )
-          }
-          await processTiming.timeAsync("transcribe_chapters", () =>
-            emit(getProcessedAudioFilepath(book), getEmissionsFilepath(book), {
+        logger.info("Generating emissions...")
+        const engine = settings.ctcEngine ?? "ctc-local"
+        const device =
+          engine === "ctc-local"
+            ? resolveCtcDevice(
+                settings.ctcDevice,
+                env.STORYTELLER_WHISPER_VARIANT,
+              )
+            : null
+        const family = settings.ctcModel ?? "quartznet15x5"
+        const model =
+          family === "mms" || isCtcModelVariant(`${family}_${locale.language}`)
+            ? family
+            : "mms"
+        if (model !== family) {
+          logger.warn(
+            `${family} has no ${locale.language} model, using mms for ${bookRefForLog}`,
+          )
+        }
+        await processTiming.timeAsync("transcribe_chapters", () =>
+          emit(
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            book.audiobook!.filepath,
+            getEmissionsFilepath(book),
+            {
               engine,
               device,
               model,
@@ -332,46 +247,10 @@ export default async function processBook({
               onProgress,
               logger,
               signal,
-            }),
-          )
-        } else {
-          logger.info("Transcribing...")
-          await processTiming.timeAsync("transcribe_chapters", () =>
-            transcribe(
-              getProcessedAudioFilepath(book),
-              getTranscriptionsFilepath(book),
-              locale,
-              {
-                onProgress,
-                engine: settings.transcriptionEngine,
-                parallelism: settings.parallelTranscribes,
-                model: settings.whisperModel,
-                processors: settings.whisperThreads,
-                threads: settings.whisperThreads * 4,
-                whisperCpuOverride: settings.whisperCpuFallback,
-                logger,
-                googleCloudApiKey: settings.googleCloudApiKey,
-                azureServiceRegion: settings.azureServiceRegion,
-                azureSubscriptionKey: settings.azureSubscriptionKey,
-                amazonTranscribeRegion: settings.amazonTranscribeRegion,
-                amazonTranscribeAccessKeyId:
-                  settings.amazonTranscribeAccessKeyId,
-                amazonTranscribeSecretAccessKey:
-                  settings.amazonTranscribeSecretAccessKey,
-                amazonTranscribeBucketName: settings.amazonTranscribeBucketName,
-                openAiApiKey: settings.openAiApiKey,
-                openAiOrganization: settings.openAiOrganization,
-                openAiBaseUrl: settings.openAiBaseUrl,
-                openAiModelName: settings.openAiModelName,
-                whisperServerUrl: settings.whisperServerUrl,
-                whisperServerApiKey: settings.whisperServerApiKey,
-                deepgramApiKey: settings.deepgramApiKey,
-                deepgramModel: settings.deepgramModel,
-                signal,
-              },
-            ),
-          )
-        }
+              excludePaths,
+            },
+          ),
+        )
       }
 
       if (stage === "SYNC_CHAPTERS") {
@@ -387,15 +266,6 @@ export default async function processBook({
           const readaloudDirectory = dirname(readaloudFilepath)
           await mkdir(readaloudDirectory, { recursive: true })
 
-          using epub = await Epub.using(MemoryAdapter).from(
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            book.ebook!.filepath,
-          )
-          const runLanguage = config?.language ?? book.language
-          const locale = runLanguage
-            ? new Intl.Locale(runLanguage)
-            : ((await epub.getLanguage()) ?? new Intl.Locale("en-US"))
-
           const reportFilepath = getAlignmentReportFilepath(book)
           try {
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -410,45 +280,26 @@ export default async function processBook({
 
             signal.throwIfAborted()
 
-            if (settings.aligner === "ctc") {
-              await ctcAlign(
-                markupFilepath,
-                readaloudFilepath,
-                getEmissionsFilepath(book),
-                getProcessedAudioFilepath(book),
-                {
-                  granularity: settings.alignmentGranularity ?? "sentence",
-                  reportsPath: reportFilepath,
-                  logger,
-                  onProgress: (p) => {
-                    onProgress(0.15 + p * 0.85)
-                  },
-                  primaryLocale: locale,
-                  signal,
-                  ...rangeBehaviourSettings(settings),
-                  decisions,
+            await ctcAlign(
+              markupFilepath,
+              readaloudFilepath,
+              getEmissionsFilepath(book),
+              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+              book.audiobook!.filepath,
+              {
+                granularity: settings.alignmentGranularity ?? "sentence",
+                reportsPath: reportFilepath,
+                logger,
+                onProgress: (p) => {
+                  onProgress(0.15 + p * 0.85)
                 },
-              )
-            } else {
-              await align(
-                markupFilepath,
-                readaloudFilepath,
-                getTranscriptionsFilepath(book),
-                getProcessedAudioFilepath(book),
-                {
-                  granularity: "sentence",
-                  reportsPath: reportFilepath,
-                  logger,
-                  onProgress: (p) => {
-                    onProgress(0.15 + p * 0.85)
-                  },
-                  primaryLocale: locale,
-                  signal,
-                  ...rangeBehaviourSettings(settings),
-                  decisions,
-                },
-              )
-            }
+                primaryLocale: locale,
+                signal,
+                ...rangeBehaviourSettings(settings),
+                decisions,
+                excludePaths,
+              },
+            )
           } finally {
             await rm(dirname(markupFilepath), { recursive: true, force: true })
           }
@@ -486,7 +337,7 @@ export default async function processBook({
           book = await updateBook({
             alignedByStorytellerVersion: getCurrentVersion(),
             alignedAt: new Date().toISOString().replace(/\.\d+/, ""),
-            alignedWith: formatTranscriptionEngineDetails(settings),
+            alignedWith: settings.ctcEngine ?? "ctc-local",
           })
 
           const extractedCover = await getExtractedCover(book, "audiobook")
@@ -518,6 +369,7 @@ export default async function processBook({
           if (shouldCleanCache) {
             logger.info("Cleaning up cache files after successful alignment")
             await deleteProcessed(book)
+            await deleteEmissions(book)
           }
         })
       }

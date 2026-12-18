@@ -8,13 +8,6 @@
       "p3": "We staan open voor suggesties, maar we proberen onze eigen neiging tot scope-creep al in toom te houden. Nieuwe functies worden waarschijnlijk pas toegevoegd nadat v3 officieel is.",
       "p4": "Dat gezegd hebbende zijn we erg blij met bugmeldingen, input over de ergonomie en feedback over wat verwarrend is.",
       "p5": "We staan graag open voor merge requests, maar dien ze eerst in als een feature request op Discord of GitLab zodat we het kunnen bespreken. Achter de schermen verandert er veel en we willen dubbel werk voorkomen."
-    },
-    "ctc-aligner": {
-      "title": "Probeer de nieuwe CTC-synchronisatie",
-      "p1": "Storyteller kan een boek nu synchroniseren door de tekst direct naast de audio te leggen, zonder de vertelling eerst te transcriberen.",
-      "p2": "Dat is nauwkeuriger en geeft betere timings per woord. Je kunt nu overschakelen of het later aanpassen bij Instellingen, Verwerking.",
-      "keep": "Whisper houden",
-      "switch": "Overschakelen naar CTC"
     }
   },
   "Layout": {
@@ -793,57 +786,8 @@
         "sections": {
           "alignment": {
             "title": "Synchronisatie",
-            "aligner": "Synchronisatie-<em>engine</em>",
-            "aligners": {
-              "whisper": {
-                "label": "Whisper-transcriptie",
-                "description": "Transcribeert de audio met Whisper en synchroniseert die transcriptie daarna met de tekst van het boek."
-              },
-              "ctc": {
-                "label": "CTC forced synchronisatie (experimenteel)",
-                "description": "Synchroniseert de tekst van het boek direct naast de audio. Dit is nauwkeuriger, geeft betere <em>timestamps</em> en werkt goed in vele talen. Wellicht trager.",
-                "badge": "Nieuw"
-              }
-            },
-            "engine": "Transcriptie-engine",
             "tabLocal": "Op deze server",
             "tabRemote": "Op een andere server",
-            "tabThirdParty": "Externe diensten",
-            "whisperCpp": "Whisper (whisper.cpp)",
-            "whisperCppDescription": "Draait op de server waarop Storyteller draait. Er verlaat niets deze machine, en de snelheid hangt af van de hardware.",
-            "whisperServer": "Storyteller-server (Ghost Story)",
-            "googleCloud": "Google Cloud",
-            "googleCloudDescription": "Google Cloud Speech-to-Text. Betaalde cloud-API. Vereist een API key.",
-            "microsoftAzure": "Azure Cognitive Services",
-            "microsoftAzureDescription": "Azure AI spraakherkenning. Betaalde cloud-API. Vereist een subscription key en serviceregio.",
-            "amazonTranscribe": "Amazon Transcribe",
-            "amazonTranscribeDescription": "AWS-transcriptie via een S3 bucket. Betaalde cloud-API. Vereist AWS-inloggegevens.",
-            "openaiCloud": "OpenAI Cloud Platform",
-            "openaiCloudDescription": "De gehoste transcriptie-API van OpenAI. Werkt ook met elk OpenAI-compatibel endpoint via een aangepaste base URL.",
-            "deepgram": "Deepgram Speech to Text",
-            "deepgramDescription": "De gehoste speech-to-text-API van Deepgram. Betaalde cloud-API. Vereist een API key.",
-            "whisperModel": "Whisper model",
-            "whisperThreads": "Turbo mode",
-            "whisperThreadsWarning": "Boven 1 is sneller, maar kan de synchronisatie minder nauwkeurig maken.",
-            "whisperCpuFallback": "CPU gebruik",
-            "whisperCpuFallbackDefault": "GPU (standaard)",
-            "whisperCpuFallbackBlas": "OpenBLAS (geoptimaliseerde CPU)",
-            "whisperCpuFallbackCpu": "CPU",
-            "whisperServerUrl": "Server URL",
-            "whisperServerApiKey": "API key (optioneel)",
-            "whisperServerDescription": "Offload transcriptie naar een Ghost Story-server op een andere, snellere machine. Elke whisper.cpp-compatibele server werkt ook.",
-            "apiKey": "API key *",
-            "subscriptionKey": "Subscription key *",
-            "serviceRegion": "Serviceregio *",
-            "region": "Regio *",
-            "bucketName": "Bucket naam *",
-            "accessKeyId": "Toegangssleutel ID *",
-            "secretAccessKey": "Geheime toegangssleutel *",
-            "organization": "Organisatie (optioneel)",
-            "baseUrl": "Basis URL (optioneel)",
-            "modelName": "Modelnaam (optioneel)",
-            "deepgramModel": "Modelnaam",
-            "deepgramModelDescription": "Kan elk model zijn dat de server ondersteunt, zoals nova-3, nova-2, nova, enhanced, base of whisper. Standaard is nova-3.",
             "ctcEngines": {
               "ctc-local": {
                 "label": "Op deze server",
@@ -894,44 +838,9 @@
             "autoExclude": "Voor- en nawerk automatisch overslaan",
             "autoExcludeDescription": "Omslagen, inhoudsopgaven, colofons en registers worden overgeslagen.",
             "autoExcludeTip": "Hoofdstukken die maar soms worden voorgelezen, zoals voorwoorden en opdrachten, worden wel gesynchroniseerd en in het rapport gemarkeerd. Je kunt elk hoofdstuk in het rapport opnemen of uitsluiten.",
-            "modelGroupMultilingual": "Aanbevolen voor andere talen",
-            "modelGroupEnglish": "Aanbevolen voor Engels",
-            "modelGroupOther": "Overig",
-            "modelTurboHint": "Beste balans tussen nauwkeurigheid en snelheid. Kan traag zijn zonder GPU.",
-            "modelTinyEnHint": "Genoeg voor de meeste Engelse boeken. Boeken met veel ongewone woorden hebben misschien small of medium nodig.",
-            "whisperThreadsTip": "Splitst audio in stukken die parallel worden getranscribeerd. Dit helpt vooral bij transcriptie op een GPU.",
-            "whisperCpuFallbackTip": "Draait een GPU-versie van Whisper in plaats daarvan op de CPU.",
-            "bucketNameTip": "Elk bestand wordt naar deze S3 bucket geüpload voordat de transcriptie start.",
-            "baseUrlTip": "Verwijst naar elke OpenAI-compatibele dienst, zoals een zelf gehoste speaches-instantie of een whisper.cpp HTTP-server.",
             "ctcModelTip": "Automatisch gebruikt QuartzNet als er een model is voor de taal van het boek, en anders MMS.",
             "ctcDtypeTip": "Automatisch gebruikt halve precisie op een GPU en volledige precisie op een CPU.",
-            "ctcBatchSizeTip": "Hoeveel stukken audio het model tegelijk bekijkt. Dit maakt pas verschil als de synchronisatie al snel is.",
-            "parallelTranscribes": "Tracks die tegelijk worden getranscribeerd",
-            "parallelTranscribesDescription": "Niet aangeraden met Ghost Story of turbo mode.",
-            "parallelTranscribesTip": "Whisper gebruikt tot 4 CPU cores per track."
-          },
-          "audio": {
-            "title": "Audio",
-            "maxTrackLength": "Maximale tracklengte",
-            "maxTrackLengthDescription": "Langere tracks worden vóór het transcriberen gesplitst.",
-            "maxTrackLength45": "45 minuten",
-            "maxTrackLength1": "1 uur",
-            "maxTrackLength2": "2 uur (standaard)",
-            "maxTrackLength3": "3 uur",
-            "maxTrackLength4": "4 uur",
-            "codec": "Voorkeurs audiocodec",
-            "codecDefault": "Standaard",
-            "codecOpus": "OPUS",
-            "codecMp3": "MP3",
-            "codecAac": "AAC",
-            "bitrate": "Voorkeurs audiobitrate",
-            "bitrateDefault": "Standaard (32 Kb/s)",
-            "mp3BitrateDefault": "Standaard",
-            "maxTrackLengthTip": "Splitsen verlaagt het piekgeheugengebruik tijdens transcriptie.",
-            "codecDescription": "De codec voor de audio in je readaloud-bestanden.",
-            "codecTip": "OPUS geeft de kleinste bestanden, maar vraagt meer rekenkracht en speelt nog niet af op Boox-apparaten.",
-            "parallelTranscodes": "Tracks die tegelijk worden getranscodeerd",
-            "parallelTranscodesTip": "Het transcoderen van een track gebruikt één CPU core, dus Storyteller transcodeert meerdere tracks tegelijk."
+            "ctcBatchSizeTip": "Hoeveel stukken audio het model tegelijk bekijkt. Dit maakt pas verschil als de synchronisatie al snel is."
           },
           "readaloud": {
             "title": "Readaloud",
@@ -2340,7 +2249,6 @@
     "resync": "Opnieuw synchroniseren (alle bestanden behouden)",
     "fromSync": "Vanaf synchronisatiestap (analyse behouden)",
     "fromTranscription": "Vanaf analysestap (audio behouden)",
-    "fromTranscode": "Audio opnieuw transcoderen (analyse behouden)",
     "fullRestart": "Volledig opnieuw (alle cache verwijderen)",
     "reprocess": "Opnieuw verwerken",
     "deleteCache": "Cachebestanden verwijderen",
@@ -2359,7 +2267,6 @@
     "estimatedTime": "Geschatte tijd: {duration}",
     "noEstimateHistory": "Niet genoeg geschiedenis om in te schatten",
     "stage": {
-      "SPLIT_TRACKS": "Audio voorbereiden",
       "TRANSCRIBE_CHAPTERS": "Analyseren",
       "SYNC_CHAPTERS": "Synchroniseren"
     },

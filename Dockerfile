@@ -14,9 +14,6 @@ COPY .yarn/patches ./.yarn/patches
 
 COPY applications/web/package.json ./applications/web/package.json
 COPY libraries/align/package.json ./libraries/align/package.json
-COPY libraries/align/binding.gyp ./libraries/align/binding.gyp
-COPY libraries/align/prebuilds/linux-x64 ./libraries/align/prebuilds/linux-x64
-COPY libraries/align/prebuilds/linux-arm64 ./libraries/align/prebuilds/linux-arm64
 COPY libraries/crengine-xpointer/package.json ./libraries/crengine-xpointer/package.json
 COPY libraries/epubcfi/package.json ./libraries/epubcfi/package.json
 COPY libraries/fs/package.json ./libraries/fs/package.json
@@ -143,9 +140,6 @@ COPY --from=builder /app/scripts/ ./.next/standalone/applications/web/scripts/
 COPY --from=builder /app/applications/web/work-dist ./.next/standalone/applications/web/work-dist
 COPY --from=builder /app/applications/web/file-write-dist ./.next/standalone/applications/web/file-write-dist
 
-COPY --from=builder /app/libraries/align/prebuilds/linux-x64 ./.next/standalone/applications/web/work-dist/@storyteller/align/prebuilds/linux-x64
-COPY --from=builder /app/libraries/align/prebuilds/linux-arm64 ./.next/standalone/applications/web/work-dist/@storyteller/align/prebuilds/linux-arm64
-
 # Echogarden tries to naively resolve its own wasm builds
 COPY --from=builder /app/node_modules/@echogarden/icu-segmentation-wasm/wasm/*.wasm ./.next/standalone/applications/web/work-dist/
 
@@ -165,7 +159,6 @@ ENV READIUM_PORT=9000
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics
 
-ENV ERROR_ALIGN_NATIVE_BINDING=/app/.next/standalone/applications/web/work-dist/@storyteller/align/
 ENV STORYTELLER_WORKER=worker.mjs
 ENV STORYTELLER_FILE_WRITE_WORKER=fileWriteWorker.mjs
 

@@ -25,6 +25,7 @@ import {
 } from "@storyteller/alignment-reports/schema"
 import {
   type ManifestLike,
+  trackNameFromHref,
   buildReportView as buildSharedReportView,
   fileName,
 } from "@storyteller/alignment-reports/view"
@@ -638,7 +639,7 @@ export function audioHrefs(
     ...(manifest?.resources ?? []),
   ]) {
     if (!link.href || !link.type?.startsWith("audio/")) continue
-    const name = link.href.split("/").pop()
+    const name = trackNameFromHref(link.href)
     if (name && !hrefs.has(name)) hrefs.set(name, link.href)
   }
   return hrefs

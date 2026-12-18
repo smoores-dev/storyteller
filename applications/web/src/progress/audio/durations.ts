@@ -3,6 +3,7 @@ import { sep, relative, join } from "node:path"
 
 import { LRUCache } from "lru-cache"
 
+import { compareFilestems } from "@storyteller/align/process"
 import { Audiobook } from "@storyteller/audiobooks"
 import { Epub, TmpFsAdapter } from "@storyteller/epub"
 import { MediaType } from "@storyteller/media-types"
@@ -91,7 +92,7 @@ export async function getReadaloudDurations(
     audioItems.push(rootHref)
   }
 
-  audioItems.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  audioItems.sort(compareFilestems)
 
   const epubTmpRoot = epub.adapterRootPath
   assert(epubTmpRoot)

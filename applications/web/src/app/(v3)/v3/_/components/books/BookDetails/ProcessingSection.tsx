@@ -33,7 +33,7 @@ import {
   useGetBookAlignmentReportQuery,
   useGetJobsQuery,
 } from "@/store/api"
-import { type StageName } from "@/work/jobStats"
+import { STAGES } from "@/work/stages"
 
 import { CollapsibleSection } from "./sections/CollapsibleSection"
 import { DetailRow } from "./sections/DetailsSection"
@@ -42,12 +42,6 @@ import {
   type ProcessingPosition,
   useProcessingRun,
 } from "./useProcessingRun"
-
-const STAGE_ORDER: StageName[] = [
-  "SPLIT_TRACKS",
-  "TRANSCRIBE_CHAPTERS",
-  "SYNC_CHAPTERS",
-]
 
 export function ProcessingDropdown({
   positions,
@@ -111,30 +105,35 @@ export function ProcessingSection({ book }: { book: BookWithRelations }) {
   const formatDuration = useFormatDuration()
 
   const { data: latestFinishedJob } = useGetJobsQuery(
-    { type: "finished", bookUuid: book.uuid, limit: 1 },
+    {
+      statuses: ["DONE"],
+      jobType: "book_align",
+      bookUuid: book.uuid,
+      sort: "finishedAt",
+      order: "desc",
+      limit: 1,
+    },
     { skip: readaloudStatus !== "ALIGNED" },
   )
 
   const { data: activeJobs } = useGetJobsQuery(
-    { type: "active", bookUuid: book.uuid, limit: 1 },
+    {
+      type: "active",
+      jobType: "book_align",
+      bookUuid: book.uuid,
+      limit: 1,
+    },
     { skip: readaloudStatus !== "PROCESSING" },
   )
 
   const activeJob = activeJobs?.[0]
 
-  const activeEngine =
-    activeJob?.config?.aligner === "ctc"
-      ? activeJob.config.ctcEngine
-      : activeJob?.config?.transcriptionEngine
+  const activeEngine = activeJob?.config?.ctcEngine
 
   const { data: estimateData } = useGetAlignmentEstimateQuery(
     {
       bookUuid: book.uuid,
       engine: activeEngine ?? "",
-      whisperModel:
-        activeJob?.config?.aligner === "ctc"
-          ? null
-          : (activeJob?.config?.whisperModel ?? null),
       restart: activeJob?.restart || false,
     },
     { skip: readaloudStatus !== "PROCESSING" || !activeEngine },
@@ -143,11 +142,11 @@ export function ProcessingSection({ book }: { book: BookWithRelations }) {
   const remainingSeconds = (() => {
     if (!estimateData || estimateData.estimateSeconds == null) return null
     const currentStage = book.readaloud?.currentStage
-    const currentIndex = currentStage ? STAGE_ORDER.indexOf(currentStage) : -1
+    const currentIndex = currentStage ? STAGES.indexOf(currentStage) : -1
     if (currentIndex === -1) return estimateData.estimateSeconds
 
     let total = 0
-    for (const [i, stage] of STAGE_ORDER.entries()) {
+    for (const [i, stage] of STAGES.entries()) {
       const seconds = estimateData.stageSeconds[stage]
       if (seconds == null || i < currentIndex) continue
       total +=

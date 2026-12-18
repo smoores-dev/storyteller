@@ -1,9 +1,7 @@
 import { cn } from "@v3/_/lib/utils"
 
 import { type BookWithRelations } from "@/database/books"
-import { STAGE_ORDER } from "@/work/stages"
-
-const TOTAL_STAGES = Object.keys(STAGE_ORDER).length
+import { STAGES, stageStartIndex } from "@/work/stages"
 
 function getOverallProgress(book: BookWithRelations): number | null {
   const readaloud = book.readaloud
@@ -13,11 +11,11 @@ function getOverallProgress(book: BookWithRelations): number | null {
 
   if (readaloud.status !== "PROCESSING") return null
 
-  const stageOrder = STAGE_ORDER[readaloud.currentStage]
+  const stageOrder = stageStartIndex(readaloud.currentStage)
 
   const stageProgress = readaloud.stageProgress
 
-  return (stageOrder + stageProgress) / TOTAL_STAGES
+  return (stageOrder + stageProgress) / STAGES.length
 }
 
 type ProcessingIndicatorProps = {

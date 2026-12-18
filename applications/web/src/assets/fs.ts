@@ -15,6 +15,10 @@ import {
   updateBook,
 } from "@/database/books"
 import { db } from "@/database/connection"
+import {
+  addIgnoreRule,
+  moveImportBackupIgnoreRules,
+} from "@/database/importRules"
 import { ASSETS_DIR } from "@/directories"
 import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
@@ -29,9 +33,7 @@ import {
   getEmissionsFilepath,
   getInternalAudioDirectory,
   getInternalBookDirectory,
-  getInternalEpubDirectory,
   getInternalEpubFilepath,
-  getInternalReadaloudDirectory,
   getInternalReadaloudFilepath,
   getProcessedAudioFilepath,
   getSafeFilepathSegment,
@@ -143,45 +145,55 @@ export async function renameBookAssets(
       ? getSafeFilepathSegment(updated.title, getDefaultSuffix(updated.uuid))
       : desired
 
-    updated = await updateBook(updated.uuid, { assetDir: newFolder })
-
+    const target = { ...updated, assetDir: newFolder }
     const oldDir = getInternalBookDirectory(book)
-    const newDir = getInternalBookDirectory(updated)
-    await move(oldDir, newDir)
+    const newDir = getInternalBookDirectory(target)
 
-    if (updated.ebook?.filepath === getInternalEpubFilepath(book)) {
-      await move(
-        join(
-          getInternalEpubDirectory(updated),
-          getSafeFilepathSegment(book.title, ".epub"),
-        ),
-        getInternalEpubFilepath(updated),
-      )
+    if (oldDir !== newDir && (await exist(oldDir))) {
+      await move(oldDir, newDir)
     }
-    if (updated.readaloud?.filepath === getInternalReadaloudFilepath(book)) {
-      await move(
-        join(
-          getInternalReadaloudDirectory(updated),
-          getSafeFilepathSegment(book.title, ".epub"),
-        ),
-        getInternalReadaloudFilepath(updated),
-      )
+    await moveImportBackupIgnoreRules(oldDir, newDir)
+
+    const relocate = (filepath: string) => {
+      return pathBelongsTo(oldDir, filepath)
+        ? join(newDir, filepath.slice(oldDir.length))
+        : filepath
     }
-    return await updateBook(updated.uuid, null, {
-      ...(updated.ebook?.filepath === getInternalEpubFilepath(book) && {
-        ebook: { filepath: getInternalEpubFilepath(updated) },
-      }),
-      ...(updated.audiobook?.filepath === getInternalAudioDirectory(book) && {
-        audiobook: { filepath: getInternalAudioDirectory(updated) },
-      }),
-      ...(updated.readaloud?.filepath ===
-        getInternalReadaloudFilepath(book) && {
-        readaloud: {
-          filepath: getInternalReadaloudFilepath(updated),
-          currentStage: book.readaloud?.currentStage ?? "SPLIT_TRACKS",
-        },
-      }),
-    })
+    const relocateEpub = async (filepath: string, from: string, to: string) => {
+      const relocated = relocate(filepath)
+      if (filepath !== from || relocated === to) return relocated
+      if (await exist(relocated)) await move(relocated, to)
+      return to
+    }
+
+    return await updateBook(
+      updated.uuid,
+      { assetDir: newFolder },
+      {
+        ...(updated.ebook?.filepath && {
+          ebook: {
+            filepath: await relocateEpub(
+              updated.ebook.filepath,
+              getInternalEpubFilepath(book),
+              getInternalEpubFilepath(target),
+            ),
+          },
+        }),
+        ...(updated.audiobook?.filepath && {
+          audiobook: { filepath: relocate(updated.audiobook.filepath) },
+        }),
+        ...(updated.readaloud?.filepath && {
+          readaloud: {
+            filepath: await relocateEpub(
+              updated.readaloud.filepath,
+              getInternalReadaloudFilepath(book),
+              getInternalReadaloudFilepath(target),
+            ),
+            currentStage: updated.readaloud.currentStage,
+          },
+        }),
+      },
+    )
   }
 
   return updated
@@ -264,6 +276,7 @@ export async function changeBookAssetDir(
     suppressPrefix(targetDir)
     try {
       await move(oldDir, targetDir)
+      await moveImportBackupIgnoreRules(oldDir, targetDir)
     } finally {
       releasePrefixAfterSettle(oldDir)
       releasePrefixAfterSettle(targetDir)
@@ -305,6 +318,7 @@ async function mergeIntoTarget(
       } else {
         await cp(src, dest, { force: true })
       }
+      await moveImportBackupIgnoreRules(src, dest)
     }
 
     await rm(oldDir, { recursive: true, force: true })
@@ -414,8 +428,6 @@ export async function relocateToInternal(
   book: BookWithRelations,
   mode: RelocateMode = "copy",
 ): Promise<BookWithRelations> {
-  const { addIgnoreRule } = await import("@/database/importRules")
-
   const reserved = await reserveBookDirectory(book)
   const relations: Parameters<typeof updateBook>[2] = {}
   const originalPaths: string[] = []
@@ -444,6 +456,7 @@ export async function relocateToInternal(
     for (const entry of entries) {
       if (isAudioFile(entry) || entry.endsWith(".zip")) {
         await transferFile(join(src, entry), join(dest, entry), mode)
+        await moveImportBackupIgnoreRules(join(src, entry), join(dest, entry))
       }
     }
 
@@ -537,6 +550,7 @@ export async function relocateAssetsIntoBook(
     suppressPrefix(to)
     try {
       await move(from, to)
+      await moveImportBackupIgnoreRules(from, to)
     } finally {
       releasePrefixAfterSettle(from)
       releasePrefixAfterSettle(to)
@@ -618,12 +632,11 @@ export async function resetReadaloudIfUnfinished(book: BookWithRelations) {
 export async function deleteTranscriptions(book: BookWithRelations) {
   const transcriptionsDir = getTranscriptionsFilepath(book)
   suppressPrefix(transcriptionsDir)
-  await rm(getTranscriptionsFilepath(book), {
+  await rm(transcriptionsDir, {
     recursive: true,
     force: true,
   })
   releasePrefixAfterSettle(transcriptionsDir)
-  await deleteEmissions(book)
 }
 
 export async function deleteEmissions(book: BookWithRelations) {

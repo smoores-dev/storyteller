@@ -37,6 +37,7 @@ export const PUT = withHasPermission<Params>("settingsUpdate")(async (
     path?: string
     importMode?: string | null
     epub2ImportStrategy?: string | null
+    audioImportStrategy?: string | null
     collectionUuids?: UUID[]
   }
 
@@ -70,6 +71,7 @@ export const PUT = withHasPermission<Params>("settingsUpdate")(async (
     path: body.path,
     importMode: body.importMode,
     epub2ImportStrategy: body.epub2ImportStrategy,
+    audioImportStrategy: body.audioImportStrategy,
     collectionUuids: body.collectionUuids,
   }
 

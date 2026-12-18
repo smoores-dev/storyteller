@@ -1,6 +1,6 @@
 import assert from "node:assert"
 
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { type RangeState, SentenceRange } from "../getSentenceRanges.ts"
 import {
@@ -171,7 +171,74 @@ describe("collapseRanges with dropped sentences", () => {
   })
 })
 
+function wholeTracks(
+  durations: Record<string, number>,
+  titles: Record<string, string>,
+) {
+  return (file: string) => [
+    { start: 0, end: durations[file] ?? 0, title: titles[file] ?? null },
+  ]
+}
+
 describe("planAudioChapters", () => {
+  const book = { "book.m4b": 300 }
+  const marks = [
+    { start: 0, end: 100, title: "Chapter 1" },
+    { start: 100, end: 200, title: "Interview" },
+    { start: 200, end: 300, title: "Afterword" },
+  ]
+
+  it("splits unmatched audio at the chapter marks inside one file", () => {
+    const { holes } = collapseRanges(
+      [sr("c1", 0, 0, 95, "book.m4b")],
+      ["book.m4b"],
+      book,
+      behaviour,
+    )
+    const { chapters, remaining } = planAudioChapters(holes, behaviour, {
+      chapterMarks: () => marks,
+    })
+
+    expect(
+      chapters.map((c) => [c.title, c.holes.map((h) => [h.start, h.end])]),
+    ).toEqual([
+      ["Interview", [[100, 200]]],
+      ["Afterword", [[200, 300]]],
+    ])
+    expect(remaining.map((h) => [h.start, h.end])).toEqual([[95, 100]])
+  })
+
+  it("keeps short pieces together as one unread stretch", () => {
+    const { holes } = collapseRanges(
+      [sr("c1", 0, 0, 100, "book.m4b")],
+      ["book.m4b"],
+      book,
+      behaviour,
+    )
+    const { chapters, remaining } = planAudioChapters(
+      holes,
+      { ...behaviour, audioChapterSeconds: 150 },
+      { chapterMarks: () => marks },
+    )
+
+    expect(chapters).toEqual([])
+    expect(remaining.map((h) => [h.start, h.end])).toEqual([[100, 300]])
+  })
+
+  it("does not name a piece after a chapter it barely covers", () => {
+    const { holes } = collapseRanges(
+      [sr("c1", 0, 0, 160, "book.m4b"), sr("c2", 0, 200, 300, "book.m4b")],
+      ["book.m4b"],
+      book,
+      behaviour,
+    )
+    const { chapters } = planAudioChapters(holes, behaviour, {
+      chapterMarks: () => marks,
+    })
+
+    expect(chapters.map((c) => c.title)).toEqual([null])
+  })
+
   it("splits a group at every titled whole track", () => {
     const durations = { "a.mp3": 20, "b.mp3": 90, "c.mp3": 40 }
     const { holes } = collapseRanges(
@@ -180,12 +247,9 @@ describe("planAudioChapters", () => {
       durations,
       behaviour,
     )
-    const { chapters, remaining } = planAudioChapters(
-      holes,
-      behaviour,
-      durations,
-      { trackTitle: (file) => (file === "b.mp3" ? "Interview" : null) },
-    )
+    const { chapters, remaining } = planAudioChapters(holes, behaviour, {
+      chapterMarks: wholeTracks(durations, { "b.mp3": "Interview" }),
+    })
     assert.deepStrictEqual(
       chapters.map((c) => [
         c.title,
@@ -213,12 +277,9 @@ describe("planAudioChapters", () => {
       "b.mp3": "Interview with the Author",
       "c.mp3": "End credits",
     }
-    const { chapters, remaining } = planAudioChapters(
-      holes,
-      behaviour,
-      durations,
-      { trackTitle: (file) => titles[file] ?? null },
-    )
+    const { chapters, remaining } = planAudioChapters(holes, behaviour, {
+      chapterMarks: wholeTracks(durations, titles),
+    })
     assert.deepStrictEqual(
       chapters.map((c) => [c.title, c.holes.map((h) => h.audiofile)]),
       [
@@ -242,8 +303,8 @@ describe("planAudioChapters", () => {
       { index: 1, chapterId: "c2", title: "Bonus", status: "excluded" },
       { index: 2, chapterId: "c3", title: "Chapter 13", status: "aligned" },
     ])
-    const { chapters } = planAudioChapters(holes, behaviour, durations, {
-      trackTitle: () => null,
+    const { chapters } = planAudioChapters(holes, behaviour, {
+      chapterMarks: () => [],
       chapterTitle: spine.chapterTitle,
       excludedBetween: spine.excludedBetween,
     })
@@ -267,8 +328,8 @@ describe("planAudioChapters", () => {
       { index: 2, chapterId: "c3", title: "Notes", status: "excluded" },
       { index: 3, chapterId: "c4", title: "Chapter 13", status: "aligned" },
     ])
-    const { chapters } = planAudioChapters(holes, behaviour, durations, {
-      trackTitle: () => null,
+    const { chapters } = planAudioChapters(holes, behaviour, {
+      chapterMarks: () => [],
       chapterTitle: spine.chapterTitle,
       excludedBetween: spine.excludedBetween,
     })
@@ -285,12 +346,9 @@ describe("planAudioChapters", () => {
       { "a.mp3": 20 },
       behaviour,
     )
-    const { chapters, remaining } = planAudioChapters(
-      holes,
-      behaviour,
-      { "a.mp3": 20 },
-      { trackTitle: () => null },
-    )
+    const { chapters, remaining } = planAudioChapters(holes, behaviour, {
+      chapterMarks: () => [],
+    })
     assert.deepStrictEqual(chapters, [])
     assert.strictEqual(remaining.length, 1)
   })

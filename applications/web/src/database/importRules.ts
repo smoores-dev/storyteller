@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { sep } from "node:path"
 
 import { type Selectable } from "kysely"
 import { jsonArrayFrom } from "kysely/helpers/sqlite"
@@ -8,7 +9,10 @@ import { type UUID } from "@/uuid"
 import { db } from "./connection"
 import { type DB } from "./schema"
 import { getConfigImportRules } from "./settings"
-import { type Epub2ImportStrategy } from "./settingsTypes"
+import {
+  type AudioImportStrategy,
+  type Epub2ImportStrategy,
+} from "./settingsTypes"
 
 export type ImportRule = Omit<Selectable<DB["importRule"]>, "source"> & {
   source: Selectable<DB["importRule"]>["source"] | "config"
@@ -44,6 +48,7 @@ async function getConfigRuleObjects(): Promise<ImportRuleWithCollections[]> {
     path: entry.path,
     importMode: entry.importMode ?? null,
     epub2ImportStrategy: entry.epub2ImportStrategy ?? null,
+    audioImportStrategy: entry.audioImportStrategy ?? null,
     source: "config" as const,
     bookUuid: null,
     createdAt: now,
@@ -135,6 +140,24 @@ export async function getWatchRules(): Promise<ImportRuleWithCollections[]> {
   return getImportRules("watch")
 }
 
+export async function getImportBackupIgnorePaths(opts?: {
+  exceptBookUuid?: UUID
+}): Promise<string[]> {
+  const exceptBookUuid = opts?.exceptBookUuid
+  const rows = await db
+    .selectFrom("importRule")
+    .select(["path"])
+    .where("kind", "=", "ignore")
+    .where("source", "=", "import-backup")
+    .$if(exceptBookUuid !== undefined, (qb) =>
+      qb.where("bookUuid", "is distinct from", exceptBookUuid ?? null),
+    )
+    .distinct()
+    .execute()
+
+  return rows.map((row) => row.path)
+}
+
 export async function getIgnorePaths(): Promise<string[]> {
   const configRules = await getConfigRuleObjects()
   const configPaths = configRules
@@ -156,13 +179,21 @@ export type CreateImportRuleInput = {
   path: string
   importMode?: ImportMode | null
   epub2ImportStrategy?: Epub2ImportStrategy | null
+  audioImportStrategy?: AudioImportStrategy | null
   collectionUuids?: UUID[]
 }
 
 export async function createImportRule(
   input: CreateImportRuleInput,
 ): Promise<ImportRuleWithCollections> {
-  const { kind, path, importMode, epub2ImportStrategy, collectionUuids } = input
+  const {
+    kind,
+    path,
+    importMode,
+    epub2ImportStrategy,
+    audioImportStrategy,
+    collectionUuids,
+  } = input
 
   return await db.transaction().execute(async (tr) => {
     const { uuid } = await tr
@@ -172,6 +203,7 @@ export async function createImportRule(
         path,
         importMode: importMode ?? null,
         epub2ImportStrategy: epub2ImportStrategy ?? null,
+        audioImportStrategy: audioImportStrategy ?? null,
       })
       .returning(["uuid"])
       .executeTakeFirstOrThrow()
@@ -221,6 +253,7 @@ export type UpdateImportRuleInput = {
   path?: string
   importMode?: string | null
   epub2ImportStrategy?: string | null
+  audioImportStrategy?: string | null
   collectionUuids?: UUID[]
 }
 
@@ -238,6 +271,9 @@ export async function updateImportRule(
     }
     if (input.epub2ImportStrategy !== undefined) {
       updates["epub2ImportStrategy"] = input.epub2ImportStrategy
+    }
+    if (input.audioImportStrategy !== undefined) {
+      updates["audioImportStrategy"] = input.audioImportStrategy
     }
 
     if (Object.keys(updates).length > 0) {
@@ -332,6 +368,55 @@ export async function removeImportBackupIgnoreRule(path: string) {
     .where("path", "=", path)
     .where("source", "=", "import-backup")
     .execute()
+}
+
+export async function removeImportBackupIgnoreRulesForBook(bookUuid: UUID) {
+  await db
+    .deleteFrom("importRule")
+    .where("kind", "=", "ignore")
+    .where("source", "=", "import-backup")
+    .where("bookUuid", "=", bookUuid)
+    .execute()
+}
+
+export async function moveImportBackupIgnoreRules(
+  from: string,
+  to: string,
+): Promise<void> {
+  if (from === to) return
+
+  await db.transaction().execute(async (tr) => {
+    const rules = await tr
+      .selectFrom("importRule")
+      .select(["uuid", "path"])
+      .where("kind", "=", "ignore")
+      .where("source", "=", "import-backup")
+      .execute()
+
+    for (const rule of rules) {
+      if (rule.path !== from && !rule.path.startsWith(from + sep)) continue
+
+      const path = to + rule.path.slice(from.length)
+      const existing = await tr
+        .selectFrom("importRule")
+        .select("uuid")
+        .where("path", "=", path)
+        .executeTakeFirst()
+
+      if (existing) {
+        await tr
+          .deleteFrom("importRule")
+          .where("uuid", "=", rule.uuid)
+          .execute()
+      } else {
+        await tr
+          .updateTable("importRule")
+          .set({ path })
+          .where("uuid", "=", rule.uuid)
+          .execute()
+      }
+    }
+  })
 }
 
 export type SettingsImportRule = ImportRuleWithCollections & {

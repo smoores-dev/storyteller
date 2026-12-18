@@ -1,6 +1,6 @@
 import assert from "node:assert"
 
-import { describe, it } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { type DisplayJob } from "@/database/jobs"
 import {
@@ -82,6 +82,12 @@ describe("jobMatchesFilter", () => {
       jobMatchesFilter(job({ uuid: "b", bookTitle: null }), { search: "x" }),
       false,
     )
+  })
+
+  it("filters by job type", () => {
+    const j = job({ uuid: "a", type: "book_transcode" })
+    expect(jobMatchesFilter(j, { jobType: "book_transcode" })).toBe(true)
+    expect(jobMatchesFilter(j, { jobType: "book_align" })).toBe(false)
   })
 
   it("filters by book", () => {

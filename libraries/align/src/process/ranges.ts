@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { mkdir, rm } from "node:fs/promises"
-import { basename, dirname, extname, join } from "node:path"
+import { extname, join } from "node:path"
 
 import { type Logger } from "pino"
 
-import { type AudiobookChapter } from "@storyteller/audiobooks"
 import { scratchPath } from "@storyteller/fs"
 import { detectVoiceActivity } from "@storyteller/ghost-story/vad"
 
-import { splitFile } from "../common/ffmpeg.ts"
+import { cutFile } from "../common/ffmpeg.ts"
 
 /**
  * Gaps shorter than this are breaths between words, not breaks between
@@ -22,84 +21,53 @@ const CHAPTER_CUT_MAX_DISTANCE_SECONDS = 10
 /** Audio inspected on either side of a chapter mark */
 const CHAPTER_CUT_WINDOW_SECONDS = 20
 
-export async function getSafeChapterRanges(
-  input: string,
-  duration: number,
-  chapters: AudiobookChapter[],
-  maxSeconds: number,
-  signal?: AbortSignal | null,
-  logger?: Logger | null,
-) {
-  if (!chapters.length) {
-    logger?.info(
-      `Track is longer than ${maxSeconds / 60} minutes (${duration / 60}m); using VAD to determine safe split points.`,
-    )
-    const ranges = await getSafeRanges(input, duration, maxSeconds, 0, signal)
-    return ranges.map((r) => ({ filepath: input, title: null, ...r }))
-  }
+/** Chunks shorter than this cost more in process-spawn overhead than they save */
+const MIN_CHUNK_SECONDS = 60
 
-  const initialRanges = chapters.map((chapter) => {
-    return {
-      filepath: chapter.filename,
-      title: chapter.title,
-      start: chapter.start,
-      end: chapter.end,
-    }
-  })
-
-  await moveChapterCutsToSilence(initialRanges, signal, logger)
-
-  const ranges: {
-    filepath: string
-    title: string | null
-    start: number
-    end: number
-  }[] = []
-
-  for (const range of initialRanges) {
-    const chapterDuration = range.end - range.start
-    if (chapterDuration <= maxSeconds) {
-      ranges.push(range)
-      continue
-    }
-
-    logger?.info(
-      `Chapter is longer than ${maxSeconds / 60} minutes (${duration / 60}m); using VAD to determine safe split points.`,
-    )
-
-    const chapterRanges = await getSafeRanges(
-      range.filepath,
-      chapterDuration,
-      maxSeconds,
-      range.start,
-      signal,
-      logger,
-    )
-
-    ranges.push(
-      ...chapterRanges.map((r) => ({
-        filepath: range.filepath,
-        title: range.title,
-        ...r,
-      })),
-    )
-  }
-
-  return ranges
-}
-
-interface Range {
+export interface TranscodeChunk {
   start: number
   end: number
 }
 
 /**
- * Chapter marks in audiobook metadata are sometimes placed incorrectly, so
- * cutting on the mark clips a word or two. Move each cut shared by two
- * chapters in the same file to the nearest silence.
+ * Plans the chunks for a parallel transcode of one file: cuts evenly by
+ * duration, then moves each cut to a nearby silence. Chunks stay at
+ * least 5 seconds long.
  */
-async function moveChapterCutsToSilence(
-  ranges: { filepath: string; start: number; end: number }[],
+export async function planTranscodeChunks(
+  input: string,
+  duration: number,
+  count: number,
+  signal?: AbortSignal | null,
+  logger?: Logger | null,
+): Promise<TranscodeChunk[]> {
+  const chunkCount = Math.min(
+    count,
+    Math.max(1, Math.floor(duration / MIN_CHUNK_SECONDS)),
+  )
+
+  if (chunkCount <= 1) {
+    return [{ start: 0, end: duration }]
+  }
+
+  const ranges: TranscodeChunk[] = []
+  let previousEnd = 0
+  for (let i = 1; i < chunkCount; i++) {
+    const cut = (duration * i) / chunkCount
+    ranges.push({ start: previousEnd, end: cut })
+    previousEnd = cut
+  }
+
+  ranges.push({ start: previousEnd, end: duration })
+
+  await moveCutsToSilence(input, ranges, signal, logger)
+
+  return ranges
+}
+
+async function moveCutsToSilence(
+  input: string,
+  ranges: TranscodeChunk[],
   signal?: AbortSignal | null,
   logger?: Logger | null,
 ) {
@@ -109,21 +77,21 @@ async function moveChapterCutsToSilence(
   stack.defer(async () => {
     await rm(tmpDir, { recursive: true, force: true })
   })
+  await mkdir(tmpDir, { recursive: true })
 
   for (let i = 0; i + 1 < ranges.length; i++) {
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const range = ranges[i]!
     // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const next = ranges[i + 1]!
-    if (range.filepath !== next.filepath || range.end !== next.start) continue
     if (signal?.aborted) throw new Error("Aborted")
 
     const mark = range.end
     const silences = await findSilences(
-      range.filepath,
+      input,
       Math.max(range.start, mark - CHAPTER_CUT_WINDOW_SECONDS),
       Math.min(next.end, mark + CHAPTER_CUT_WINDOW_SECONDS),
-      join(tmpDir, `${i}.wav`),
+      join(tmpDir, `${i}${extname(input)}`),
       signal,
       logger,
     )
@@ -132,13 +100,13 @@ async function moveChapterCutsToSilence(
     if (reason === "in-silence") continue
     if (reason === "no-silence-nearby") {
       logger?.warn(
-        `Chapter mark at ${mark}s in ${range.filepath} falls in speech with no silence within ${CHAPTER_CUT_MAX_DISTANCE_SECONDS}s; cutting on the mark`,
+        `Chapter mark at ${mark}s in ${input} falls in speech with no silence within ${CHAPTER_CUT_MAX_DISTANCE_SECONDS}s; cutting on the mark`,
       )
       continue
     }
 
     logger?.info(
-      `Chapter mark at ${mark}s in ${range.filepath} falls in speech; moving the cut to ${cut}s`,
+      `Chapter mark at ${mark}s in ${input} falls in speech; moving the cut to ${cut}s`,
     )
     range.end = cut
     next.start = cut
@@ -152,7 +120,7 @@ async function moveChapterCutsToSilence(
  */
 export function chooseChapterCut(
   mark: number,
-  silences: Range[],
+  silences: TranscodeChunk[],
   {
     maxDistance = CHAPTER_CUT_MAX_DISTANCE_SECONDS,
     minSilence = MIN_SILENCE_SECONDS,
@@ -164,10 +132,10 @@ export function chooseChapterCut(
     return { cut: mark, reason: "in-silence" }
   }
 
-  const distance = (s: Range) =>
+  const distance = (s: TranscodeChunk) =>
     mark < s.start ? s.start - mark : mark - s.end
 
-  let nearest: Range | null = null
+  let nearest: TranscodeChunk | null = null
   for (const silence of candidates) {
     if (!nearest || distance(silence) < distance(nearest)) nearest = silence
   }
@@ -192,9 +160,8 @@ async function findSilences(
   tmpFilepath: string,
   signal?: AbortSignal | null,
   logger?: Logger | null,
-): Promise<Range[]> {
-  await mkdir(dirname(tmpFilepath), { recursive: true })
-  await splitFile(input, tmpFilepath, from, to, {}, signal, logger)
+): Promise<TranscodeChunk[]> {
+  await cutFile(input, tmpFilepath, from, to, signal, logger)
 
   const timeline = await detectVoiceActivity(tmpFilepath, {
     engine: "active-gate-og",
@@ -206,64 +173,4 @@ async function findSilences(
       start: segment.startTime + from,
       end: segment.endTime + from,
     }))
-}
-
-export async function getSafeRanges(
-  input: string,
-  duration: number,
-  maxSeconds: number,
-  start = 0,
-  signal?: AbortSignal | null,
-  logger?: Logger | null,
-) {
-  const ext = extname(input)
-  const rawFilename = basename(input, ext)
-
-  const tmpDir = scratchPath(`storyteller-align-silence-${randomUUID()}`)
-
-  await using stack = new AsyncDisposableStack()
-  stack.defer(async () => {
-    await rm(tmpDir, { recursive: true, force: true })
-  })
-
-  const ranges: Range[] = [{ start, end: duration + start }]
-
-  for (let i = 0; i + 1 < duration / maxSeconds; i++) {
-    if (signal?.aborted) throw new Error("Aborted")
-
-    const approxCutPoint = start + maxSeconds * (i + 1)
-
-    const silences = await findSilences(
-      input,
-      approxCutPoint - 120,
-      approxCutPoint,
-      join(tmpDir, i.toString(), `${rawFilename}.wav`),
-      signal,
-      logger,
-    )
-
-    // No audio (or no pause at all) in the search window: this only happens
-    // at the very end of a track whose duration ffmpeg misjudged, so leave
-    // the remainder in one range.
-    if (silences.length === 0) {
-      break
-    }
-
-    // The longest pause in the window is the likeliest sentence break
-    const nearestLikelySentenceBreak = silences.reduce((acc, entry) =>
-      acc.end - acc.start > entry.end - entry.start ? acc : entry,
-    )
-
-    // We initialize this with one element, so there's always at least
-    // one element in it
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const lastRange = ranges.at(-1)!
-    lastRange.end = nearestLikelySentenceBreak.start
-    ranges.push({
-      start: nearestLikelySentenceBreak.end,
-      end: duration + start,
-    })
-  }
-
-  return ranges
 }

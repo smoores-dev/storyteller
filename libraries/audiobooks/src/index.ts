@@ -21,6 +21,13 @@ export {
   audioTypeForCodec,
   imageTypeForCodec,
 } from "./codecs.ts"
+export {
+  type AttachedPic,
+  extractCoverArtData,
+  getTrackMetadata,
+  type TrackInfo,
+  writeTrackMetadata,
+} from "./ffmpeg.ts"
 
 export type { AudiobookChapter }
 

@@ -2,12 +2,11 @@
 
 import { useTranslation } from "@storyteller/intl"
 
-import { type Stage } from "./shared"
+import { type Stage } from "@/work/stages"
 
 export function useStageLabels(): Record<Stage, string> {
   const t = useTranslation("Processing")
   return {
-    SPLIT_TRACKS: t("stage.SPLIT_TRACKS"),
     TRANSCRIBE_CHAPTERS: t("stage.TRANSCRIBE_CHAPTERS"),
     SYNC_CHAPTERS: t("stage.SYNC_CHAPTERS"),
   }

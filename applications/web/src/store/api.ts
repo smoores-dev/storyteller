@@ -118,8 +118,8 @@ import { type TranscodedAudioFile } from "@/schemas/v2/transcodedAudio"
 import { type ShelfFilter } from "@/shelves"
 import { type SortField } from "@/sort"
 import { type UUID } from "@/uuid"
-import { type StageName } from "@/work/jobStats"
 import { type RunConfig } from "@/work/runConfig"
+import { type Stage } from "@/work/stages"
 
 import { subscribeToEventStream } from "./eventStream"
 
@@ -521,13 +521,36 @@ export const api = createApi({
       }),
       providesTags: ["CacheUsage"],
     }),
-    clearBooksCache: build.mutation<void, { bookUuids?: UUID[] }>({
-      query: ({ bookUuids }) => ({
-        url: `/books/cache`,
+    clearBooksCache: build.mutation<
+      void,
+      { bookUuids?: UUID[]; includeEmissions?: boolean }
+    >({
+      query: ({ bookUuids, includeEmissions = true }) => ({
+        url: `/books/cache?includeEmissions=${includeEmissions.toString()}`,
         method: "DELETE",
         body: { bookUuids },
       }),
       invalidatesTags: ["CacheUsage"],
+    }),
+    transcodeAllBooks: build.mutation<
+      { enqueued: number; skipped: number },
+      void
+    >({
+      query: () => ({
+        url: `/books/transcode-all`,
+        method: "POST",
+      }),
+      invalidatesTags: ["Jobs"],
+    }),
+    renameTranscodeSuffix: build.mutation<
+      { queued: number },
+      { fromSuffix: string; toSuffix: string }
+    >({
+      query: ({ fromSuffix, toSuffix }) => ({
+        url: `/books/rename-transcode-suffix`,
+        method: "POST",
+        body: { fromSuffix, toSuffix },
+      }),
     }),
     recomputeAlignmentReports: build.mutation<
       { count: number },
@@ -659,6 +682,7 @@ export const api = createApi({
         path: string
         importMode?: string | null
         epub2ImportStrategy?: string | null
+        audioImportStrategy?: string | null
         collectionUuids?: UUID[]
       }
     >({
@@ -676,6 +700,7 @@ export const api = createApi({
         path?: string
         importMode?: string | null
         epub2ImportStrategy?: string | null
+        audioImportStrategy?: string | null
         collectionUuids?: UUID[]
       }
     >({
@@ -829,7 +854,7 @@ export const api = createApi({
       void,
       {
         uuid: UUID
-        restart?: "full" | "transcode" | "transcription" | "sync" | false
+        restart?: "full" | "transcription" | "sync" | false
         dismissGpuWarning?: boolean
         config?: Partial<RunConfig>
       }
@@ -2539,21 +2564,19 @@ export const api = createApi({
     getAlignmentEstimate: build.query<
       {
         estimateSeconds: number | null
-        stageSeconds: Partial<Record<StageName, number>>
+        stageSeconds: Partial<Record<Stage, number>>
         sampleSize: number
       },
       {
         bookUuid: UUID
         engine: string
-        whisperModel: string | null
         restart: string | false
       }
     >({
-      query: ({ bookUuid, engine, whisperModel, restart }) => {
+      query: ({ bookUuid, engine, restart }) => {
         const params = new URLSearchParams()
         params.set("bookUuid", bookUuid)
         params.set("engine", engine)
-        if (whisperModel) params.set("whisperModel", whisperModel)
         if (restart) params.set("restart", restart)
         return `/jobs/estimate?${params.toString()}`
       },
@@ -2780,6 +2803,8 @@ export const {
   useCreateCollectionMutation,
   useCreateInviteMutation,
   useClearBooksCacheMutation,
+  useTranscodeAllBooksMutation,
+  useRenameTranscodeSuffixMutation,
   useGetBooksCacheUsageQuery,
   useGetMaintenanceStorageQuery,
   useClearImageCacheMutation,

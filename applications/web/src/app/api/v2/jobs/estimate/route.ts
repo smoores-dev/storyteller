@@ -12,7 +12,6 @@ export const GET = withHasPermission("bookProcess")(async (request) => {
 
   const bookUuid = params.get("bookUuid") as UUID | null
   const engine = params.get("engine")
-  const whisperModel = params.get("whisperModel") || null
   const restart = (params.get("restart") || false) as RestartMode
 
   if (!bookUuid || !engine) {
@@ -24,7 +23,6 @@ export const GET = withHasPermission("bookProcess")(async (request) => {
 
   const result = await getEstimate(bookUuid, {
     engine,
-    whisperModel,
     restart,
   })
 

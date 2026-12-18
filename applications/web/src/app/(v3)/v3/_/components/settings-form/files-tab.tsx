@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useFormState, useWatch } from "react-hook-form"
+import { toast } from "sonner"
 
 import { useCommon, useTranslation } from "@storyteller/intl"
 import { Badge } from "@storyteller/web-ui/badge"
@@ -22,6 +23,7 @@ import {
   ComboboxList,
   ComboboxValue,
 } from "@storyteller/web-ui/combobox"
+import { ConfirmDialog } from "@storyteller/web-ui/confirm-dialog"
 import {
   Dialog,
   DialogClose,
@@ -59,6 +61,7 @@ import {
   openTauriFileDialog,
 } from "@/app/(v3)/v3/_/components/files/ServerFileBrowser"
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
+import { MP3_CBR_BITRATE_OPTIONS } from "@/assets/audio/mp3Bitrates"
 import {
   cronExpressionToMinutes,
   minutesToCronExpression,
@@ -70,7 +73,11 @@ import {
   watchRuleValidationMessage,
 } from "@/database/importRules.validation"
 import {
+  AUDIO_IMPORT_STRATEGIES,
+  type AudioImportStrategy,
+  DEFAULT_AUDIO_TRANSCODE_SUFFIX,
   DEFAULT_EPUB_SUFFIX_TEMPLATE,
+  EPUB2_IMPORT_STRATEGIES,
   EPUB_VERSION_PLACEHOLDER,
   type Epub2ImportStrategy,
   type ImportRuleInput,
@@ -79,7 +86,10 @@ import {
 } from "@/database/settingsTypes"
 import { usePermissions } from "@/hooks/usePermissions"
 import * as icon from "@/icons"
-import { useListCollectionsQuery } from "@/store/api"
+import {
+  useListCollectionsQuery,
+  useRenameTranscodeSuffixMutation,
+} from "@/store/api"
 import { type UUID } from "@/uuid"
 
 import { SettingsFormField, useSettingsForm } from "./SettingsFormProvider"
@@ -177,6 +187,7 @@ function WatchRuleCard({
   onChange,
   importModeOptions,
   epub2StrategyOptions,
+  audioStrategyOptions,
 }: {
   rule: ImportRuleInput
   collections: { uuid: UUID; name: string }[]
@@ -187,6 +198,7 @@ function WatchRuleCard({
   onChange: (patch: Partial<ImportRuleInput>) => void
   importModeOptions: { value: string; label: string }[]
   epub2StrategyOptions: { value: string; label: string }[]
+  audioStrategyOptions: { value: string; label: string }[]
 }) {
   const [browseOpen, setBrowseOpen] = useState(false)
   const isTauri = useIsTauri()
@@ -262,7 +274,7 @@ function WatchRuleCard({
           </div>
 
           <Collapsible open={showAdvanced}>
-            <CollapsibleContent className="flex items-center gap-2">
+            <CollapsibleContent className="flex flex-wrap items-center gap-2">
               <Select
                 disabled={isConfig}
                 value={rule.importMode ?? USE_DEFAULT_VALUE}
@@ -310,6 +322,31 @@ function WatchRuleCard({
                 </SelectTrigger>
                 <SelectContent>
                   {epub2StrategyOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                disabled={isConfig}
+                value={rule.audioImportStrategy ?? USE_DEFAULT_VALUE}
+                onValueChange={(v) => {
+                  onChange({
+                    audioImportStrategy:
+                      v === USE_DEFAULT_VALUE
+                        ? null
+                        : (v as ImportRuleInput["audioImportStrategy"]),
+                  })
+                }}
+                items={audioStrategyOptions}
+              >
+                <SelectTrigger className="w-[160px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {audioStrategyOptions.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
                     </SelectItem>
@@ -511,6 +548,7 @@ function AddRuleDialog({
   collections,
   importModeOptions,
   epub2StrategyOptions,
+  audioStrategyOptions,
   onAdd,
 }: {
   open: boolean
@@ -520,11 +558,13 @@ function AddRuleDialog({
   collections: { uuid: UUID; name: string }[]
   importModeOptions: { value: string; label: string }[]
   epub2StrategyOptions: { value: string; label: string }[]
+  audioStrategyOptions: { value: string; label: string }[]
   onAdd: (rule: ImportRuleInput) => void
 }) {
   const [path, setPath] = useState("")
   const [importMode, setImportMode] = useState<string>(USE_DEFAULT_VALUE)
   const [epub2Strategy, setEpub2Strategy] = useState<string>(USE_DEFAULT_VALUE)
+  const [audioStrategy, setAudioStrategy] = useState<string>(USE_DEFAULT_VALUE)
   const [collectionUuids, setCollectionUuids] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
 
@@ -533,6 +573,7 @@ function AddRuleDialog({
     setPath("")
     setImportMode(USE_DEFAULT_VALUE)
     setEpub2Strategy(USE_DEFAULT_VALUE)
+    setAudioStrategy(USE_DEFAULT_VALUE)
     setCollectionUuids([])
     setError(null)
   }
@@ -587,6 +628,10 @@ function AddRuleDialog({
         importMode !== "copy" &&
         epub2Strategy !== USE_DEFAULT_VALUE
           ? (epub2Strategy as ImportRuleInput["epub2ImportStrategy"])
+          : null,
+      audioImportStrategy:
+        kind === "watch" && audioStrategy !== USE_DEFAULT_VALUE
+          ? (audioStrategy as ImportRuleInput["audioImportStrategy"])
           : null,
       collectionUuids: kind === "watch" ? collectionUuids : [],
       source: "user",
@@ -685,6 +730,28 @@ function AddRuleDialog({
                 </Select>
               </div>
 
+              <div className="space-y-1.5">
+                <Label>{t("audioStrategy")}</Label>
+                <Select
+                  value={audioStrategy}
+                  onValueChange={(v) => {
+                    setAudioStrategy(v ?? USE_DEFAULT_VALUE)
+                  }}
+                  items={audioStrategyOptions}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {audioStrategyOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               {collections.length > 0 && (
                 <div className="space-y-1.5">
                   <Label>{t("importCollections")}</Label>
@@ -725,19 +792,16 @@ function AddRuleDialog({
   )
 }
 
-const EPUB2_STRATEGIES = [
-  "backup-and-convert",
-  "convert-alongside",
-  "replace",
-  "skip",
-] as const satisfies readonly Epub2ImportStrategy[]
-
-const EPUB2_STRATEGY_KEYS = {
+const STRATEGY_KEYS = {
   "backup-and-convert": "strategyBackupAndConvert",
   "convert-alongside": "strategyConvertAlongside",
   replace: "strategyReplace",
   skip: "strategySkip",
 } as const satisfies Record<Epub2ImportStrategy, string>
+
+type Strategy = keyof typeof STRATEGY_KEYS
+
+type StrategyLabels = "epub2Strategy" | "audioStrategy"
 
 const PREVIEW_BASENAME = "book"
 
@@ -784,6 +848,68 @@ function PreviewColumn({
   )
 }
 
+function StrategyPreview({
+  labels,
+  before,
+  after,
+}: {
+  labels: StrategyLabels
+  before: PreviewEntry
+  after: PreviewEntry[]
+}) {
+  const t = useTranslation("Labels")
+
+  return (
+    <div className="grid gap-3 rounded-md border border-dashed p-3 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
+      <PreviewColumn title={t(`${labels}.previewBefore`)} entries={[before]} />
+      <icon.ArrowRight className="text-muted-foreground hidden size-4 sm:block" />
+      <PreviewColumn title={t(`${labels}.previewAfter`)} entries={after} />
+    </div>
+  )
+}
+
+function StrategyTabs({
+  labels,
+  strategies,
+  value,
+  onChange,
+  disabled,
+  children,
+}: {
+  labels: StrategyLabels
+  strategies: readonly Strategy[]
+  value: Strategy
+  onChange: (value: string) => void
+  disabled: boolean
+  children: (strategy: Strategy) => ReactNode
+}) {
+  const t = useTranslation("Labels")
+
+  return (
+    <Tabs
+      className="max-w-2xl"
+      value={value}
+      onValueChange={(next) => {
+        if (typeof next === "string") onChange(next)
+      }}
+    >
+      <TabsList className="w-full">
+        {strategies.map((strategy) => (
+          <TabsTrigger key={strategy} value={strategy} disabled={disabled}>
+            {t(`${labels}.${STRATEGY_KEYS[strategy]}`)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      {strategies.map((strategy) => (
+        <TabsContent key={strategy} value={strategy} className="space-y-3">
+          {children(strategy)}
+        </TabsContent>
+      ))}
+    </Tabs>
+  )
+}
+
 function Epub2StrategyPreview({
   strategy,
   suffixTemplate,
@@ -813,20 +939,16 @@ function Epub2StrategyPreview({
           : [{ name: original, note: te("previewNotImported"), faded: true }]
 
   return (
-    <div className="grid gap-3 rounded-md border border-dashed p-3 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
-      <PreviewColumn
-        title={te("previewBefore")}
-        entries={[{ name: original, note: te("previewEpub2") }]}
-      />
-      <icon.ArrowRight className="text-muted-foreground hidden size-4 sm:block" />
-      <PreviewColumn title={te("previewAfter")} entries={after} />
-    </div>
+    <StrategyPreview
+      labels="epub2Strategy"
+      before={{ name: original, note: te("previewEpub2") }}
+      after={after}
+    />
   )
 }
 
 function Epub2StrategyField() {
   const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
-  const te = useTranslation("Labels.epub2Strategy")
   const { form } = useSettingsForm()
   const suffixTemplate =
     useWatch({ control: form.control, name: "epub2BackupSuffix" }) ||
@@ -838,27 +960,15 @@ function Epub2StrategyField() {
       label={t("defaultEpub2Strategy")}
       tip={t("defaultEpub2StrategyTip")}
       render={(field, _, fieldLocked) => (
-        <Tabs
-          className="max-w-2xl"
+        <StrategyTabs
+          labels="epub2Strategy"
+          strategies={EPUB2_IMPORT_STRATEGIES}
           value={field.value}
-          onValueChange={(value) => {
-            if (typeof value === "string") field.onChange(value)
-          }}
+          onChange={field.onChange}
+          disabled={fieldLocked}
         >
-          <TabsList className="w-full">
-            {EPUB2_STRATEGIES.map((strategy) => (
-              <TabsTrigger
-                key={strategy}
-                value={strategy}
-                disabled={fieldLocked}
-              >
-                {te(EPUB2_STRATEGY_KEYS[strategy])}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          {EPUB2_STRATEGIES.map((strategy) => (
-            <TabsContent key={strategy} value={strategy} className="space-y-3">
+          {(strategy) => (
+            <>
               <Epub2StrategyPreview
                 strategy={strategy}
                 suffixTemplate={suffixTemplate}
@@ -870,9 +980,9 @@ function Epub2StrategyField() {
                   <Epub2BackupSuffixField />
                 </AdvancedFields>
               )}
-            </TabsContent>
-          ))}
-        </Tabs>
+            </>
+          )}
+        </StrategyTabs>
       )}
     />
   )
@@ -899,10 +1009,277 @@ function Epub2BackupSuffixField() {
   )
 }
 
+function AudioStrategyPreview({
+  strategy,
+  suffix,
+}: {
+  strategy: AudioImportStrategy
+  suffix: string
+}) {
+  const ta = useTranslation("Labels.audioStrategy")
+
+  const original = `${PREVIEW_BASENAME}.m4b`
+  const backup = `.${PREVIEW_BASENAME}_backup.m4b`
+  const transcodedFile = `${PREVIEW_BASENAME}${suffix}.m4b`
+
+  const after: PreviewEntry[] =
+    strategy === "backup-and-convert"
+      ? [
+          { name: original, note: ta("previewConverted"), highlight: true },
+          { name: backup, note: ta("previewBackupKept"), faded: true },
+        ]
+      : strategy === "convert-alongside"
+        ? [
+            { name: original, note: ta("previewOriginalKept") },
+            {
+              name: transcodedFile,
+              note: ta("previewConverted"),
+              highlight: true,
+            },
+          ]
+        : strategy === "replace"
+          ? [{ name: original, note: ta("previewConverted"), highlight: true }]
+          : [{ name: original, note: ta("previewNotTranscoded") }]
+
+  return (
+    <StrategyPreview
+      labels="audioStrategy"
+      before={{ name: original, note: ta("previewOriginal") }}
+      after={after}
+    />
+  )
+}
+
+function AudioStrategyField() {
+  const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
+  const { form } = useSettingsForm()
+  const codec = useWatch({ control: form.control, name: "codec" })
+  const suffix =
+    useWatch({ control: form.control, name: "audioTranscodeSuffix" }) ||
+    DEFAULT_AUDIO_TRANSCODE_SUFFIX
+
+  return (
+    <SettingsFormField
+      name="audioImportStrategy"
+      label={t("defaultAudioStrategy")}
+      tip={t("defaultAudioStrategyTip")}
+      render={(field, _, fieldLocked) => (
+        <>
+          <StrategyTabs
+            labels="audioStrategy"
+            strategies={AUDIO_IMPORT_STRATEGIES}
+            value={field.value}
+            onChange={field.onChange}
+            disabled={fieldLocked}
+          >
+            {(strategy) => (
+              <>
+                <AudioStrategyPreview strategy={strategy} suffix={suffix} />
+
+                {strategy === "convert-alongside" && (
+                  <AdvancedFields>
+                    <AudioTranscodeSuffixField />
+                  </AdvancedFields>
+                )}
+              </>
+            )}
+          </StrategyTabs>
+
+          {!codec && (
+            <p className="text-muted-foreground text-xs">
+              {t("audioStrategyNeedsCodec")}
+            </p>
+          )}
+        </>
+      )}
+    />
+  )
+}
+
+function AudioTranscodeSuffixField() {
+  const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
+
+  return (
+    <SettingsFormField
+      name="audioTranscodeSuffix"
+      label={t("audioTranscodeSuffix")}
+      tip={t("audioTranscodeSuffixTip")}
+      render={(field, fieldState, fieldLocked) => (
+        <Input
+          disabled={fieldLocked}
+          placeholder={DEFAULT_AUDIO_TRANSCODE_SUFFIX}
+          {...field}
+          aria-invalid={fieldState.invalid}
+          className="max-w-xs"
+        />
+      )}
+    />
+  )
+}
+
+export function TranscodeSuffixRenameDialog({
+  from,
+  to,
+  onDone,
+}: {
+  from: string
+  to: string
+  onDone: () => void
+}) {
+  const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
+  const [renameSuffixes, { isLoading }] = useRenameTranscodeSuffixMutation()
+
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onDone()
+      }}
+      title={t("renameSuffixTitle")}
+      description={t("renameSuffixDescription", { from, to })}
+      confirmLabel={t("renameSuffixConfirm")}
+      cancelLabel={t("renameSuffixCancel")}
+      isLoading={isLoading}
+      onConfirm={async () => {
+        try {
+          const { queued } = await renameSuffixes({
+            fromSuffix: from,
+            toSuffix: to,
+          }).unwrap()
+          toast.success(t("renameSuffixSuccess", { queued }))
+        } catch {
+          toast.error(t("renameSuffixError"))
+        }
+      }}
+    />
+  )
+}
+
+const CODEC_OPTIONS = [
+  { value: "default", labelKey: "codecDefault" },
+  { value: "libopus", labelKey: "codecOpus" },
+  { value: "libmp3lame", labelKey: "codecMp3" },
+  { value: "aac", labelKey: "codecAac" },
+] as const
+
+function AudioCodecField() {
+  const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
+  const { form } = useSettingsForm()
+  const codec = useWatch({ control: form.control, name: "codec" })
+
+  const bitrateOptions =
+    codec === "libopus"
+      ? [
+          { value: "", label: t("bitrateDefault") },
+          { value: "16K", label: "16 Kb/s" },
+          { value: "24K", label: "24 Kb/s" },
+          { value: "32K", label: "32 Kb/s" },
+          { value: "64K", label: "64 Kb/s" },
+          { value: "96K", label: "96 Kb/s" },
+        ]
+      : codec === "libmp3lame"
+        ? [
+            { value: "", label: t("mp3BitrateDefault") },
+            ...MP3_CBR_BITRATE_OPTIONS.map(({ value, kbps }) => ({
+              value,
+              label: `${kbps} kb/s`,
+            })),
+          ]
+        : null
+
+  return (
+    <>
+      <SettingsFormField
+        name="codec"
+        label={t("codec")}
+        description={t("codecDescription")}
+        tip={t("codecTip")}
+        render={(field, fieldState, isLocked) => (
+          <Select
+            disabled={isLocked}
+            aria-invalid={fieldState.invalid}
+            data-disabled={isLocked}
+            value={field.value || "default"}
+            items={CODEC_OPTIONS.map(({ value, labelKey }) => ({
+              value,
+              label: t(labelKey),
+            }))}
+            onValueChange={(value) => {
+              field.onChange(value === "default" ? null : value)
+            }}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CODEC_OPTIONS.map(({ value, labelKey }) => (
+                <SelectItem key={value} value={value}>
+                  {t(labelKey)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
+
+      {bitrateOptions && (
+        <SettingsFormField
+          name="bitrate"
+          label={t("bitrate")}
+          render={(field, fieldState, isLocked) => (
+            <Select
+              items={bitrateOptions}
+              disabled={isLocked}
+              aria-invalid={fieldState.invalid}
+              value={field.value || ""}
+              onValueChange={(value) => {
+                field.onChange(value || null)
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {bitrateOptions.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      )}
+
+      <AdvancedFields>
+        <SettingsFormField
+          name="parallelTranscodes"
+          label={t("parallelTranscodes")}
+          tip={t("parallelTranscodesTip")}
+          render={(field, fieldState, isLocked) => (
+            <Input
+              id="parallelTranscodes"
+              type="number"
+              min={1}
+              disabled={isLocked}
+              {...field}
+              onChange={(e) => {
+                field.onChange(parseInt(e.target.value) || 1)
+              }}
+              aria-invalid={fieldState.invalid}
+            />
+          )}
+        />
+      </AdvancedFields>
+    </>
+  )
+}
+
 export function ImportRulesSection() {
   const t = useTranslation("SettingsPage.tabs.files.sections.importRules")
   const tl = useTranslation("Labels.importMode")
   const te = useTranslation("Labels.epub2Strategy")
+  const ta = useTranslation("Labels.audioStrategy")
 
   const { form } = useSettingsForm()
   const { errors, isSubmitted } = useFormState({ control: form.control })
@@ -979,10 +1356,18 @@ export function ImportRulesSection() {
 
   const EPUB2_STRATEGY_OPTIONS = [
     { value: USE_DEFAULT_VALUE, label: te("strategyDefault") },
-    { value: "backup-and-convert", label: te("strategyBackupAndConvert") },
-    { value: "convert-alongside", label: te("strategyConvertAlongside") },
-    { value: "replace", label: te("strategyReplace") },
-    { value: "skip", label: te("strategySkip") },
+    ...EPUB2_IMPORT_STRATEGIES.map((strategy) => ({
+      value: strategy,
+      label: te(STRATEGY_KEYS[strategy]),
+    })),
+  ]
+
+  const AUDIO_STRATEGY_OPTIONS = [
+    { value: USE_DEFAULT_VALUE, label: ta("strategyDefault") },
+    ...AUDIO_IMPORT_STRATEGIES.map((strategy) => ({
+      value: strategy,
+      label: ta(STRATEGY_KEYS[strategy]),
+    })),
   ]
 
   const AUTO_SOURCE_LABELS: Record<
@@ -1120,6 +1505,10 @@ export function ImportRulesSection() {
 
         <Epub2StrategyField />
 
+        <AudioStrategyField />
+
+        <AudioCodecField />
+
         <Tabs
           value={activeTab}
           onValueChange={(v) => {
@@ -1184,6 +1573,7 @@ export function ImportRulesSection() {
                     rule={rule}
                     importModeOptions={IMPORT_MODE_OPTIONS}
                     epub2StrategyOptions={EPUB2_STRATEGY_OPTIONS}
+                    audioStrategyOptions={AUDIO_STRATEGY_OPTIONS}
                     collections={collections}
                     selected={selectedUuids.has(key)}
                     {...(error && { error })}
@@ -1364,6 +1754,7 @@ export function ImportRulesSection() {
           collections={collections}
           importModeOptions={IMPORT_MODE_OPTIONS}
           epub2StrategyOptions={EPUB2_STRATEGY_OPTIONS}
+          audioStrategyOptions={AUDIO_STRATEGY_OPTIONS}
           onAdd={(rule) => {
             setRules([...rules, rule])
           }}

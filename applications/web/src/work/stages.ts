@@ -1,7 +1,19 @@
-import { type Readaloud } from "@/database/schema"
+import type { RestartMode } from "./distributor"
 
-export const STAGE_ORDER: Record<Readaloud["currentStage"], number> = {
-  SPLIT_TRACKS: 0,
-  TRANSCRIBE_CHAPTERS: 1,
-  SYNC_CHAPTERS: 2,
+export const STAGES = ["TRANSCRIBE_CHAPTERS", "SYNC_CHAPTERS"] as const
+
+export type Stage = (typeof STAGES)[number]
+
+export function stageStartIndex(stage: string | null | undefined): number {
+  return Math.max(STAGES.indexOf(stage as Stage), 0)
+}
+
+export function getStartStage(
+  restart: RestartMode,
+  currentStage: Stage | null | undefined,
+): Stage {
+  if (restart === "full" || restart === "transcription")
+    return "TRANSCRIBE_CHAPTERS"
+  if (restart === "sync") return "SYNC_CHAPTERS"
+  return currentStage ?? "TRANSCRIBE_CHAPTERS"
 }

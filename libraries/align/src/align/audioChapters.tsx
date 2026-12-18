@@ -98,6 +98,7 @@ export async function writeAudioChapters(
   epub: Epub,
   chapters: AudioChapter[],
   locale: Intl.Locale,
+  audiobookDir: string | null = null,
 ): Promise<WrittenAudioChapter[]> {
   const written: WrittenAudioChapter[] = []
   const lastInserted = new Map<string, string>()
@@ -122,6 +123,7 @@ export async function writeAudioChapters(
         chapter,
         n,
         chapter.title ?? fallbackTitle,
+        audiobookDir,
       )
       if (attached) {
         written.push(attached)
@@ -166,7 +168,7 @@ export async function writeAudioChapters(
         mediaType: MediaType.SMIL.mime,
       },
       epub.createXmlDocument(
-        createAudioChapterOverlay(item, headingId, chapter.holes),
+        createAudioChapterOverlay(item, headingId, chapter.holes, audiobookDir),
       ),
       "xml",
     )
@@ -213,6 +215,7 @@ async function attachAudioChapter(
   chapter: AudioChapter,
   n: number,
   title: string,
+  audiobookDir: string | null,
 ): Promise<WrittenAudioChapter | null> {
   const fragment = await textRefId(epub, item)
   if (!fragment) return null
@@ -225,7 +228,7 @@ async function attachAudioChapter(
       mediaType: MediaType.SMIL.mime,
     },
     epub.createXmlDocument(
-      createAudioChapterOverlay(item, fragment, chapter.holes),
+      createAudioChapterOverlay(item, fragment, chapter.holes, audiobookDir),
     ),
     "xml",
   )

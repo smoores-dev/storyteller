@@ -7,6 +7,7 @@ import {
   type SentenceAudit,
   auditChapterAudio,
 } from "@storyteller/alignment-reports/chapter-audio"
+import { trackNameFromHref } from "@storyteller/alignment-reports/view"
 import { useTranslation } from "@storyteller/intl"
 import * as icon from "@storyteller/web-ui/icons"
 import { sanitizeHtml } from "@storyteller/web-ui/sanitize-html"
@@ -66,7 +67,7 @@ function sentencesOf(guidedNavigation: unknown): Sentence[] {
       const clip = child.clip
       const fragmentId = child.fragmentId
       if (!clip || !fragmentId) continue
-      const track = clip.audioResource.split("/").pop()
+      const track = trackNameFromHref(clip.audioResource)
       if (!track || clip.start === undefined || clip.end === undefined) continue
       sentences.push({
         fragmentId,

@@ -583,7 +583,13 @@ function JobItem({
   const formatDuration = useFormatDuration()
   const view = jobToView(job)
   const pct = Math.round(overallProgress(view) * 100)
-  const stageLabel = view.stage ? stageLabels[view.stage] : null
+  const stageLabel = view.stage
+    ? stageLabels[view.stage]
+    : job.type === "book_transcode"
+      ? t("jobTypes.bookTranscode")
+      : job.type === "book_update_files"
+        ? t("jobTypes.bookUpdateFiles")
+        : null
   const isActive = job.status === "RUNNING" || job.status === "PAUSED"
   const estimatedRemaining = useEstimatedRemaining(job)
 
@@ -624,15 +630,11 @@ function JobItem({
       </time>
     ) : null
 
-  const configSummary = (
-    job.config?.aligner === "ctc"
-      ? [job.config.ctcEngine, job.config.ctcModel, job.config.language]
-      : [
-          job.config?.transcriptionEngine,
-          job.config?.whisperModel,
-          job.config?.language,
-        ]
-  )
+  const configSummary = [
+    job.config?.ctcEngine,
+    job.config?.ctcModel,
+    job.config?.language,
+  ]
     .filter(Boolean)
     .join(" · ")
 

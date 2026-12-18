@@ -9,6 +9,7 @@ import { withHasPermission } from "@/auth/auth"
 import { UPLOADS_DIR } from "@/directories"
 import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
+import { getUploadAudioImportStrategy } from "@/work/transcodeConfig"
 
 export const dynamic = "force-dynamic"
 
@@ -40,6 +41,7 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
     filepath: uuidDir,
     bookUuidHint: bookUuid,
     importMode: "move",
+    audioImportStrategy: await getUploadAudioImportStrategy(),
     ...(collectionUuid && { collections: [collectionUuid] }),
   }
 

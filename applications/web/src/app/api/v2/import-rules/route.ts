@@ -14,7 +14,10 @@ import {
   validateWatchRulePath,
   watchRuleValidationMessage,
 } from "@/database/importRules.validation"
-import { type Epub2ImportStrategy } from "@/database/settingsTypes"
+import {
+  type AudioImportStrategy,
+  type Epub2ImportStrategy,
+} from "@/database/settingsTypes"
 import { ASSETS_DIR, UPLOADS_DIR } from "@/directories"
 import { type UUID } from "@/uuid"
 
@@ -33,6 +36,7 @@ export const POST = withHasPermission("settingsUpdate")(async (request) => {
     path: string
     importMode?: ImportMode
     epub2ImportStrategy?: Epub2ImportStrategy | null
+    audioImportStrategy?: AudioImportStrategy | null
     collectionUuids?: UUID[]
   }
 
@@ -64,6 +68,7 @@ export const POST = withHasPermission("settingsUpdate")(async (request) => {
     path: body.path,
     importMode: body.importMode,
     epub2ImportStrategy: body.epub2ImportStrategy,
+    audioImportStrategy: body.audioImportStrategy,
     collectionUuids: body.collectionUuids,
   }
 

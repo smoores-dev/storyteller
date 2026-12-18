@@ -6,8 +6,6 @@ import { basename } from "node:path"
 
 import {
   constant,
-  flag,
-  group,
   integer,
   merge,
   message,
@@ -25,7 +23,6 @@ import { Epub } from "@storyteller/epub"
 import { scratchPath } from "@storyteller/fs"
 
 import packageJson from "../../package.json" with { type: "json" }
-import { align } from "../align/align.ts"
 import { ctcAlign } from "../align/ctc/align.ts"
 import { alignCommand, alignParser } from "../align/parse.ts"
 import { createLogger } from "../common/logging.ts"
@@ -44,9 +41,6 @@ import { processCommand, processParser } from "../process/parse.ts"
 import { processAudiobook } from "../process/processAudiobook.ts"
 import { snapshotCtcAlignment } from "../snapshot/ctc/snapshot.ts"
 import { snapshotCommand } from "../snapshot/parse.ts"
-import { snapshotAlignment } from "../snapshot/snapshot.ts"
-import { transcribeCommand, transcribeParser } from "../transcribe/parse.ts"
-import { transcribe } from "../transcribe/transcribe.ts"
 import { upgradeEpubCommand } from "../upgradeEpub/parse.ts"
 import { upgradeEpub } from "../upgradeEpub/upgradeEpub.ts"
 
@@ -63,31 +57,14 @@ const pipelineCommand = merge(
       option("--parallel-transcodes", integer()),
       1,
     ),
-    parallelTranscribes: withDefault(
-      option("--parallel-transcribes", integer()),
-      1,
-    ),
     output: option("--output", path({ type: "file", extensions: [".epub"] })),
   }),
   processParser,
-  or(
-    merge(
-      object({
-        ctc: flag("--ctc", {
-          description: message`Use CTC emissions instead of transcriptions for alignment`,
-        }),
-        emissions: optional(option("--emissions", path({ type: "directory" }))),
-      }),
-      emitParser,
-    ),
-    merge(
-      group("Transcription", transcribeParser),
-      object({
-        transcriptions: optional(
-          option("--transcriptions", path({ type: "directory" })),
-        ),
-      }),
-    ),
+  merge(
+    object({
+      emissions: optional(option("--emissions", path({ type: "directory" }))),
+    }),
+    emitParser,
   ),
   autoUpgradeParser,
   removeNcxParser,
@@ -99,7 +76,6 @@ const pipelineCommand = merge(
 
 const parser = or(
   processCommand,
-  transcribeCommand,
   emitCommand,
   upgradeEpubCommand,
   markupCommand,
@@ -128,7 +104,7 @@ producing EPUBs with Media Overlays.
 
 stalign can be called with no subcommand to run a full alignment pipeline
 on a set of input files, or run with one subcommend at a time (process,
-transcribe/emit, markup, align) to run individual alignment steps.
+emit, markup, align) to run individual alignment steps.
 
 Run stalign help [subcommand] to see arguments and examples for individual
 subcommands. The arguments listed below are for the top-level command, which
@@ -137,7 +113,7 @@ runs the entire alignment pipeline.
 `,
     examples: message`To run the CTC aligner on an input audiobook and ebook (the --emissions flag is just used for caching emissions output in the case of a re-run):
 
-stalign --ctc --audiobook ./peter-and-wendy/audiobook --epub "./peter-and-wendy/text/Peter and Wendy.epub" --emissions ./cache/peter-and-wendy/emissions --output "./peter-and-wendy/aligned/Peter and Wendy (readaloud).epub"
+stalign --audiobook ./peter-and-wendy/audiobook --epub "./peter-and-wendy/text/Peter and Wendy.epub" --emissions ./cache/peter-and-wendy/emissions --output "./peter-and-wendy/aligned/Peter and Wendy (readaloud).epub"
 
 To run just the emissions step on an Apple computer with MLX and the quartznet model:
 
@@ -149,7 +125,7 @@ stalign markup --granularity word --language en "./peter-and-wendy/text/Peter an
 
 To run just the align step on the output of the emissions and markup examples:
 
-stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/peter-and-wendy/markedup/Peter and Wendy (marked up).epub" --emissions ./cache/peter-and-wendy/emissions --output "./peter-and-wendy/aligned/Peter and Wendy (readaloud).epub"
+stalign align --audiobook ./peter-and-wendy/audiobook --epub "./cache/peter-and-wendy/markedup/Peter and Wendy (marked up).epub" --emissions ./cache/peter-and-wendy/emissions --output "./peter-and-wendy/aligned/Peter and Wendy (readaloud).epub"
 `,
   })
 
@@ -209,34 +185,13 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
 
   switch (parsed.action) {
     case "process": {
-      const timing = await processAudiobook(parsed.input, parsed.output, {
+      const { timing } = await processAudiobook(parsed.input, parsed.output, {
         encoding: { codec: parsed.codec, bitrate: parsed.bitrate },
-        maxLength: parsed.maxLength / 60,
         parallelism: parsed.parallelism,
         signal: controller.signal,
         logger,
         onProgress: updateProgressBar,
       })
-
-      if (parsed.time) {
-        timing.print("Process audiobook")
-      }
-
-      break
-    }
-
-    case "transcribe": {
-      const timing = await transcribe(
-        parsed.input,
-        parsed.output,
-        parsed.language ?? new Intl.Locale("en-US"),
-        {
-          ...parsed,
-          signal: controller.signal,
-          logger,
-          onProgress: updateProgressBar,
-        },
-      )
 
       if (parsed.time) {
         timing.print("Process audiobook")
@@ -297,52 +252,27 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
         await upgradeEpub(parsed.epub, input, { removeNcx: parsed.removeNcx })
       }
 
-      if ("ctc" in parsed) {
-        const timing = await ctcAlign(
-          input,
-          parsed.output,
-          parsed.emissions,
-          parsed.audiobook,
-          {
-            granularity: parsed.granularity,
-            textRef: parsed.textRef,
-            outFormat: parsed.outFormat,
-            primaryLocale: parsed.language,
-            reportsPath: parsed.reports,
-            logger,
-            onProgress: updateProgressBar,
-            gapSeconds: parsed.gapSeconds,
-            audioChapterSeconds: parsed.audioChapterSeconds,
-            dropUnread: parsed.dropUnread,
-          },
-        )
+      const timing = await ctcAlign(
+        input,
+        parsed.output,
+        parsed.emissions,
+        parsed.audiobook,
+        {
+          granularity: parsed.granularity,
+          textRef: parsed.textRef,
+          outFormat: parsed.outFormat,
+          primaryLocale: parsed.language,
+          reportsPath: parsed.reports,
+          logger,
+          onProgress: updateProgressBar,
+          gapSeconds: parsed.gapSeconds,
+          audioChapterSeconds: parsed.audioChapterSeconds,
+          dropUnread: parsed.dropUnread,
+        },
+      )
 
-        if (parsed.time) {
-          timing.print("Align EPUB and audiobook")
-        }
-      } else {
-        const timing = await align(
-          input,
-          parsed.output,
-          parsed.transcriptions,
-          parsed.audiobook,
-          {
-            granularity: parsed.granularity,
-            textRef: parsed.textRef,
-            outFormat: parsed.outFormat,
-            primaryLocale: parsed.language,
-            reportsPath: parsed.reports,
-            logger,
-            onProgress: updateProgressBar,
-            gapSeconds: parsed.gapSeconds,
-            audioChapterSeconds: parsed.audioChapterSeconds,
-            dropUnread: parsed.dropUnread,
-          },
-        )
-
-        if (parsed.time) {
-          timing.print("Align EPUB and audiobook")
-        }
+      if (parsed.time) {
+        timing.print("Align EPUB and audiobook")
       }
 
       break
@@ -368,7 +298,7 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
 
       epub.discardAndClose()
 
-      const skipProcessing = parsed.codec === "copy" && "ctc" in parsed
+      const skipProcessing = parsed.codec === "copy"
       const processedAudio = skipProcessing
         ? parsed.audiobook
         : (parsed.processedAudio ??
@@ -381,7 +311,7 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
           })
         }
 
-        const processTiming = await processAudiobook(
+        const { timing: processTiming } = await processAudiobook(
           parsed.audiobook,
           processedAudio,
           {
@@ -389,7 +319,6 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
               codec: parsed.codec,
               bitrate: parsed.bitrate,
             },
-            maxLength: parsed.maxLength / 60,
             parallelism: parsed.parallelTranscodes,
             signal: controller.signal,
             onProgress: updateProgressBar,
@@ -407,72 +336,35 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
         }
       }
 
-      logger.info("Transcribing...")
+      logger.info("Generating emissions...")
 
       startProgressBar()
 
-      let emissions!: string
-      let transcriptions!: string
-      if ("ctc" in parsed) {
-        emissions =
-          parsed.emissions ?? scratchPath(`stalign-emissions-${randomUUID()}`)
+      const emissions =
+        parsed.emissions ?? scratchPath(`stalign-emissions-${randomUUID()}`)
 
-        if (!parsed.emissions) {
-          stack.defer(() => {
-            rmSync(emissions, { recursive: true, force: true })
-          })
-        }
-
-        const transcribeTiming = await emit(processedAudio, emissions, {
-          ...parsed,
-          language: primaryLocale,
-          signal: controller.signal,
-          logger,
-          onProgress: updateProgressBar,
+      if (!parsed.emissions) {
+        stack.defer(() => {
+          rmSync(emissions, { recursive: true, force: true })
         })
+      }
 
-        resetProgressBar()
+      const emitTiming = await emit(processedAudio, emissions, {
+        ...parsed,
+        language: primaryLocale,
+        signal: controller.signal,
+        logger,
+        onProgress: updateProgressBar,
+      })
 
-        logger.info(
-          `Generating emissions for audiobook complete, emissions saved to ${emissions}.`,
-        )
+      resetProgressBar()
 
-        if (parsed.time) {
-          transcribeTiming.print()
-        }
-      } else {
-        transcriptions =
-          parsed.transcriptions ??
-          scratchPath(`stalign-transcriptions-${randomUUID()}`)
+      logger.info(
+        `Generating emissions for audiobook complete, emissions saved to ${emissions}.`,
+      )
 
-        if (!parsed.transcriptions) {
-          stack.defer(() => {
-            rmSync(transcriptions, { recursive: true, force: true })
-          })
-        }
-
-        const transcribeTiming = await transcribe(
-          processedAudio,
-          transcriptions,
-          primaryLocale,
-          {
-            ...parsed,
-            parallelism: parsed.parallelTranscribes,
-            signal: controller.signal,
-            logger,
-            onProgress: updateProgressBar,
-          },
-        )
-
-        resetProgressBar()
-
-        logger.info(
-          `Transcribing audiobook complete, transcriptions saved to ${transcriptions}.`,
-        )
-
-        if (parsed.time) {
-          transcribeTiming.print()
-        }
+      if (parsed.time) {
+        emitTiming.print()
       }
 
       const markedup =
@@ -514,75 +406,37 @@ stalign align --ctc --audiobook ./peter-and-wendy/audiobook --epub "./cache/pete
 
       startProgressBar()
 
-      if ("ctc" in parsed) {
-        const timing = await ctcAlign(
-          markedup,
-          parsed.output,
-          emissions,
-          processedAudio,
-          {
-            granularity: parsed.granularity,
-            textRef: parsed.textRef,
-            outFormat: parsed.outFormat,
-            primaryLocale: parsed.language,
-            reportsPath: parsed.reports,
-            logger,
-            onProgress: updateProgressBar,
-            gapSeconds: parsed.gapSeconds,
-            audioChapterSeconds: parsed.audioChapterSeconds,
-            dropUnread: parsed.dropUnread,
-          },
-        )
+      const timing = await ctcAlign(
+        markedup,
+        parsed.output,
+        emissions,
+        processedAudio,
+        {
+          granularity: parsed.granularity,
+          textRef: parsed.textRef,
+          outFormat: parsed.outFormat,
+          primaryLocale: parsed.language,
+          reportsPath: parsed.reports,
+          logger,
+          onProgress: updateProgressBar,
+          gapSeconds: parsed.gapSeconds,
+          audioChapterSeconds: parsed.audioChapterSeconds,
+          dropUnread: parsed.dropUnread,
+        },
+      )
 
-        resetProgressBar()
+      resetProgressBar()
 
-        logger.info(
-          `Alignment complete, aligned EPUB saved to ${parsed.output}`,
-        )
+      logger.info(`Alignment complete, aligned EPUB saved to ${parsed.output}`)
 
-        if (parsed.time) {
-          timing.print("Align EPUB and audiobook")
-        }
-      } else {
-        const alignTiming = await align(
-          markedup,
-          parsed.output,
-          transcriptions,
-          processedAudio,
-          {
-            granularity: parsed.granularity,
-            textRef: parsed.textRef,
-            outFormat: parsed.outFormat,
-            primaryLocale,
-            reportsPath: parsed.reports,
-            logger,
-            onProgress: updateProgressBar,
-          },
-        )
-
-        resetProgressBar()
-
-        logger.info(
-          `Alignment complete, aligned EPUB saved to ${parsed.output}`,
-        )
-
-        if (parsed.time) {
-          alignTiming.print()
-        }
+      if (parsed.time) {
+        timing.print("Align EPUB and audiobook")
       }
       break
     }
 
     case "snapshot": {
-      if ("ctc" in parsed) {
-        await snapshotCtcAlignment(parsed.epub, parsed.emissions, parsed.output)
-      } else {
-        await snapshotAlignment(
-          parsed.epub,
-          parsed.transcriptions,
-          parsed.output,
-        )
-      }
+      await snapshotCtcAlignment(parsed.epub, parsed.emissions, parsed.output)
     }
   }
 }

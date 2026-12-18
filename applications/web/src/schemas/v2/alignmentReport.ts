@@ -23,15 +23,9 @@ export const AlignmentReportJobSchemaV2 = z.object({
     description: "Wall clock time the job took, when it finished.",
   }),
   config: RunConfigSchema.pick({
-    aligner: true,
     ctcEngine: true,
     ctcModel: true,
-    transcriptionEngine: true,
-    whisperModel: true,
     language: true,
-    codec: true,
-    bitrate: true,
-    maxTrackLength: true,
   }).nullable(),
 })
 

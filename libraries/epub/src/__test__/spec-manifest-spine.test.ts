@@ -1,9 +1,13 @@
-import type { Element } from "@xmldom/xmldom"
 /**
  * EPUB 3.3 conformance: manifest and spine.
  *
  * Section references are to https://www.w3.org/TR/epub-33/
  */
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import type { Element } from "@xmldom/xmldom"
 import { describe, expect, it } from "vitest"
 
 import { Epub, MemoryAdapter, TmpFsAdapter } from "../index.tsx"
@@ -150,6 +154,33 @@ describe("5.6.1 The manifest element", () => {
 })
 
 describe("5.6.2 The item element", () => {
+  it("adds a file from disk without changing the source", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "epub-file-item-"))
+    const source = join(dir, "track one.mp3")
+    const contents = new Uint8Array([1, 2, 3, 4])
+    try {
+      await writeFile(source, contents)
+      const { path } = await createPublication(async (epub) => {
+        await epub.addManifestItem(
+          {
+            id: "audio",
+            href: "Audio/track%20one.mp3",
+            mediaType: "audio/mpeg",
+          },
+          { filepath: source },
+        )
+      })
+
+      using epub = await Epub.using(MemoryAdapter).from(path)
+      expect(Buffer.from(await epub.readItemContents("audio"))).toEqual(
+        Buffer.from(contents),
+      )
+      expect(Buffer.from(await readFile(source))).toEqual(Buffer.from(contents))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it("gives every item an id, an href and a media type", async () => {
     const { buffer } = await createPublication(async (epub) => {
       await epub.addManifestItem(
