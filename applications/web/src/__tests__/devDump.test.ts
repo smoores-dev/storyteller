@@ -1,15 +1,22 @@
 import assert from "node:assert"
-import { createReadStream } from "node:fs"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { createWriteStream } from "node:fs"
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
-import { createUnzip } from "node:zlib"
+import { dirname, join, relative } from "node:path"
+import { pipeline } from "node:stream/promises"
 
 import Database from "better-sqlite3"
-import { extract } from "tar-stream"
 import { afterEach, beforeEach, describe, it } from "vitest"
 
 import { getDefaultSuffix, getSafeFilepathSegment } from "@/assets/paths"
+import { extractZip } from "@/assets/zip"
 import { buildDevDump } from "@/devDump"
 import { type UUID } from "@/uuid"
 
@@ -36,11 +43,13 @@ function seedBook(ctx: TestDbContext, book: SeedBook) {
       .prepare(`insert into ebook (book_uuid, filepath) values (?, ?)`)
       .run(uuid, book.ebook)
   }
+
   if (book.audiobook) {
     ctx.sqlite
       .prepare(`insert into audiobook (book_uuid, filepath) values (?, ?)`)
       .run(uuid, book.audiobook)
   }
+
   if (book.readaloud) {
     ctx.sqlite
       .prepare(`insert into readaloud (book_uuid, filepath) values (?, ?)`)
@@ -55,40 +64,20 @@ async function writeSourceFile(path: string, contents: string) {
   await writeFile(path, contents)
 }
 
-async function extractTarball(path: string) {
-  const files = new Map<string, Buffer>()
-
-  await new Promise<void>((resolve, reject) => {
-    const extractor = extract()
-
-    extractor.on("entry", (header, stream, next) => {
-      if (header.type === "directory") {
-        stream.on("end", next)
-        stream.resume()
-        return
-      }
-      const chunks: Buffer[] = []
-      stream.on("data", (chunk: Buffer) => {
-        chunks.push(chunk)
-      })
-      stream.on("error", reject)
-      stream.on("end", () => {
-        files.set(header.name, Buffer.concat(chunks))
-        next()
-      })
-    })
-
-    extractor.on("error", reject)
-    extractor.on("finish", () => {
-      resolve()
-    })
-
-    createReadStream(path)
-      .on("error", reject)
-      .pipe(createUnzip())
-      .on("error", reject)
-      .pipe(extractor)
+async function readFiles(directory: string) {
+  const entries = await readdir(directory, {
+    recursive: true,
+    withFileTypes: true,
   })
+  const files = new Map<string, Buffer>()
+  for (const entry of entries) {
+    if (!entry.isFile()) {
+      continue
+    }
+
+    const path = join(entry.parentPath, entry.name)
+    files.set(relative(directory, path), await readFile(path))
+  }
 
   return files
 }
@@ -116,16 +105,17 @@ describe("devDump", () => {
     const snapshotPath = join(tempRoot, "snapshot.db")
     await ctx.sqlite.backup(snapshotPath)
 
-    const destPath = join(tempRoot, "dump.tar.gz")
-    await buildDevDump({
+    const { stream } = await buildDevDump({
       dbSnapshotPath: snapshotPath,
       bookCount,
-      destPath,
       assetsDir,
       imagesDir,
     })
+    const zipPath = join(tempRoot, "dump.zip")
+    await pipeline(stream, createWriteStream(zipPath))
+    await extractZip(zipPath, join(tempRoot, "extracted"))
 
-    return await extractTarball(destPath)
+    return await readFiles(join(tempRoot, "extracted"))
   }
 
   async function readDumpedDatabase(files: Map<string, Buffer>) {
@@ -322,7 +312,7 @@ describe("devDump", () => {
     }
   })
 
-  it("leaves books whose files are missing out of the tarball", async () => {
+  it("leaves books whose files are missing out of the zip", async () => {
     seedBook(ctx, {
       title: "Ghost Book",
       assetDir: getSafeFilepathSegment("Ghost Book"),

@@ -16862,7 +16862,6 @@ __metadata:
     "@types/qrcode": "npm:^1"
     "@types/react": "catalog:"
     "@types/react-dom": "npm:19.2.3"
-    "@types/tar-stream": "npm:^3.1.5"
     "@types/yauzl": "npm:^2.10.3"
     "@types/yazl": "catalog:"
     "@uppy/core": "npm:^4.4.6"
@@ -16915,7 +16914,6 @@ __metadata:
     sonner: "npm:^2.0.7"
     tailwind-merge: "catalog:"
     tailwindcss: "catalog:"
-    tar-stream: "npm:^2.2.0"
     tsx: "catalog:"
     tw-animate-css: "npm:^1.4.0"
     typescript: "catalog:"
@@ -16924,7 +16922,7 @@ __metadata:
     vaul-base: "npm:^1.0.0"
     vite: "catalog:"
     vitest: "catalog:"
-    yauzl: "npm:^3.2.0"
+    yauzl: "npm:^3.4.0"
     yazl: "catalog:"
     zod: "catalog:"
   languageName: unknown
@@ -19438,15 +19436,6 @@ __metadata:
   version: 2.0.6
   resolution: "@types/statuses@npm:2.0.6"
   checksum: 10c0/dd88c220b0e2c6315686289525fd61472d2204d2e4bef4941acfb76bda01d3066f749ac74782aab5b537a45314fcd7d6261eefa40b6ec872691f5803adaa608d
-  languageName: node
-  linkType: hard
-
-"@types/tar-stream@npm:^3.1.5":
-  version: 3.1.5
-  resolution: "@types/tar-stream@npm:3.1.5"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10c0/15fb31e5641892e8a9b85663879fdbe000bfd5d6fd91ce67fec98859bfea702d43e1cb9a0793e9b65006ddb86556248eab0672190abfa86910aabed67db93cf8
   languageName: node
   linkType: hard
 
@@ -22568,13 +22557,6 @@ __metadata:
   version: 1.0.0
   resolution: "buffer-crc32@npm:1.0.0"
   checksum: 10c0/8b86e161cee4bb48d5fa622cbae4c18f25e4857e5203b89e23de59e627ab26beb82d9d7999f2b8de02580165f61f83f997beaf02980cdf06affd175b651921ab
-  languageName: node
-  linkType: hard
-
-"buffer-crc32@npm:~0.2.3":
-  version: 0.2.13
-  resolution: "buffer-crc32@npm:0.2.13"
-  checksum: 10c0/cb0a8ddf5cf4f766466db63279e47761eb825693eeba6a5a95ee4ec8cb8f81ede70aa7f9d8aeec083e781d47154290eb5d4d26b3f7a465ec57fb9e7d59c47150
   languageName: node
   linkType: hard
 
@@ -41537,7 +41519,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar-stream@npm:^2.0.1, tar-stream@npm:^2.2.0":
+"tar-stream@npm:^2.0.1":
   version: 2.2.0
   resolution: "tar-stream@npm:2.2.0"
   dependencies:
@@ -44502,13 +44484,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yauzl@npm:^3.2.0":
-  version: 3.2.0
-  resolution: "yauzl@npm:3.2.0"
+"yauzl@npm:^3.4.0":
+  version: 3.4.0
+  resolution: "yauzl@npm:3.4.0"
   dependencies:
-    buffer-crc32: "npm:~0.2.3"
     pend: "npm:~1.2.0"
-  checksum: 10c0/7b40b3dc46b95761a2a764391d257a11f494d365875af73a1b48fe16d4bd103dd178612e60168d12a0e59a8ba4f6411a15a5e8871d5a5f78255d6cc1ce39ee62
+  checksum: 10c0/17a98c42c0065e8af429eb8a61f7a0e4562181ed54080366b838f34f741b6829f167f804787c86b7646bb042707f35871739f053de0548285e405a2eae4da025
   languageName: node
   linkType: hard
 

@@ -1469,15 +1469,13 @@
         "scheduleSaved": "Backup schedule saved",
         "scheduleSaveFailed": "Failed to save backup schedule",
         "developmentTitle": "Development",
-        "developmentDescription": "Download a tarball of the database, the most recently added books' files, and the images directory, for use with a development instance.",
+        "developmentDescription": "Download a zip of the database, the most recently added books' files, and the images directory, for use with a development instance.",
         "downloadDevDump": "Download development dump",
         "devDumpDialogTitle": "Download development dump",
-        "devDumpDialogDescription": "Untar the dump into a folder and point a development Storyteller instance's data directory at that folder. Books whose files aren't included will be marked missing on the startup scan.",
+        "devDumpDialogDescription": "Load the zip into a development checkout with yarn dev:snapshot followed by its path. Books whose files aren't included will be marked missing on the startup scan.",
         "devDumpBookCountLabel": "Number of books",
         "devDumpBookCountHint": "The dump's database always includes every book; this only limits which books' files are included.",
         "devDumpDownload": "Download",
-        "devDumpGenerating": "Generating…",
-        "devDumpFailed": "Failed to create the development dump",
         "cancel": "Cancel"
       }
     },

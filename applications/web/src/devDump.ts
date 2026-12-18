@@ -1,19 +1,13 @@
-import { createReadStream, createWriteStream } from "node:fs"
-import { readdir, rm, stat } from "node:fs/promises"
-import { basename, join, relative, sep } from "node:path"
-import { pipeline } from "node:stream/promises"
-import { createGzip } from "node:zlib"
+import { rm, stat } from "node:fs/promises"
+import { join, relative, sep } from "node:path"
 
 import Db from "better-sqlite3"
 import { type Kysely, sql } from "kysely"
-import { type Pack, pack } from "tar-stream"
-
-import { scratchPath } from "@storyteller/fs"
 
 import { pathBelongsTo } from "@/assets/library/paths"
 import { getDefaultSuffix, getSafeFilepathSegment } from "@/assets/paths"
+import { addDirectory, addFile, createZip, endZip } from "@/assets/zip"
 import { snapshotToTempFile, timestamp } from "@/backups"
-import { DATABASE_URL } from "@/database/connection"
 import { createKyselyDb } from "@/database/factory"
 import type { DB } from "@/database/schema"
 import { ASSETS_DIR, IMAGES_DIR } from "@/directories"
@@ -21,15 +15,11 @@ import { logger } from "@/logging"
 import { type UUID } from "@/uuid"
 import { getCurrentVersion } from "@/versions"
 
-export type DevDumpInfo = {
-  path: string
-  filename: string
-  size: number
+type DumpEntry = {
+  kind: "file" | "directory"
+  name: string
+  sourcePath: string
 }
-
-type DumpEntry =
-  | { kind: "file"; tarName: string; sourcePath: string }
-  | { kind: "directory"; tarName: string; sourcePath: string }
 
 type FormatTable = "ebook" | "audiobook" | "readaloud"
 
@@ -54,7 +44,7 @@ async function exist(path: string) {
   }
 }
 
-function assetsTarName(assetsDir: string, filepath: string) {
+function assetsZipName(assetsDir: string, filepath: string) {
   return `assets/${relative(assetsDir, filepath).split(sep).join("/")}`
 }
 
@@ -137,8 +127,13 @@ async function collectDumpContents(
     let reservedDir: string | null = null
 
     const reserveInternalDir = (): string => {
-      if (book.assetDir) return book.assetDir
-      if (reservedDir) return reservedDir
+      if (book.assetDir) {
+        return book.assetDir
+      }
+
+      if (reservedDir) {
+        return reservedDir
+      }
 
       const desired = getSafeFilepathSegment(book.title)
       reservedDir = claimedAssetDirs.has(desired)
@@ -157,16 +152,16 @@ async function collectDumpContents(
       filename?: string,
     ) => {
       const dir = reserveInternalDir()
-      const tarRelativePath = filename ? `${subdir}/${filename}` : subdir
+      const relativePath = filename ? `${subdir}/${filename}` : subdir
       entries.push({
         kind,
-        tarName: `assets/${dir}/${tarRelativePath}`,
+        name: `assets/${dir}/${relativePath}`,
         sourcePath,
       })
       internalizations.push({
         table,
         bookUuid: book.uuid,
-        filepath: join(assetsDir, dir, tarRelativePath),
+        filepath: join(assetsDir, dir, relativePath),
       })
     }
 
@@ -176,12 +171,14 @@ async function collectDumpContents(
       kind: "file" | "directory",
       subdir: string,
     ) => {
-      if (!filepath || !(await exist(filepath))) return
+      if (!filepath || !(await exist(filepath))) {
+        return
+      }
 
       if (pathBelongsTo(assetsDir, filepath)) {
         entries.push({
           kind,
-          tarName: assetsTarName(assetsDir, filepath),
+          name: assetsZipName(assetsDir, filepath),
           sourcePath: filepath,
         })
         return
@@ -218,7 +215,7 @@ async function collectDumpContents(
       if (await exist(sourcePath)) {
         entries.push({
           kind: "directory",
-          tarName: `assets/${bookDir}/${subdir}`,
+          name: `assets/${bookDir}/${subdir}`,
           sourcePath,
         })
       }
@@ -263,6 +260,7 @@ async function applyInternalizations(
     for (const { table, bookUuid, filepath } of internalizations) {
       await updateFilepath(trx, table, bookUuid, filepath)
     }
+
     for (const [uuid, assetDir] of assetDirUpdates) {
       await trx
         .updateTable("book")
@@ -271,106 +269,6 @@ async function applyInternalizations(
         .execute()
     }
   })
-}
-
-async function addFileEntry(
-  archive: Pack,
-  tarName: string,
-  sourcePath: string,
-) {
-  const stats = await stat(sourcePath)
-  if (!stats.isFile()) return
-
-  await new Promise<void>((resolve, reject) => {
-    const entry = archive.entry(
-      {
-        name: tarName,
-        size: stats.size,
-        mode: stats.mode & 0o777,
-        mtime: stats.mtime,
-      },
-      (error) => {
-        if (error) reject(error)
-        else resolve()
-      },
-    )
-    const source = createReadStream(sourcePath)
-    source.on("error", reject)
-    source.pipe(entry)
-  })
-}
-
-async function addDirectoryEntry(
-  archive: Pack,
-  tarName: string,
-  stats: { mode: number; mtime: Date },
-) {
-  await new Promise<void>((resolve, reject) => {
-    archive.entry(
-      {
-        name: tarName,
-        type: "directory",
-        mode: stats.mode & 0o777 || 0o755,
-        mtime: stats.mtime,
-      },
-      (error) => {
-        if (error) reject(error)
-        else resolve()
-      },
-    )
-  })
-}
-
-async function addDirectoryTree(
-  archive: Pack,
-  tarName: string,
-  sourcePath: string,
-) {
-  const stats = await stat(sourcePath)
-  if (!stats.isDirectory()) return
-
-  await addDirectoryEntry(archive, tarName, stats)
-
-  const children = await readdir(sourcePath, { withFileTypes: true })
-  for (const child of children) {
-    const childTarName = `${tarName}/${child.name}`
-    const childPath = join(sourcePath, child.name)
-    if (child.isDirectory()) {
-      await addDirectoryTree(archive, childTarName, childPath)
-    } else if (child.isFile()) {
-      await addFileEntry(archive, childTarName, childPath)
-    }
-  }
-}
-
-async function writeTarball(
-  destPath: string,
-  entries: DumpEntry[],
-): Promise<number> {
-  const archive = pack()
-  const gzip = createGzip()
-  const output = createWriteStream(destPath)
-  const done = pipeline(archive, gzip, output)
-  done.catch(() => {})
-
-  try {
-    for (const entry of entries) {
-      if (entry.kind === "file") {
-        await addFileEntry(archive, entry.tarName, entry.sourcePath)
-      } else {
-        await addDirectoryTree(archive, entry.tarName, entry.sourcePath)
-      }
-    }
-    archive.finalize()
-    await done
-  } catch (error) {
-    archive.destroy()
-    await rm(destPath, { force: true }).catch(() => {})
-    throw error
-  }
-
-  const { size } = await stat(destPath)
-  return size
 }
 
 async function collectAndApplyInternalizations(
@@ -392,66 +290,74 @@ async function collectAndApplyInternalizations(
 export async function buildDevDump({
   dbSnapshotPath,
   bookCount,
-  destPath,
   assetsDir = ASSETS_DIR,
   imagesDir = IMAGES_DIR,
 }: {
   dbSnapshotPath: string
   bookCount: number
-  destPath: string
   assetsDir?: string
   imagesDir?: string
-}): Promise<number> {
+}) {
   const contents = await collectAndApplyInternalizations(
     dbSnapshotPath,
     bookCount,
     assetsDir,
   )
 
-  const entries: DumpEntry[] = [
-    {
-      kind: "file",
-      tarName: basename(DATABASE_URL),
-      sourcePath: dbSnapshotPath,
-    },
-    ...contents.entries,
-  ]
+  const zipfile = createZip({
+    name: "dev-dump.json",
+    data: JSON.stringify(
+      {
+        storytellerVersion: getCurrentVersion(),
+        createdAt: new Date().toISOString(),
+        assetsDir,
+      },
+      null,
+      2,
+    ),
+  })
 
-  if (await exist(imagesDir)) {
-    entries.push({
-      kind: "directory",
-      tarName: "images",
-      sourcePath: imagesDir,
-    })
+  await addFile(zipfile, dbSnapshotPath, "storyteller.db")
+  for (const { kind, name, sourcePath } of contents.entries) {
+    if (kind === "file") {
+      await addFile(zipfile, sourcePath, name)
+    } else {
+      await addDirectory(zipfile, sourcePath, name)
+    }
   }
 
-  return await writeTarball(destPath, entries)
+  await addDirectory(zipfile, imagesDir, "images")
+
+  return endZip(zipfile)
 }
 
-export async function createDevDump(bookCount: number): Promise<DevDumpInfo> {
+export async function createDevDump(bookCount: number) {
+  logger.info({ msg: "Creating development dump", bookCount })
   const dbSnapshotPath = await snapshotToTempFile()
-  const tarballPath = scratchPath(
-    `storyteller-dev-dump-${process.pid}-${timestamp()}.tar.gz`,
-  )
+  const removeSnapshot = () => rm(dbSnapshotPath, { force: true })
 
   try {
-    const size = await buildDevDump({
-      dbSnapshotPath,
-      bookCount,
-      destPath: tarballPath,
+    const zip = await buildDevDump({ dbSnapshotPath, bookCount })
+    logger.info({ msg: "Sending development dump", size: zip.size })
+    zip.stream.once("error", (err) => {
+      logger.error({ msg: "Development dump failed while sending", err })
     })
-    logger.info(
-      `Created development dump (${bookCount} book${bookCount === 1 ? "" : "s"}): ${tarballPath}`,
-    )
+    zip.stream.once("close", () => {
+      if (zip.stream.readableEnded) {
+        logger.info({ msg: "Sent development dump" })
+      } else {
+        logger.warn({ msg: "Development dump was not fully sent" })
+      }
+
+      void removeSnapshot()
+    })
     return {
-      path: tarballPath,
-      filename: `storyteller-dev-dump-${getCurrentVersion()}-${timestamp()}.tar.gz`,
-      size,
+      ...zip,
+      filename: `storyteller-dev-dump-${getCurrentVersion()}-${timestamp()}.zip`,
     }
-  } catch (error) {
-    await rm(tarballPath, { force: true })
-    throw error
-  } finally {
-    await rm(dbSnapshotPath, { force: true })
+  } catch (err) {
+    logger.error({ msg: "Failed to create development dump", err })
+    await removeSnapshot()
+    throw err
   }
 }

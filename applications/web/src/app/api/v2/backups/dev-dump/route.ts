@@ -1,11 +1,7 @@
-import { createReadStream } from "node:fs"
-import { rm } from "node:fs/promises"
-import { Readable } from "node:stream"
-
-import contentDisposition from "content-disposition"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { zipResponse } from "@/assets/zip"
 import { withHasPermission } from "@/auth/auth"
 import { createDevDump } from "@/devDump"
 
@@ -16,8 +12,8 @@ const BodySchema = z.object({
 })
 
 export const POST = withHasPermission("settingsUpdate")(async (request) => {
-  const json = (await request.json().catch(() => null)) as unknown
-  const parsed = BodySchema.safeParse(json)
+  const form = await request.formData()
+  const parsed = BodySchema.safeParse(JSON.parse(form.get("json") as string))
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -26,30 +22,7 @@ export const POST = withHasPermission("settingsUpdate")(async (request) => {
     )
   }
 
-  let dump
-  try {
-    dump = await createDevDump(parsed.data.bookCount)
-  } catch (err) {
-    return NextResponse.json(
-      {
-        error: `Failed to create development dump: ${err instanceof Error ? err.message : String(err)}`,
-      },
-      { status: 500 },
-    )
-  }
+  const { filename, ...zip } = await createDevDump(parsed.data.bookCount)
 
-  const readStream = createReadStream(dump.path)
-  readStream.once("close", () => {
-    void rm(dump.path, { force: true })
-  })
-
-  return new Response(Readable.toWeb(readStream) as ReadableStream, {
-    headers: {
-      "Content-Type": "application/gzip",
-      "Content-Length": String(dump.size),
-      "Content-Disposition": contentDisposition(dump.filename, {
-        type: "attachment",
-      }),
-    },
-  })
+  return zipResponse(zip, filename)
 })

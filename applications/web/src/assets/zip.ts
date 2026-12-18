@@ -1,9 +1,12 @@
-import { readdir, stat } from "node:fs/promises"
-import { join, relative } from "node:path"
+import { createWriteStream } from "node:fs"
+import { mkdir, readdir, stat } from "node:fs/promises"
+import { dirname, join, relative, resolve, sep } from "node:path"
 import { type Readable } from "node:stream"
+import { pipeline } from "node:stream/promises"
 
 import { createReadableStreamFromReadable } from "@remix-run/node"
 import contentDisposition from "content-disposition"
+import { type Entry, open as openZip, type ZipFile as ZipReader } from "yauzl"
 import { ZipFile } from "yazl"
 
 // this needs to be first. if we add an epub first, Archive Util on Macos
@@ -66,7 +69,7 @@ export async function endZip(zipfile: ZipFile) {
       reject(error)
       stream.destroy(error)
     })
-    zipfile.end(undefined, resolve as () => void)
+    zipfile.end({ forceZip64Format: true, comment: "" }, resolve as () => void)
   })
 
   return { stream, size }
@@ -83,4 +86,69 @@ export function zipResponse(
       "Content-Disposition": contentDisposition(filename),
     },
   })
+}
+
+export function openZipFile(path: string): Promise<ZipReader> {
+  return new Promise((resolvePromise, reject) => {
+    openZip(path, { lazyEntries: true, autoClose: false }, (error, zipfile) => {
+      if (error) {
+        reject(error)
+      } else {
+        resolvePromise(zipfile)
+      }
+    })
+  })
+}
+
+export function readEntries(zipfile: ZipReader): Promise<Entry[]> {
+  return new Promise((resolvePromise, reject) => {
+    const entries: Entry[] = []
+    zipfile.on("entry", (entry: Entry) => {
+      entries.push(entry)
+      zipfile.readEntry()
+    })
+    zipfile.on("end", () => {
+      resolvePromise(entries)
+    })
+    zipfile.on("error", reject)
+    zipfile.readEntry()
+  })
+}
+
+function openEntryStream(zipfile: ZipReader, entry: Entry): Promise<Readable> {
+  return new Promise((resolvePromise, reject) => {
+    zipfile.openReadStream(entry, (error, readable) => {
+      if (error) {
+        reject(error)
+      } else {
+        resolvePromise(readable)
+      }
+    })
+  })
+}
+
+export async function extractZip(path: string, directory: string) {
+  const root = resolve(directory)
+  const zipfile = await openZipFile(path)
+  try {
+    const entries = await readEntries(zipfile)
+    for (const entry of entries) {
+      if (entry.fileName.endsWith("/")) {
+        continue
+      }
+
+      const target = resolve(root, entry.fileName)
+      if (!target.startsWith(root + sep)) {
+        continue
+      }
+
+      await mkdir(dirname(target), { recursive: true })
+      await pipeline(
+        await openEntryStream(zipfile, entry),
+        createWriteStream(target),
+      )
+    }
+  } finally {
+    zipfile.close()
+  }
 }

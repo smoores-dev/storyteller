@@ -28,6 +28,7 @@ import { Input } from "@storyteller/web-ui/input"
 import { Label } from "@storyteller/web-ui/label"
 import { Switch } from "@storyteller/web-ui/switch"
 
+import { usePostDownload } from "@/app/(v3)/v3/_/hooks/use-post-download"
 import {
   cronExpressionToMinutes,
   minutesToCronExpression,
@@ -321,43 +322,11 @@ function DevelopmentSection() {
   const [bookCount, setBookCount] = useState(
     String(DEFAULT_DEV_DUMP_BOOK_COUNT),
   )
-  const [isDownloading, setIsDownloading] = useState(false)
+  const postDownload = usePostDownload()
 
   const parsedBookCount = Number(bookCount)
   const isValidBookCount =
     Number.isInteger(parsedBookCount) && parsedBookCount >= 1
-
-  const handleDownload = useCallback(async () => {
-    if (!isValidBookCount) return
-
-    setIsDownloading(true)
-    try {
-      const response = await fetch("/api/v2/backups/dev-dump", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookCount: parsedBookCount }),
-      })
-      if (!response.ok) throw new Error(`Request failed: ${response.status}`)
-
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement("a")
-      anchor.href = url
-      anchor.download =
-        response.headers
-          .get("Content-Disposition")
-          ?.match(/filename="?([^";]+)"?/)?.[1] ?? "storyteller-dev-dump.tar.gz"
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      URL.revokeObjectURL(url)
-      setDialogOpen(false)
-    } catch {
-      toast.error(t("devDumpFailed"))
-    } finally {
-      setIsDownloading(false)
-    }
-  }, [isValidBookCount, parsedBookCount, t])
 
   return (
     <Card>
@@ -409,7 +378,6 @@ function DevelopmentSection() {
             <DialogFooter>
               <Button
                 variant="ghost"
-                disabled={isDownloading}
                 onClick={() => {
                   setDialogOpen(false)
                 }}
@@ -417,16 +385,20 @@ function DevelopmentSection() {
                 {t("cancel")}
               </Button>
               <Button
-                disabled={!isValidBookCount || isDownloading}
+                disabled={!isValidBookCount}
                 onClick={() => {
-                  void handleDownload()
+                  postDownload.download("/api/v2/backups/dev-dump", {
+                    bookCount: parsedBookCount,
+                  })
+                  setDialogOpen(false)
                 }}
               >
-                {isDownloading ? t("devDumpGenerating") : t("devDumpDownload")}
+                {t("devDumpDownload")}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        {postDownload.form}
       </CardContent>
     </Card>
   )

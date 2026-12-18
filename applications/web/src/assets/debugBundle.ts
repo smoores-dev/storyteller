@@ -1,10 +1,5 @@
-import { createWriteStream } from "node:fs"
 import { cp, mkdir, readFile, rm, stat } from "node:fs/promises"
-import { dirname, join, resolve, sep } from "node:path"
-import { type Readable } from "node:stream"
-import { pipeline } from "node:stream/promises"
-
-import { type Entry, open as openZip, type ZipFile as ZipReader } from "yauzl"
+import { dirname, join } from "node:path"
 
 import { audioTrackName } from "@storyteller/align/process"
 
@@ -18,7 +13,15 @@ import {
   getProcessedAudioFilepath,
   getTranscriptionsFilepath,
 } from "@/assets/paths"
-import { addDirectory, addFile, createZip, endZip } from "@/assets/zip"
+import {
+  addDirectory,
+  addFile,
+  createZip,
+  endZip,
+  extractZip,
+  openZipFile,
+  readEntries,
+} from "@/assets/zip"
 import { isAudioFile } from "@/audio"
 import {
   type AlignmentDecisions,
@@ -167,65 +170,12 @@ export async function createDebugBundle(book: BookWithRelations) {
   return endZip(zipfile)
 }
 
-function openZipFile(path: string): Promise<ZipReader> {
-  return new Promise((resolvePromise, reject) => {
-    openZip(path, { lazyEntries: true, autoClose: false }, (error, zipfile) => {
-      if (error) reject(error)
-      else resolvePromise(zipfile)
-    })
-  })
-}
-
-function readEntries(zipfile: ZipReader): Promise<Entry[]> {
-  return new Promise((resolvePromise, reject) => {
-    const entries: Entry[] = []
-    zipfile.on("entry", (entry: Entry) => {
-      entries.push(entry)
-      zipfile.readEntry()
-    })
-    zipfile.on("end", () => {
-      resolvePromise(entries)
-    })
-    zipfile.on("error", reject)
-    zipfile.readEntry()
-  })
-}
-
-function openEntryStream(zipfile: ZipReader, entry: Entry): Promise<Readable> {
-  return new Promise((resolvePromise, reject) => {
-    zipfile.openReadStream(entry, (error, readable) => {
-      if (error) reject(error)
-      else resolvePromise(readable)
-    })
-  })
-}
-
 export async function isDebugBundle(path: string): Promise<boolean> {
   const zipfile = await openZipFile(path).catch(() => null)
   if (!zipfile) return false
   try {
     const entries = await readEntries(zipfile)
     return entries.some((entry) => entry.fileName === BUNDLE_MANIFEST)
-  } finally {
-    zipfile.close()
-  }
-}
-
-async function extractZip(path: string, directory: string) {
-  const root = resolve(directory)
-  const zipfile = await openZipFile(path)
-  try {
-    const entries = await readEntries(zipfile)
-    for (const entry of entries) {
-      if (entry.fileName.endsWith("/")) continue
-      const target = resolve(root, entry.fileName)
-      if (!target.startsWith(root + sep)) continue
-      await mkdir(dirname(target), { recursive: true })
-      await pipeline(
-        await openEntryStream(zipfile, entry),
-        createWriteStream(target),
-      )
-    }
   } finally {
     zipfile.close()
   }

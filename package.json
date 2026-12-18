@@ -23,6 +23,7 @@
     "deps": "yarn install && npm rebuild --build-from-source sqlite3",
     "tauri:build": "yarn workspace @storyteller/tauri build",
     "dev:docs": "yarn workspace @storyteller/docs start",
+    "dev:snapshot": "yarn workspace @storyteller/web dev:snapshot",
     "dev:web": "yarn workspace @storyteller/web dev",
     "fix:format": "yarn oxfmt .",
     "fix:lint": "yarn oxlint --fix .",
