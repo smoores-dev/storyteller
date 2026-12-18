@@ -7,8 +7,9 @@ import {
   nextAuth,
   readSecretKey,
 } from "@/auth/auth"
-import { getUserByUsernameOrEmail } from "@/database/users"
+import { getUser } from "@/database/users"
 import { logger } from "@/logging"
+import { type UUID } from "@/uuid"
 
 const JWT_ALGORITHM = "HS256"
 
@@ -34,8 +35,10 @@ export const GET: ReturnType<typeof nextAuth.auth> = await (nextAuth.auth(
   async (request) => {
     if (request.auth) {
       const token = await createAccessToken(
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        { sub: request.auth.user.username! },
+        {
+          sub: request.auth.user.username ?? request.auth.user.email,
+          userId: request.auth.user.id,
+        },
         addMinutes(new Date(), 5),
       )
 
@@ -73,15 +76,15 @@ export async function POST(request: NextRequest) {
     return unauthorized
   }
 
-  const username = payload.sub
-  if (!username) {
-    logger.debug(`Short-lived token missing username`)
+  const userId = payload["userId"] as string | undefined
+  if (!userId) {
+    logger.debug(`Short-lived token missing user id`)
     return unauthorized
   }
 
-  const user = await getUserByUsernameOrEmail(username)
+  const user = await getUser(userId as UUID)
   if (!user) {
-    logger.debug(`Failed to get user for username: ${username}`)
+    logger.debug(`Failed to get user for id: ${userId}`)
     return unauthorized
   }
 

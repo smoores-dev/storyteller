@@ -151,9 +151,12 @@ function RunConfigForm({
     }
 
     try {
-      await processBook({ uuid: book.uuid, restart, config }).unwrap()
       if (saveAsDefaults) {
         await updateSettings(values).unwrap()
+      }
+
+      await processBook({ uuid: book.uuid, restart, config }).unwrap()
+      if (saveAsDefaults) {
         toast.success(t("toastSavedAndStarted"), { dismissible: true })
       } else {
         toast.success(t("toastStarted"), { dismissible: true })

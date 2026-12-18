@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { mkdir, open, readdir, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, join } from "node:path"
 
@@ -102,7 +103,11 @@ async function readAudioCoverFromReadaloudAudio(
   if (!firstAudioItem) return null
 
   const audio = await epub.readItemContents(firstAudioItem.id)
-  const tmpAudioPath = scratchPath("storyteller", firstAudioItem.href)
+  const extension = extname(firstAudioItem.href)
+  const tmpAudioPath = scratchPath(
+    "storyteller",
+    `${randomUUID()}${/^\.[a-z0-9]+$/i.test(extension) ? extension : ""}`,
+  )
 
   try {
     await mkdir(dirname(tmpAudioPath), { recursive: true })

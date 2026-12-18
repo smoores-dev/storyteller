@@ -70,6 +70,7 @@ import {
   branchProject,
   createWorkBranch,
   ensureFork,
+  isTrustedProject,
   readProject,
   rememberFork,
   writeProject,
@@ -181,6 +182,23 @@ export function Studio({
   const ws = workspace.data
   const writeTarget = ws ? writeProject(ws) : null
   const reading = ws ? readProject(ws, location, config) : null
+  const readingTrusted =
+    ws !== null && reading !== null && isTrustedProject(ws, reading)
+  const [openedUntrusted, setOpenedUntrusted] = useState(false)
+  const trusted = readingTrusted && !openedUntrusted
+
+  useEffect(() => {
+    if (reading === null) {
+      return
+    }
+
+    if (!readingTrusted) {
+      setOpenedUntrusted(true)
+    } else if (openedUntrusted) {
+      window.location.reload()
+    }
+  }, [reading, readingTrusted, openedUntrusted])
+
   const branchSource = ws ? branchProject(ws) : null
   const branches = useAsync(
     branchSource === null
@@ -537,6 +555,7 @@ export function Studio({
         config={config}
         adapter={adapter}
         location={location}
+        trusted={trusted}
         onNavigate={selectFile}
         loadFile={loadFileText}
         knownFiles={knownFiles}
@@ -545,7 +564,7 @@ export function Studio({
         className="min-h-0 flex-1 overflow-auto p-4"
       />
     ),
-    [config, adapter, location, selectFile, loadFileText, knownFiles],
+    [config, adapter, location, trusted, selectFile, loadFileText, knownFiles],
   )
 
   const startEditing = useCallback(
@@ -1820,6 +1839,7 @@ export function Studio({
                         config={config}
                         adapter={adapter}
                         location={location}
+                        trusted={trusted}
                         onNavigate={selectFile}
                         loadFile={loadFileText}
                         knownFiles={knownFiles}

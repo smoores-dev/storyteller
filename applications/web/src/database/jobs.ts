@@ -14,6 +14,7 @@ import type { RestartMode } from "@/work/distributor"
 import type { JobStats } from "@/work/jobStats"
 import {
   type RunConfig,
+  RunConfigSchema,
   type RunConfigSummary,
   summarizeRunConfig,
 } from "@/work/runConfig"
@@ -92,7 +93,13 @@ export async function createJob(job: NewJob): Promise<DisplayJob> {
       type: job.type,
       bookUuid: job.bookUuid,
       restart: job.restart || null,
-      config: job.config ? JSON.stringify(job.config) : null,
+      config: job.config
+        ? JSON.stringify(
+            job.type === "book_align"
+              ? RunConfigSchema.parse(job.config)
+              : job.config,
+          )
+        : null,
       position: job.position,
       status: "QUEUED",
     })

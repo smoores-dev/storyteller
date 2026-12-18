@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { cp, link, lstat, mkdir, readdir, rm, stat } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 
 import { reflinkFile } from "@reflink/reflink"
 
@@ -681,9 +681,18 @@ export async function deleteOriginals(book: BookWithRelations) {
  */
 export async function deleteAssets(book: BookWithRelations) {
   const bookDir = getInternalBookDirectory(book)
-  suppressPrefix(bookDir)
-  await rm(bookDir, { recursive: true, force: true })
-  releasePrefixAfterSettle(bookDir)
+  if (
+    pathBelongsTo(ASSETS_DIR, bookDir) &&
+    resolve(bookDir) !== resolve(ASSETS_DIR)
+  ) {
+    suppressPrefix(bookDir)
+    await rm(bookDir, { recursive: true, force: true })
+    releasePrefixAfterSettle(bookDir)
+  } else {
+    logger.error(
+      `Not deleting ${bookDir} for book ${book.uuid} because it is not a folder inside ${ASSETS_DIR}`,
+    )
+  }
 
   if (
     book.readaloud?.filepath &&
@@ -699,7 +708,12 @@ export async function deleteAssets(book: BookWithRelations) {
     await rm(book.ebook.filepath, { force: true })
     releasePrefixAfterSettle(book.ebook.filepath)
   }
-  if (book.audiobook && pathBelongsTo(ASSETS_DIR, book.audiobook.filepath)) {
+
+  if (
+    book.audiobook &&
+    pathBelongsTo(ASSETS_DIR, book.audiobook.filepath) &&
+    resolve(book.audiobook.filepath) !== resolve(ASSETS_DIR)
+  ) {
     suppressPrefix(book.audiobook.filepath)
     await rm(book.audiobook.filepath, { recursive: true, force: true })
     releasePrefixAfterSettle(book.audiobook.filepath)

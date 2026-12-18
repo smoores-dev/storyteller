@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { type InviteAccept } from "@/apiModels"
 import { createUserToken, hashPassword, withHasPermission } from "@/auth/auth"
 import {
+  IdentifierTakenError,
   type UserPermissionSet,
   acceptInvite,
   createCredentialsAccount,
@@ -67,14 +68,22 @@ export async function POST(request: NextRequest) {
 
   const hashedPassword = await hashPassword(invite.password)
 
-  await acceptInvite(invite.email, invite.inviteKey)
+  try {
+    await createCredentialsAccount(
+      invite.username,
+      invite.name,
+      invite.email,
+      hashedPassword,
+    )
+  } catch (e) {
+    if (e instanceof IdentifierTakenError) {
+      return NextResponse.json({ message: e.message }, { status: 409 })
+    }
 
-  await createCredentialsAccount(
-    invite.username,
-    invite.name,
-    invite.email,
-    hashedPassword,
-  )
+    throw e
+  }
+
+  await acceptInvite(invite.email, invite.inviteKey)
 
   const token = await createUserToken(invite.username, invite.password)
   return NextResponse.json(token)

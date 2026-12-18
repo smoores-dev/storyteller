@@ -99,6 +99,22 @@ export function readProject(
   return writeProject(workspace) ?? workspace.upstream
 }
 
+export function isTrustedProject(
+  workspace: Workspace,
+  project: GitLabProject,
+): boolean {
+  if (project.id === workspace.upstream.id) {
+    return true
+  }
+
+  return (
+    workspace.user !== null &&
+    project.forked_from_project?.id === workspace.upstream.id &&
+    project.namespace.kind === "user" &&
+    project.namespace.path === workspace.user.username
+  )
+}
+
 export async function ensureFork(
   client: GitLabClient,
   workspace: Workspace,

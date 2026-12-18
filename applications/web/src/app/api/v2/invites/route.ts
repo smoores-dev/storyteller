@@ -4,7 +4,7 @@ import { NextResponse } from "next/server"
 
 import { type InviteRequest } from "@/apiModels"
 import { withHasPermission } from "@/auth/auth"
-import { createUser, getInvites } from "@/database/users"
+import { IdentifierTakenError, createUser, getInvites } from "@/database/users"
 import { sendInvite } from "@/invites"
 import { logger } from "@/logging"
 
@@ -21,7 +21,15 @@ export const POST = withHasPermission("userCreate")(async (request) => {
 
   const key = randomBytes(6).toString("hex")
 
-  await createUser(email, key, permissions)
+  try {
+    await createUser(email, key, permissions)
+  } catch (e) {
+    if (e instanceof IdentifierTakenError) {
+      return NextResponse.json({ message: e.message }, { status: 409 })
+    }
+
+    throw e
+  }
 
   try {
     await sendInvite(email, key)

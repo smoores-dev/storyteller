@@ -4,8 +4,10 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
 import { hashPassword } from "@/auth/auth"
-import { updateUserByEmail } from "@/database/users"
+import { deleteUserSessions, updateUserByEmail } from "@/database/users"
+import { logger } from "@/logging"
 import { consumePasswordResetToken } from "@/passwordReset"
+import { requestClient } from "@/requestClient"
 
 import {
   ResetPasswordForm,
@@ -30,14 +32,28 @@ export default async function ResetPasswordPage(props: {
     const { password } = data
     if (!password) return
 
-    const basePath =
-      (await headers()).get("x-v3-rewritten") === "1" ? "" : "/v3"
+    const reqHeaders = await headers()
+    const basePath = reqHeaders.get("x-v3-rewritten") === "1" ? "" : "/v3"
+    const client = requestClient(reqHeaders)
 
     const result = await consumePasswordResetToken(token)
-    if (!result) redirect(`${basePath}/login?error=reset-invalid`)
+    if (!result) {
+      logger.info({
+        msg: "Password reset link was invalid or expired",
+        ...client,
+      })
+      redirect(`${basePath}/login?error=reset-invalid`)
+    }
 
     const hashedPassword = await hashPassword(password)
-    await updateUserByEmail(result.email, { hashedPassword })
+    const userId = await updateUserByEmail(result.email, { hashedPassword })
+    await deleteUserSessions(userId)
+
+    logger.info({
+      msg: "Password reset completed, all sessions signed out",
+      userId,
+      ...client,
+    })
 
     redirect(`${basePath}/login?reset=success`)
   }

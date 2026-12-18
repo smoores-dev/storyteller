@@ -22,7 +22,13 @@ import { type UUID } from "@/uuid"
 
 import { type DB } from "./schema"
 import { getDefaultStatus } from "./statuses"
-import { getUser, getUserByAccount, getUserByUsernameOrEmail } from "./users"
+import {
+  IdentifierTakenError,
+  getUser,
+  getUserByAccount,
+  getUserByUsernameOrEmail,
+  isIdentifierTaken,
+} from "./users"
 
 const NO_PERMISSIONS = {
   bookRead: false,
@@ -66,6 +72,7 @@ function computePermissions(
 export function KyselyAdapter(
   db: Kysely<DB>,
   providerGroupPermissions?: Map<string, Record<string, string[]>>,
+  allowedRegistrationProviders?: Set<string>,
 ): Adapter {
   return {
     async createUser(user) {
@@ -74,11 +81,24 @@ export function KyselyAdapter(
         groups?: string[]
         providerId?: string
       }
-      const groupPermissions = providerId
-        ? providerGroupPermissions?.get(providerId)
-        : undefined
+      if (!providerId || !allowedRegistrationProviders?.has(providerId)) {
+        throw new Error(
+          "Registration is not allowed with this sign-in provider",
+        )
+      }
+
+      const groupPermissions = providerGroupPermissions?.get(providerId)
       const permissions = computePermissions(groups, groupPermissions)
       const userId = await db.transaction().execute(async (tr) => {
+        if (await isIdentifierTaken(user.email, null, tr)) {
+          throw new IdentifierTakenError("email")
+        }
+
+        const availableUsername =
+          username && !(await isIdentifierTaken(username, null, tr))
+            ? username.toLowerCase()
+            : null
+
         const { uuid: permUuid } = await tr
           .insertInto("userPermission")
           .values(permissions)
@@ -88,7 +108,7 @@ export function KyselyAdapter(
           .insertInto("user")
           .values({
             email: user.email,
-            username,
+            username: availableUsername,
             name: user.name,
             emailVerified: user.emailVerified,
             userPermissionUuid: permUuid,
@@ -121,7 +141,8 @@ export function KyselyAdapter(
       return getUser(id as UUID)
     },
     async getUserByEmail(email) {
-      return getUserByUsernameOrEmail(email)
+      const user = await getUserByUsernameOrEmail(email)
+      return user?.email === email.toLowerCase() ? user : null
     },
     async getUserByAccount({ providerAccountId, provider }) {
       return getUserByAccount(providerAccountId, provider)

@@ -49,7 +49,9 @@ export function AcceptInviteForm({
 }: React.ComponentProps<"div"> & {
   invite: Invite
   providers: PublicProvider[]
-  credentialsAction: (data: AcceptInviteFormData) => Promise<void>
+  credentialsAction: (
+    data: AcceptInviteFormData,
+  ) => Promise<{ error: "usernameTaken" } | undefined>
   oauthAction: (providerId: string) => Promise<void>
 }) {
   const t = useTranslation("AcceptInvitePage")
@@ -58,6 +60,7 @@ export function AcceptInviteForm({
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<AcceptInviteFormData>({
     resolver: zodResolver(acceptInviteSchema),
@@ -69,7 +72,11 @@ export function AcceptInviteForm({
   async function onSubmit(data: AcceptInviteFormData) {
     try {
       setIsLoading(true)
-      await credentialsAction(data)
+      const result = await credentialsAction(data)
+      if (result?.error === "usernameTaken") {
+        setIsLoading(false)
+        setError("username", { message: t("usernameTaken") })
+      }
     } catch (e) {
       setIsLoading(false)
       dispatch(api.util.invalidateTags(["CurrentUser"]))

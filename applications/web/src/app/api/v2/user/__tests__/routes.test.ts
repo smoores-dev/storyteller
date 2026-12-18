@@ -166,6 +166,79 @@ describe("PUT /api/v2/user", () => {
     expect(user.hashedPassword).toMatch(/^\$argon2/)
   })
 
+  it("refuses another user's username in any case", async () => {
+    const response = await updateProfile(
+      call("PUT", sessionToken, { username: "OTHER" }),
+      params({}),
+    )
+
+    expect(response?.status).toBe(409)
+    expect(await response?.json()).toMatchObject({ field: "username" })
+  })
+
+  it("refuses another user's email as a username", async () => {
+    const response = await updateProfile(
+      call("PUT", sessionToken, { username: "other@example.com" }),
+      params({}),
+    )
+
+    expect(response?.status).toBe(409)
+    const user = await ctx.db
+      .selectFrom("user")
+      .select("username")
+      .where("id", "=", userId)
+      .executeTakeFirstOrThrow()
+    expect(user.username).toBe("reader")
+  })
+
+  it("refuses another user's username as an email", async () => {
+    await insertUser("boss@example.com")
+
+    const response = await updateProfile(
+      call("PUT", sessionToken, { email: "boss@example.com" }),
+      params({}),
+    )
+
+    expect(response?.status).toBe(409)
+    expect(await response?.json()).toMatchObject({ field: "email" })
+  })
+
+  it("keeps the user's own username and email", async () => {
+    const response = await updateProfile(
+      call("PUT", sessionToken, {
+        username: "Reader",
+        email: "reader@example.com",
+      }),
+      params({}),
+    )
+
+    expect(response?.status).toBe(200)
+  })
+
+  it("signs out other sessions when the password changes", async () => {
+    const otherSession = randomUUID()
+    await ctx.db
+      .insertInto("session")
+      .values({
+        userId,
+        sessionToken: otherSession,
+        expires: new Date(Date.now() + 60_000),
+      })
+      .execute()
+
+    await updateProfile(
+      call("PUT", sessionToken, { password: "hunter2" }),
+      params({}),
+    )
+
+    const sessions = await ctx.db
+      .selectFrom("session")
+      .select("sessionToken")
+      .where("userId", "=", userId)
+      .execute()
+    expect(sessions.map((s) => s.sessionToken)).toEqual([sessionToken])
+  })
+
   it("refuses API tokens", async () => {
     const token = await createApiToken(userId, "Script", null)
 

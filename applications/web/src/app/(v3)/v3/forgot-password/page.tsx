@@ -6,6 +6,7 @@ import { redirect } from "next/navigation"
 import { getSettings } from "@/database/settings"
 import { env } from "@/env"
 import { requestPasswordReset } from "@/passwordReset"
+import { requestClient } from "@/requestClient"
 
 import {
   ForgotPasswordForm,
@@ -41,7 +42,7 @@ export default async function ForgotPasswordPage() {
       return
     }
 
-    await requestPasswordReset(usernameOrEmail)
+    await requestPasswordReset(usernameOrEmail, requestClient(await headers()))
   }
 
   return (

@@ -6,7 +6,7 @@ import {
   releasePrefixAfterSettle,
   suppressPrefix,
 } from "@/assets/library/scanner/write-intent"
-import { getInternalBookDirectory } from "@/assets/paths"
+import { getChildPath, getInternalBookDirectory } from "@/assets/paths"
 import { db } from "@/database/connection"
 import { getUnreferencedImages } from "@/database/images"
 import { getSettings } from "@/database/settings"
@@ -164,8 +164,10 @@ async function inspectOrphan(
   name: string,
   isClaimed: (folder: string) => boolean,
 ): Promise<OrphanFolder | null> {
-  const path = join(ASSETS_DIR, name)
-  if (name.startsWith(".") || isClaimed(path)) return null
+  const path = getChildPath(ASSETS_DIR, name)
+  if (!path || name.startsWith(".") || isClaimed(path)) {
+    return null
+  }
 
   const children = await readdir(path).catch(() => null)
   if (!children?.every((child) => BOOK_FOLDER_LAYOUT.has(child))) return null

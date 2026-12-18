@@ -20,7 +20,7 @@ import {
 import { getBook } from "@/database/books"
 import { addIgnoreRule } from "@/database/importRules"
 import { createJob } from "@/database/jobs"
-import { getSettings } from "@/database/settings"
+import { getSettings, updateSettings } from "@/database/settings"
 import { type UUID } from "@/uuid"
 import { getCurrentVersion } from "@/versions"
 import { buildRunConfig } from "@/work/runConfig"
@@ -39,6 +39,11 @@ describe("createDebugBundleManifest", () => {
       ctcServerUrl: "https://ctc.example.com",
     })
     const [bookUuid] = seedBooks(ctx, [{ title: "Book" }]) as UUID[]
+    await updateSettings({
+      ...(await getSettings()),
+      ctcServerApiKey: "secret-key",
+    })
+    assert.strictEqual((await getSettings()).ctcServerApiKey, "secret-key")
 
     const job = await createJob({
       type: "book_align",
@@ -48,7 +53,6 @@ describe("createDebugBundleManifest", () => {
       config: buildRunConfig(await getSettings(), "de", {
         ctcModel: "quartznet15x5",
         ctcServerUrl: "https://ctc.example.com",
-        ctcServerApiKey: "secret-key",
       }),
     })
     await createAlignmentReport({

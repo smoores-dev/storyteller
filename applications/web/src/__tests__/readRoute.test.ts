@@ -103,6 +103,18 @@ describe("book read route", () => {
     assert.deepStrictEqual(calls.assetPaths, ["OEBPS/style.css"])
   })
 
+  it("sandboxes what it serves so book scripts can't run in the app", async () => {
+    const response = await get("OEBPS/style.css", ["OEBPS", "style.css"])
+    assert.strictEqual(
+      response.headers.get("Content-Security-Policy"),
+      "sandbox",
+    )
+    assert.strictEqual(
+      response.headers.get("X-Content-Type-Options"),
+      "nosniff",
+    )
+  })
+
   it("rejects segments that would leave the book", async () => {
     for (const path of [
       ["..", "..", "x.css"],

@@ -1,14 +1,18 @@
 import assert from "node:assert"
 
-import { describe, it } from "vitest"
+import { describe, it, vi } from "vitest"
 
 import { setupTestDb } from "@/__tests__/harness/testDb"
 import { createAdminUser } from "@/database/users"
+import { logger } from "@/logging"
 import {
   consumePasswordResetToken,
   createPasswordResetToken,
   requestPasswordReset,
 } from "@/passwordReset"
+import { requestClient } from "@/requestClient"
+
+const client = requestClient(new Headers())
 
 describe("password reset tokens", () => {
   it("returns the email for a valid token and consumes it (single use)", async () => {
@@ -100,7 +104,7 @@ describe("requestPasswordReset", () => {
     using _db = setupTestDb()
     await createAdminUser("alice", "Alice", "alice@example.com", "hashed")
 
-    await requestPasswordReset("alice@example.com")
+    await requestPasswordReset("alice@example.com", client)
 
     const rows = await _db.db
       .selectFrom("verificationToken")
@@ -114,7 +118,7 @@ describe("requestPasswordReset", () => {
     using _db = setupTestDb()
     await createAdminUser("alice", "Alice", "alice@example.com", "hashed")
 
-    await requestPasswordReset("alice")
+    await requestPasswordReset("alice", client)
 
     const rows = await _db.db
       .selectFrom("verificationToken")
@@ -128,7 +132,7 @@ describe("requestPasswordReset", () => {
     using _db = setupTestDb()
     await createAdminUser("alice", "Alice", "alice@example.com", "hashed")
 
-    await requestPasswordReset("nobody@example.com")
+    await requestPasswordReset("nobody@example.com", client)
 
     const rows = await _db.db
       .selectFrom("verificationToken")
@@ -141,8 +145,8 @@ describe("requestPasswordReset", () => {
     using _db = setupTestDb()
     await createAdminUser("alice", "Alice", "alice@example.com", "hashed")
 
-    await requestPasswordReset("alice@example.com")
-    await requestPasswordReset("alice@example.com")
+    await requestPasswordReset("alice@example.com", client)
+    await requestPasswordReset("alice@example.com", client)
 
     const rows = await _db.db
       .selectFrom("verificationToken")
@@ -150,5 +154,36 @@ describe("requestPasswordReset", () => {
       .where("identifier", "=", "password-reset:alice@example.com")
       .execute()
     assert.strictEqual(rows.length, 1)
+  })
+
+  it("logs who asked for the reset", async () => {
+    using _db = setupTestDb()
+    await createAdminUser("alice", "Alice", "alice@example.com", "hashed")
+    const info = vi.spyOn(logger, "info")
+
+    await requestPasswordReset(
+      "alice",
+      requestClient(
+        new Headers({
+          "x-forwarded-for": "203.0.113.7",
+          "user-agent": "curl/8.7.1",
+        }),
+      ),
+    )
+
+    assert.ok(
+      info.mock.calls.some(
+        ([entry]) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          "msg" in entry &&
+          entry.msg === "Password reset requested, sending reset email" &&
+          "forwardedFor" in entry &&
+          entry.forwardedFor === "203.0.113.7" &&
+          "userAgent" in entry &&
+          entry.userAgent === "curl/8.7.1",
+      ),
+    )
+    info.mockRestore()
   })
 })

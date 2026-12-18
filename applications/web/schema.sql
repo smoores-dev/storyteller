@@ -1756,3 +1756,4 @@ WHERE
   uuid = OLD.uuid;
 
 END;
+CREATE UNIQUE INDEX idx_user_username_lower ON "user" (lower(username));

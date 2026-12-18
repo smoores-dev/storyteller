@@ -1,20 +1,20 @@
-import { join } from "node:path"
-
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { scan } from "@/assets/library/scanner/scan"
 import { type Candidate } from "@/assets/library/scanner/types"
+import { getChildPath } from "@/assets/paths"
 import { withHasPermission } from "@/auth/auth"
 import { UPLOADS_DIR } from "@/directories"
 import { logger } from "@/logging"
+import { uuidv4 } from "@/schemas/uuid"
 import { type UUID } from "@/uuid"
 import { getUploadAudioImportStrategy } from "@/work/transcodeConfig"
 
 export const dynamic = "force-dynamic"
 
 const BodySchema = z.object({
-  bookUuid: z.string().min(1),
+  bookUuid: uuidv4,
   collectionUuid: z.string().min(1).optional(),
 })
 
@@ -31,9 +31,15 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
     )
   }
 
-  const bookUuid = parsed.data.bookUuid as UUID
+  const bookUuid = parsed.data.bookUuid
   const collectionUuid = parsed.data.collectionUuid as UUID | undefined
-  const uuidDir = join(UPLOADS_DIR, bookUuid)
+  const uuidDir = getChildPath(UPLOADS_DIR, bookUuid)
+  if (!uuidDir) {
+    return NextResponse.json(
+      { message: "Invalid upload folder" },
+      { status: 400 },
+    )
+  }
 
   const candidate: Candidate = {
     folder: uuidDir,

@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server"
 
-import { hashPassword, withHasPermission } from "@/auth/auth"
 import {
+  extractTokenFromHeader,
+  hashPassword,
+  withHasPermission,
+} from "@/auth/auth"
+import {
+  IdentifierTakenError,
   ProfileUpdateSchema,
   type UserPermissionSet,
+  deleteUserSessions,
   getUser,
   updateUser,
 } from "@/database/users"
@@ -63,10 +69,29 @@ export const PUT = withHasPermission("manageSelf", { sessionOnly: true })(
     const user = request.auth.user
     const { password, ...profile } = parsed.data
 
-    await updateUser(user.id, {
-      ...profile,
-      ...(password && { hashedPassword: await hashPassword(password) }),
-    })
+    try {
+      await updateUser(user.id, {
+        ...profile,
+        ...(password && { hashedPassword: await hashPassword(password) }),
+      })
+    } catch (e) {
+      if (e instanceof IdentifierTakenError) {
+        return NextResponse.json(
+          { error: e.message, field: e.field },
+          { status: 409 },
+        )
+      }
+
+      throw e
+    }
+
+    if (password) {
+      await deleteUserSessions(
+        user.id,
+        request.cookies.get("st_token")?.value ??
+          extractTokenFromHeader(request.headers),
+      )
+    }
 
     const updated = await getUser(user.id)
 

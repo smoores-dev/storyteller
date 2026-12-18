@@ -45,6 +45,16 @@ export interface RemoteEmissions {
   timing: RemoteEmissionResult["timing"]
 }
 
+export class EmissionServerError extends Error {
+  status: number | null
+
+  constructor(message: string, status: number | null, options?: ErrorOptions) {
+    super(message, options)
+    this.name = "EmissionServerError"
+    this.status = status
+  }
+}
+
 const DEFAULT_TIMEOUT = 60 * 60 * 1000
 
 const WAIT_SECONDS = 25
@@ -78,21 +88,25 @@ async function request(
       error instanceof Error && error.cause instanceof Error
         ? error.cause
         : error
-    throw new Error(
+    throw new EmissionServerError(
       `Could not reach the emission server at ${server.url}: ${cause instanceof Error ? cause.message : String(cause)}`,
+      null,
       { cause: error },
     )
   })
   if (response.ok || accept?.includes(response.status)) {
     return response
   }
+
   if (response.status === 401) {
-    throw new Error(
+    throw new EmissionServerError(
       server.apiKey
         ? `The emission server at ${server.url} rejected the API key`
         : `The emission server at ${server.url} needs an API key`,
+      401,
     )
   }
+
   const text = await response.text()
   let message = text
   try {
@@ -100,8 +114,10 @@ async function request(
   } catch {
     message = text
   }
-  throw new Error(
+
+  throw new EmissionServerError(
     `The emission server at ${server.url} answered ${response.status}: ${message}`,
+    response.status,
   )
 }
 

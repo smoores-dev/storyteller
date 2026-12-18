@@ -117,7 +117,15 @@ export async function createConfig(
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       .map((p) => [customProviderId(p.name), p.groupPermissions!]),
   )
-  const adapter = KyselyAdapter(db, providerGroupPermissions)
+  const adapter = KyselyAdapter(
+    db,
+    providerGroupPermissions,
+    allowedRegistrationProviders,
+  )
+  const inviteKey = request?.nextUrl.pathname.includes("/auth/callback")
+    ? (await cookies()).get("st_invite")?.value
+    : undefined
+  const invite = inviteKey ? await getInvite(inviteKey) : undefined
 
   const additionalProviders = settings.authProviders.map((provider) => {
     if (provider.kind === "built-in") {
@@ -222,16 +230,36 @@ export async function createConfig(
             userId: user.id!,
             expires: sessionExpiry,
           })
+          return true
         }
-        // Block new user registration from providers that don't allow it
-        if (account?.provider) {
-          const isNewUser = !user.id
-          if (
-            isNewUser &&
-            !allowedRegistrationProviders.has(account.provider)
-          ) {
-            return false
+
+        if (account) {
+          if (invite) {
+            if (user.email?.toLowerCase() !== invite.email.toLowerCase()) {
+              return false
+            }
+          } else {
+            const sessionToken = request?.cookies.get("st_token")?.value
+            const signedIn = sessionToken
+              ? await adapter.getSessionAndUser?.(sessionToken)
+              : null
+            const existingUser =
+              (await adapter.getUserByAccount?.({
+                provider: account.provider,
+                providerAccountId: account.providerAccountId,
+              })) ??
+              (user.email ? await adapter.getUserByEmail?.(user.email) : null)
+            const isNewUser =
+              !existingUser &&
+              !(signedIn && signedIn.session.expires.valueOf() > Date.now())
+            if (
+              isNewUser &&
+              !allowedRegistrationProviders.has(account.provider)
+            ) {
+              return false
+            }
           }
+
           // Check group membership if group permissions are configured
           const groupPerms = providerGroupPermissions.get(account.provider)
           if (groupPerms) {
@@ -250,7 +278,18 @@ export async function createConfig(
               return "/auth/denied"
             }
           }
+
+          if (invite) {
+            await acceptInvite(invite.email, invite.inviteKey)
+            await updateUserByEmail(invite.email, {
+              username: invite.email,
+              name: "",
+            })
+            const cookieJar = await cookies()
+            cookieJar.delete("st_invite")
+          }
         }
+
         return true
       },
     },
@@ -258,21 +297,9 @@ export async function createConfig(
     trustHost: true,
   }
 
-  if (!request?.nextUrl.pathname.includes("/auth/callback")) {
+  if (!invite) {
     return config
   }
-
-  const cookieJar = await cookies()
-  const inviteKeyCookie = cookieJar.get("st_invite")
-
-  if (!inviteKeyCookie) return config
-
-  const invite = await getInvite(inviteKeyCookie.value)
-  if (!invite) return config
-
-  await acceptInvite(invite.email, invite.inviteKey)
-
-  await updateUserByEmail(invite.email, { username: invite.email, name: "" })
 
   return {
     ...config,

@@ -305,6 +305,10 @@ export async function createUser(
   permissions: UserPermissionSet,
 ) {
   await db.transaction().execute(async (tr) => {
+    if (await isIdentifierTaken(email, null, tr)) {
+      throw new IdentifierTakenError("email")
+    }
+
     const { uuid } = await tr
       .insertInto("userPermission")
       .values(permissions)
@@ -341,13 +345,64 @@ export async function createUser(
   })
 }
 
+export class IdentifierTakenError extends Error {
+  field: "username" | "email"
+
+  constructor(field: "username" | "email") {
+    super(`That ${field} is already used by another account`)
+    this.name = "IdentifierTakenError"
+    this.field = field
+  }
+}
+
+export async function isIdentifierTaken(
+  identifier: string,
+  ownerId: UUID | null,
+  tr?: Transaction<DB>,
+) {
+  const lowered = identifier.toLowerCase()
+  let query = (tr ?? db)
+    .selectFrom("user")
+    .select("id")
+    .where((eb) =>
+      eb.or([
+        eb(eb.fn("lower", ["username"]), "=", lowered),
+        eb(eb.fn("lower", ["email"]), "=", lowered),
+      ]),
+    )
+  if (ownerId) {
+    query = query.where("id", "!=", ownerId)
+  }
+
+  return !!(await query.executeTakeFirst())
+}
+
 export async function updateUserByEmail(email: string, update: UserUpdate) {
-  await db.transaction().execute(async (tr) => {
-    const existingUser = await getUserByUsernameOrEmail(email, tr)
-    if (!existingUser)
+  return await db.transaction().execute(async (tr) => {
+    const existingUser = await tr
+      .selectFrom("user")
+      .select(["id", "username", "name", "email", "hashedPassword"])
+      .where("email", "=", email)
+      .executeTakeFirst()
+    if (!existingUser) {
       throw new Error(
         `Failed to update user, no user exists with email ${email}`,
       )
+    }
+
+    if (
+      update.username &&
+      (await isIdentifierTaken(update.username, existingUser.id, tr))
+    ) {
+      throw new IdentifierTakenError("username")
+    }
+
+    if (
+      update.email &&
+      (await isIdentifierTaken(update.email, existingUser.id, tr))
+    ) {
+      throw new IdentifierTakenError("email")
+    }
 
     if (!existingUser.hashedPassword && update.hashedPassword) {
       await createCredentialsAccount(
@@ -368,14 +423,37 @@ export async function updateUserByEmail(email: string, update: UserUpdate) {
       })
       .where("email", "=", email)
       .execute()
+
+    return existingUser.id
   })
+}
+
+export async function deleteUserSessions(
+  userId: UUID,
+  keepSessionToken?: string | null,
+) {
+  let query = db.deleteFrom("session").where("userId", "=", userId)
+  if (keepSessionToken) {
+    query = query.where("sessionToken", "!=", keepSessionToken)
+  }
+
+  await query.execute()
 }
 
 export async function updateUser(id: UUID, update: UserUpdate) {
   await db.transaction().execute(async (tr) => {
     const existingUser = await getUser(id, tr)
-    if (!existingUser)
+    if (!existingUser) {
       throw new Error(`Failed to update user, no user exists with id ${id}`)
+    }
+
+    if (update.username && (await isIdentifierTaken(update.username, id, tr))) {
+      throw new IdentifierTakenError("username")
+    }
+
+    if (update.email && (await isIdentifierTaken(update.email, id, tr))) {
+      throw new IdentifierTakenError("email")
+    }
 
     if (!existingUser.hashedPassword && update.hashedPassword) {
       await createCredentialsAccount(
@@ -419,11 +497,20 @@ export async function createCredentialsAccount(
 ) {
   async function callback(tr: Transaction<DB>) {
     const { id } = await tr
+      .selectFrom("user")
+      .select("id")
+      .where("email", "=", email)
+      .executeTakeFirstOrThrow()
+
+    if (await isIdentifierTaken(username, id, tr)) {
+      throw new IdentifierTakenError("username")
+    }
+
+    await tr
       .updateTable("user")
       .set({ username: username.toLowerCase(), name, hashedPassword })
-      .where("email", "=", email)
-      .returning("id as id")
-      .executeTakeFirstOrThrow()
+      .where("id", "=", id)
+      .execute()
 
     await tr
       .insertInto("account")

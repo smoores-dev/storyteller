@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { mkdir, readdir, rm } from "node:fs/promises"
-import { dirname, extname, join } from "node:path"
+import { extname } from "node:path"
 
 import { FileStore } from "@tus/file-store"
 import { Server } from "@tus/server"
@@ -10,12 +10,14 @@ import { z } from "zod"
 import { move } from "@/assets/fs"
 import { replaceBookAssetFromUpload } from "@/assets/library/scanner/replaceAsset"
 import { type ScanFormat } from "@/assets/library/scanner/types"
+import { getChildPath } from "@/assets/paths"
 import { isAudioFile, isZipArchive } from "@/audio"
 import { withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
 import { MetadataFieldOverridesSchema } from "@/database/settingsTypes"
 import { UPLOADS_DIR } from "@/directories"
 import { logger } from "@/logging"
+import { uuidv4 } from "@/schemas/uuid"
 import { type UUID } from "@/uuid"
 
 const inProgressBatches = new Set<string>()
@@ -40,7 +42,14 @@ const server = new Server({
   allowedCredentials: true,
 
   getFileIdFromRequest(_req, lastPath) {
-    if (!lastPath || lastPath === "upload") return undefined
+    if (
+      !lastPath ||
+      lastPath === "upload" ||
+      !getChildPath(UPLOADS_DIR, lastPath)
+    ) {
+      return undefined
+    }
+
     return lastPath
   },
 
@@ -77,8 +86,11 @@ const server = new Server({
 
     try {
       const bookUuid = upload.metadata["bookUuid"] as UUID | undefined
-      if (!bookUuid) {
-        return { status_code: 400, body: "Missing required metadata: bookUuid" }
+      if (!bookUuid || !uuidv4.safeParse(bookUuid).success) {
+        return {
+          status_code: 400,
+          body: "Missing or invalid metadata: bookUuid (must be a UUID)",
+        }
       }
 
       const format = FormatSchema.safeParse(upload.metadata["format"])
@@ -122,15 +134,23 @@ const server = new Server({
           : upload.metadata["relativePath"]
 
       const batchId = upload.metadata["batchId"]
-      if (!batchId) {
-        return { status_code: 400, body: "Missing required metadata: batchId" }
+      if (!batchId || !uuidv4.safeParse(batchId).success) {
+        return {
+          status_code: 400,
+          body: "Missing or invalid metadata: batchId (must be a UUID)",
+        }
       }
 
-      const uploadPathDir = dirname(uploadPath)
-      const batchUuidDir = join(uploadPathDir, batchId)
+      const batchUuidDir = getChildPath(UPLOADS_DIR, batchId)
+      const filepath = batchUuidDir && getChildPath(batchUuidDir, filename)
+      if (!batchUuidDir || !filepath) {
+        return {
+          status_code: 400,
+          body: "Invalid metadata: filename must be a plain file name",
+        }
+      }
 
       await mkdir(batchUuidDir, { recursive: true })
-      const filepath = join(batchUuidDir, filename)
       await move(uploadPath, filepath)
 
       if (format.data !== "audiobook") {

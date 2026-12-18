@@ -1,26 +1,52 @@
+import { z } from "zod"
+
 import {
   extractAndPersistAudioCover,
   extractAndPersistTextCover,
 } from "@/assets/covers"
 import { relocateAssetsIntoBook } from "@/assets/fs"
 import { withHasPermission } from "@/auth/auth"
-import {
-  type BookRelationsUpdate,
-  type BookUpdate,
-  getBooks,
-  updateBook,
-} from "@/database/books"
-import { type UUID } from "@/uuid"
+import { getBooks, updateBook } from "@/database/books"
+import { uuidv4 } from "@/schemas/uuid"
+import { BookUpdateRequestSchemaV2 } from "@/schemas/v2/book"
 import { queueWritesToFiles } from "@/writeToFiles/queue"
 
+const { shape } = BookUpdateRequestSchemaV2.in
+
+const BodySchema = z.object({
+  update: z.object({
+    title: shape.title,
+    subtitle: shape.subtitle,
+    language: shape.language,
+    description: shape.description,
+    publicationDate: shape.publicationDate,
+    releaseDate: shape.releaseDate,
+  }),
+  relations: z.object({
+    creators: shape.creators,
+    series: shape.series,
+    collections: shape.collections,
+    tags: shape.tags,
+    status: z.object({ statusUuid: uuidv4 }).optional(),
+  }),
+  from: z.array(uuidv4),
+})
+
 export const POST = withHasPermission("bookCreate")(async (request) => {
-  const body = (await request.json()) as {
-    update: BookUpdate
-    relations: BookRelationsUpdate
-    from: UUID[]
+  const json = (await request.json().catch(() => null)) as unknown
+  const parsed = BodySchema.safeParse(json)
+  if (!parsed.success) {
+    return Response.json(
+      { message: "Invalid request body", issues: parsed.error.issues },
+      { status: 400 },
+    )
   }
 
-  const { update, relations, from } = body
+  const {
+    update,
+    relations: { status, ...relations },
+    from,
+  } = parsed.data
 
   const books = await getBooks(from, request.auth.user.id)
 
@@ -72,6 +98,7 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
     update,
     {
       ...relations,
+      ...(status && { status: { ...status, userId: request.auth.user.id } }),
       books: toMerge.map((b) => b.uuid),
     },
     request.auth.user.id,

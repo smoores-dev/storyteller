@@ -63,7 +63,17 @@ function truncate(input: string, byteLimit: number, suffix = ""): string {
 }
 
 export function getSafeFilepathSegment(name: string, suffix: string = "") {
-  return truncate(sanitizeFilename(name), 150, suffix)
+  return truncate(sanitizeFilename(name) || "Untitled", 150, suffix)
+}
+
+export function getChildPath(directory: string, name: string) {
+  const parent = resolve(directory)
+  const child = resolve(parent, name)
+  if (/[/\\]/.test(name) || dirname(child) !== parent) {
+    return null
+  }
+
+  return child
 }
 
 export function getInternalBookDirectory(book: Book) {

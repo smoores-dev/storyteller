@@ -49,7 +49,7 @@ import {
   type JobStats,
   buildJobStats,
 } from "./jobStats"
-import type { RunConfig } from "./runConfig"
+import { type RunConfig, applyRunConfig } from "./runConfig"
 import { STAGES, getStartStage, stageStartIndex } from "./stages"
 
 if (process.env["DEBUG_WORKER"] === "true") {
@@ -106,8 +106,7 @@ export default async function processBook({
   }
 
   async function getEffectiveSettings() {
-    const settings = await getSettings()
-    return config ? { ...settings, ...config } : settings
+    return applyRunConfig(await getSettings(), config)
   }
 
   let book = await getBookOrThrow(bookUuid)

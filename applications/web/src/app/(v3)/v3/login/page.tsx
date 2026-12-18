@@ -19,11 +19,12 @@ function localCallbackUrl(url: string | undefined): string | null {
     return null
   }
 
-  if (url.startsWith("//") || url.startsWith("/\\")) {
+  const parsed = new URL(url, "http://localhost")
+  if (parsed.origin !== "http://localhost") {
     return null
   }
 
-  return url
+  return parsed.pathname + parsed.search + parsed.hash
 }
 
 export async function generateMetadata(): Promise<Metadata> {

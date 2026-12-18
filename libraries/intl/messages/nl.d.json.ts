@@ -11,6 +11,25 @@ declare const messages: {
       "p3": "We staan open voor suggesties, maar we proberen onze eigen neiging tot scope-creep al in toom te houden. Nieuwe functies worden waarschijnlijk pas toegevoegd nadat v3 officieel is.",
       "p4": "Dat gezegd hebbende zijn we erg blij met bugmeldingen, input over de ergonomie en feedback over wat verwarrend is.",
       "p5": "We staan graag open voor merge requests, maar dien ze eerst in als een feature request op Discord of GitLab zodat we het kunnen bespreken. Achter de schermen verandert er veel en we willen dubbel werk voorkomen."
+    },
+    "whisper-aligner-removed": {
+      "title": "De Whisper-aligner is verwijderd",
+      "p1": "We hebben de oude Whisper-aligner verwijderd. Gebruik, en geniet van, de nieuwe CTC-aligner.",
+      "p2": "Als je afhankelijk was van een van de cloudtranscriptiediensten van derden: we werken al aan een cloudoptie voor de CTC-aligner, en die komt er heel binnenkort aan."
+    },
+    "usernames-renamed": {
+      "title": "Sommige gebruikersnamen zijn hernoemd",
+      "p1": "Gebruikersnamen moeten nu uniek zijn en mogen niet gelijk zijn aan het e-mailadres van een andere gebruiker. De gebruikers hieronder hadden een gebruikersnaam die botste, dus ze hebben een nieuwe gekregen die eindigt op \"-renamed-\". Ze kunnen nog steeds inloggen met hun e-mailadres en krijgen de vraag een nieuwe gebruikersnaam te kiezen.",
+      "user": "Gebruiker",
+      "oldUsername": "Oude gebruikersnaam",
+      "newUsername": "Nieuwe gebruikersnaam",
+      "manageUsers": "Gebruikers beheren"
+    },
+    "username-renamed": {
+      "title": "Je gebruikersnaam is gewijzigd",
+      "p1": "Je gebruikersnaam was dezelfde als die van een eerder account, dus we moesten hem hernoemen.",
+      "renamedTo": "Je gebruikersnaam <code>{oldUsername}</code> is nu <code>{newUsername}</code>. Je kunt gewoon blijven inloggen met je e-mailadres.",
+      "changeUsername": "Gebruikersnaam wijzigen"
     }
   },
   "Layout": {

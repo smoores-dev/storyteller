@@ -8,6 +8,25 @@
       "p3": "We welcome suggestions, but we're already trying to contain our own scope-creep impulses. New features are unlikely to be added until after v3 is official.",
       "p4": "That said, we are very eager for bug reports, input on ergonomics, and feedback about what is confusing.",
       "p5": "We're very happy to entertain merge requests, but please first raise them as a feature request on Discord or GitLab so we can discuss it. Things are changing very rapidly behind the scenes and we want to avoid duplicated effort."
+    },
+    "whisper-aligner-removed": {
+      "title": "The Whisper aligner has been removed",
+      "p1": "We have removed the old Whisper aligner. Please use, and enjoy, the new CTC aligner instead.",
+      "p2": "If you relied on any of the third-party cloud transcription services, we are already working on a cloud option for the CTC aligner, and it will be here very soon."
+    },
+    "usernames-renamed": {
+      "title": "Some usernames were renamed",
+      "p1": "Usernames now have to be unique, and can't match another user's email address. The users below had a username that clashed, so we gave them a new one ending in \"-renamed-\". They can still sign in with their email address, and will be asked to pick a new username. Apologies for the inconvenience!",
+      "user": "User",
+      "oldUsername": "Old username",
+      "newUsername": "New username",
+      "manageUsers": "Manage users"
+    },
+    "username-renamed": {
+      "title": "Your username was changed",
+      "p1": "Your username was the same as one used by an earlier account, so we had to rename it. Apologies for the inconvenience!",
+      "renamedTo": "Your username <code>{oldUsername}</code> is now <code>{newUsername}</code>. You can keep signing in with your email address.",
+      "changeUsername": "Change username"
     }
   },
   "Layout": {
@@ -67,7 +86,8 @@
     "createAccount": "Create account",
     "creatingAccount": "Creating account...",
     "signUpWithPassword": "Sign up with a password",
-    "continueWith": "Or continue with"
+    "continueWith": "Or continue with",
+    "usernameTaken": "That username is taken"
   },
   "DevicePage": {
     "title": "Approve device sign-in",
@@ -1520,7 +1540,9 @@
             "addPassword": "Add password",
             "save": "Save profile",
             "savedSuccessfully": "Profile saved",
-            "failedToSave": "Failed to save profile"
+            "failedToSave": "Failed to save profile",
+            "usernameTaken": "That username is taken",
+            "emailTaken": "That email belongs to another account"
           },
           "linkedAccounts": {
             "title": "Linked accounts",

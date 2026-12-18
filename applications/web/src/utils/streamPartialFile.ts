@@ -113,6 +113,8 @@ export async function streamPartialFile(
       "Content-Type": mimeType ?? MediaType.OCTET_STREAM.mime,
       "Content-Length": `${end - start + 1}`,
       "Accept-Ranges": "bytes",
+      "Content-Security-Policy": "sandbox",
+      "X-Content-Type-Options": "nosniff",
       "Last-Modified": new Date(stats.mtime).toString(),
       Etag: etag,
       ...(requested && {

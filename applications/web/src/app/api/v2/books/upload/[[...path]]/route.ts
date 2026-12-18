@@ -12,11 +12,13 @@ import { importDebugBundle, isDebugBundle } from "@/assets/debugBundle"
 import { move } from "@/assets/fs"
 import { scan } from "@/assets/library/scanner/scan"
 import { type Candidate } from "@/assets/library/scanner/types"
+import { getChildPath } from "@/assets/paths"
 import { isAudioFile, isZipArchive } from "@/audio"
 import { withHasPermission } from "@/auth/auth"
 import { UPLOADS_DIR } from "@/directories"
 import { isEpubFile } from "@/epub"
 import { logger } from "@/logging"
+import { uuidv4 } from "@/schemas/uuid"
 import { type UUID } from "@/uuid"
 import { getUploadAudioImportStrategy } from "@/work/transcodeConfig"
 
@@ -40,6 +42,17 @@ const defaultNamingFunc = () => randomBytes(16).toString("hex")
 const server = new Server({
   path: "/api/v2/books/upload",
   respectForwardedHeaders: true,
+  getFileIdFromRequest(_req, lastPath) {
+    if (
+      !lastPath ||
+      lastPath === "upload" ||
+      !getChildPath(UPLOADS_DIR, lastPath)
+    ) {
+      return undefined
+    }
+
+    return lastPath
+  },
   onResponseError(_req, err) {
     if ("status_code" in err && err.status_code === 404) return undefined
     logger.error(`Upload server encountered error`)
@@ -64,8 +77,11 @@ const server = new Server({
 
     try {
       const bookUuid = upload.metadata["bookUuid"] as UUID | undefined
-      if (!bookUuid) {
-        return { status_code: 405, body: "Missing required metadata: bookUuid" }
+      if (!bookUuid || !uuidv4.safeParse(bookUuid).success) {
+        return {
+          status_code: 405,
+          body: "Missing or invalid metadata: bookUuid (must be a UUID)",
+        }
       }
 
       const filename = upload.metadata["filename"]
@@ -93,10 +109,16 @@ const server = new Server({
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const uploadPath = upload.storage!.path
       // make uuid dir in uploads dir
-      const uuidDir = join(UPLOADS_DIR, bookUuid)
-      await mkdir(uuidDir, { recursive: true })
+      const uuidDir = getChildPath(UPLOADS_DIR, bookUuid)
+      const newUploadPath = uuidDir && getChildPath(uuidDir, filename)
+      if (!uuidDir || !newUploadPath) {
+        return {
+          status_code: 405,
+          body: "Invalid metadata: filename must be a plain file name",
+        }
+      }
 
-      const newUploadPath = join(uuidDir, filename)
+      await mkdir(uuidDir, { recursive: true })
       await move(uploadPath, newUploadPath)
 
       if (isZipArchive(filename) && (await isDebugBundle(newUploadPath))) {

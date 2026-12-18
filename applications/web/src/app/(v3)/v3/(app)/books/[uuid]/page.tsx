@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { withPageAuth } from "@v3/_/server/page-auth-wrapper"
 
+import { getCurrentUser } from "@/auth/auth"
 import { getBook } from "@/database/books"
 import { ASSETS_DIR } from "@/directories"
 import { type UUID } from "@/uuid"
@@ -18,8 +19,8 @@ export type BookDetailsPageProps = {
 export async function generateMetadata({
   params,
 }: BookDetailsPageProps): Promise<Metadata> {
-  const { uuid } = await params
-  const book = await getBook(uuid)
+  const [{ uuid }, user] = await Promise.all([params, getCurrentUser()])
+  const book = user ? await getBook(uuid, user.id) : null
   return {
     title: book?.title ?? "Book not found",
   }

@@ -9,6 +9,7 @@ import { createUserToken, hashPassword, nextAuth } from "@/auth/auth"
 import { type PublicProvider } from "@/auth/providers"
 import { getCookieDomain, getCookieSecure } from "@/cookies"
 import {
+  IdentifierTakenError,
   acceptInvite,
   createCredentialsAccount,
   verifyInvite,
@@ -31,14 +32,14 @@ async function verifyAndAcceptInvite(invite: InviteAccept) {
 
   const hashedPassword = await hashPassword(invite.password)
 
-  await acceptInvite(invite.email, invite.inviteKey)
-
   await createCredentialsAccount(
     invite.username,
     invite.name,
     invite.email,
     hashedPassword,
   )
+
+  await acceptInvite(invite.email, invite.inviteKey)
 
   return await createUserToken(invite.username, invite.password)
 }
@@ -60,13 +61,22 @@ export default async function InvitePage(props: {
     const domain = getCookieDomain(cookieOrigin)
     const secure = getCookieSecure(cookieOrigin)
 
-    const token = await verifyAndAcceptInvite({
-      email: invite.email,
-      name,
-      username,
-      password,
-      inviteKey,
-    })
+    let token: Awaited<ReturnType<typeof verifyAndAcceptInvite>>
+    try {
+      token = await verifyAndAcceptInvite({
+        email: invite.email,
+        name,
+        username,
+        password,
+        inviteKey,
+      })
+    } catch (e) {
+      if (e instanceof IdentifierTakenError) {
+        return { error: "usernameTaken" as const }
+      }
+
+      throw e
+    }
 
     const cookieStore = await cookies()
     cookieStore.set("st_token", token.access_token, {

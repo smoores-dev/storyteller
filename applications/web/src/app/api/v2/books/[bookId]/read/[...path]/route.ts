@@ -372,6 +372,8 @@ export const GET = async (
       : cacheRule.directive,
   )
   responseHeaders.set("Vary", "Authorization")
+  responseHeaders.set("Content-Security-Policy", "sandbox")
+  responseHeaders.set("X-Content-Type-Options", "nosniff")
 
   // we need to do this somewhat awkward song-and-dance because otherwise the stream will stay open, like, forever, until readium times it out
   // weirdly that doesn't cause any issues seemingly other than some errors in the console, but probably best to handle it properly

@@ -1,14 +1,14 @@
-import { join } from "path"
-
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { replaceBookAssetFromUpload } from "@/assets/library/scanner/replaceAsset"
+import { getChildPath } from "@/assets/paths"
 import { withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
 import { MetadataFieldOverridesSchema } from "@/database/settingsTypes"
 import { UPLOADS_DIR } from "@/directories"
 import { logger } from "@/logging"
+import { uuidv4 } from "@/schemas/uuid"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +18,7 @@ type Params = Promise<{
 
 const BodySchema = z.object({
   metadataFieldOverrides: MetadataFieldOverridesSchema.optional(),
-  batchId: z.string().min(1),
+  batchId: uuidv4,
 })
 
 /**
@@ -49,7 +49,14 @@ export const POST = withHasPermission<Params>("bookUpdate")(async (
     )
   }
 
-  const batchUuidDir = join(UPLOADS_DIR, bookUuid, parsed.data.batchId)
+  const bookDir = getChildPath(UPLOADS_DIR, bookUuid)
+  const batchUuidDir = bookDir && getChildPath(bookDir, parsed.data.batchId)
+  if (!batchUuidDir) {
+    return NextResponse.json(
+      { message: "Invalid upload folder" },
+      { status: 400 },
+    )
+  }
 
   try {
     await replaceBookAssetFromUpload({

@@ -71,8 +71,15 @@ export function ProfileTab({
       toast.success(t("details.savedSuccessfully"))
       setPassword("")
       router.refresh()
-    } catch {
-      toast.error(t("details.failedToSave"))
+    } catch (error) {
+      const field = (error as { data?: { field?: string } }).data?.field
+      if (field === "username") {
+        toast.error(t("details.usernameTaken"))
+      } else if (field === "email") {
+        toast.error(t("details.emailTaken"))
+      } else {
+        toast.error(t("details.failedToSave"))
+      }
     }
   }, [updateProfile, username, email, name, password, t, router])
 

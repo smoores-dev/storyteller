@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { withHasPermission } from "@/auth/auth"
+import { hasPermission, withHasPermission } from "@/auth/auth"
 import { getBook, getBookUuid } from "@/database/books"
 import { db } from "@/database/connection"
 import { env } from "@/env"
@@ -9,7 +9,11 @@ import {
   cancelProcessing,
   enqueueBookAlign,
 } from "@/work/distributor"
-import { type RunConfig } from "@/work/runConfig"
+import {
+  CREDENTIAL_ENDPOINT_KEYS,
+  RUN_CONFIG_OVERRIDE_KEYS,
+  type RunConfig,
+} from "@/work/runConfig"
 
 export const dynamic = "force-dynamic"
 
@@ -127,10 +131,22 @@ export const POST = withHasPermission<Params>("bookProcess")(async (
   }
 
   const body = (await request.json().catch(() => ({}))) as {
-    config?: Partial<RunConfig>
+    config?: Record<string, unknown>
   }
 
-  await enqueueBookAlign(bookUuid, restart, body.config)
+  const overridable: string[] = [
+    ...RUN_CONFIG_OVERRIDE_KEYS,
+    ...(hasPermission("settingsUpdate", request.auth.user)
+      ? Object.values(CREDENTIAL_ENDPOINT_KEYS).flat()
+      : []),
+  ]
+  const config = Object.fromEntries(
+    Object.entries(body.config ?? {}).filter(([key]) =>
+      overridable.includes(key),
+    ),
+  ) as Partial<RunConfig>
+
+  await enqueueBookAlign(bookUuid, restart, config)
 
   return new Response(null, { status: 204 })
 })
