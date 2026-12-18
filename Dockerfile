@@ -120,8 +120,7 @@ RUN  (userdel -r ubuntu || true) \
     && useradd -u 1000 -g storyteller -m storyteller \
     && (usermod -aG render,video storyteller 2>/dev/null || true)
 
-# note: versions lower than 26.12.1 are UNSAFE
-COPY --from=platformatic/node-caged:26.12.1-slim /usr/local/bin/node /usr/bin/node
+RUN test "$(node --version)" = "v26.15.1"
 
 COPY --from=ghcr.io/readium/readium:0.9.1 /opt/readium /opt/readium
 RUN ln -sf /opt/readium /usr/local/bin/readium
