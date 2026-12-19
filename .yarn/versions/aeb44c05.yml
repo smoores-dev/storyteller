@@ -3,7 +3,6 @@ releases:
   "@storyteller/alignment-reports": patch
   "@storyteller/alignment-reviewer": patch
   "@storyteller/audiobooks": patch
-  "@storyteller/docs": patch
   "@storyteller/epub": patch
   "@storyteller/intl": patch
 
