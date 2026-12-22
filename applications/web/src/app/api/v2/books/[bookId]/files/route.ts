@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
-import { type FileHandle, mkdir, open } from "node:fs/promises"
-import { relative, dirname, extname, join } from "node:path"
+import { type FileHandle, mkdir, open, stat } from "node:fs/promises"
+import { relative, dirname, extname } from "node:path"
 
 import { createReadableStreamFromReadable } from "@remix-run/node"
 import contentDisposition from "content-disposition"
@@ -75,9 +75,7 @@ async function getFilepath(
   const audioFiles = await getAudiobookTracks(filepath)
 
   if (audioFiles.length === 1 && !rpf) {
-    // We just confirmed there was one of these
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    return join(filepath, audioFiles[0])
+    return audioFiles[0]
   }
 
   const zipFilepath = scratchPath("storyteller-downloads", `${book.uuid}.zip`)
@@ -180,6 +178,34 @@ async function getFilepath(
   return zipFilepath
 }
 
+async function isMissingFromDisk(filepath: string) {
+  try {
+    await stat(filepath)
+    return false
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "ENOENT"
+  }
+}
+
+async function handleOpenError(
+  error: unknown,
+  book: BookWithRelations,
+  format: Exclude<Format, "audiobook-rpf">,
+) {
+  const message = `Could not open ${format} for book with id ${book.uuid}`
+  logger.error({ msg: message, err: error })
+
+  // The error may be about another file, such as the ebook that an audiobook
+  // package takes its identifier from, so check the format's own path
+  const filepath = book[format]?.filepath
+  if (filepath && (await isMissingFromDisk(filepath))) {
+    after(() => markFormatMissing(book.uuid, format))
+    return Response.json({ message }, { status: 404 })
+  }
+
+  return Response.json({ message }, { status: 500 })
+}
+
 /**
  * @summary Get files for a book
  * @desc The format query param should be specified as one of 'readaloud',
@@ -231,13 +257,8 @@ export const GET = withHasPermission<Params>("bookRead", {
   let filepath: string | null
   try {
     filepath = await getFilepath(book, format, rpf)
-  } catch {
-    after(() => markFormatMissing(bookUuid, format))
-
-    return Response.json(
-      { message: `Could not open ${format} for book with id ${bookId}` },
-      { status: 404 },
-    )
+  } catch (error) {
+    return await handleOpenError(error, book, format)
   }
 
   if (!filepath) {
@@ -251,13 +272,8 @@ export const GET = withHasPermission<Params>("bookRead", {
   let file: FileHandle
   try {
     file = stack.use(await open(filepath))
-  } catch {
-    after(() => markFormatMissing(bookUuid, format))
-
-    return Response.json(
-      { message: `Could not open ${format} for book with id ${bookId}` },
-      { status: 404 },
-    )
+  } catch (error) {
+    return await handleOpenError(error, book, format)
   }
 
   const stats = await file.stat()
