@@ -29,10 +29,7 @@ import { Label } from "@storyteller/web-ui/label"
 import { Switch } from "@storyteller/web-ui/switch"
 
 import { usePostDownload } from "@/app/(v3)/v3/_/hooks/use-post-download"
-import {
-  cronExpressionToMinutes,
-  minutesToCronExpression,
-} from "@/assets/library/scanner/triggers/cron"
+import { minutesToCronExpression } from "@/assets/library/scanner/triggers/cron"
 import { type Settings } from "@/database/settingsTypes"
 import * as icon from "@/icons"
 import {
@@ -43,6 +40,12 @@ import {
   useUpdateSettingsMutation,
 } from "@/store/api"
 import { formatFileSize } from "@/utils/formatFileSize"
+
+import {
+  ScheduleIntervalError,
+  ScheduleIntervalInput,
+  useScheduleInterval,
+} from "./schedule-interval"
 
 const DEFAULT_RETENTION = 5
 
@@ -170,7 +173,6 @@ function ScheduleSection() {
   const [retentionDraft, setRetentionDraft] = useState<number | undefined>(
     undefined,
   )
-  const [showCronInput, setShowCronInput] = useState(false)
 
   const cron =
     cronDraft !== undefined
@@ -178,30 +180,31 @@ function ScheduleSection() {
       : (settings?.backupCronExpression ?? null)
   const retention =
     retentionDraft ?? settings?.backupRetentionCount ?? DEFAULT_RETENTION
-  const intervalMinutes = cron ? cronExpressionToMinutes(cron) : null
+  const interval = useScheduleInterval(cron)
 
   const dirty =
     settings !== undefined &&
-    ((cronDraft !== undefined &&
-      cronDraft !== (settings.backupCronExpression ?? null)) ||
+    (interval.expression !== (settings.backupCronExpression ?? null) ||
       (retentionDraft !== undefined &&
         retentionDraft !==
           (settings.backupRetentionCount ?? DEFAULT_RETENTION)))
 
-  const handleSave = useCallback(async () => {
+  const handleSave = async () => {
+    if (interval.invalid) return
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint treats the cast as unnecessary but it still narrows the type
     const result = await updateSettings({
-      backupCronExpression: cron,
+      backupCronExpression: interval.expression,
       backupRetentionCount: retention,
     } as Partial<Settings> as Settings)
     if ("error" in result) {
       toast.error(t("scheduleSaveFailed"))
     } else {
       toast.success(t("scheduleSaved"))
+      interval.reset()
       setCronDraft(undefined)
       setRetentionDraft(undefined)
     }
-  }, [updateSettings, cron, retention, t])
+  }
 
   return (
     <Card>
@@ -213,9 +216,10 @@ function ScheduleSection() {
         <div className="flex items-center gap-2">
           <Switch
             id="enableScheduledBackups"
-            checked={!!cron}
+            checked={interval.enabled}
             disabled={!settings}
             onCheckedChange={(checked) => {
+              interval.reset()
               setCronDraft(checked ? minutesToCronExpression(1440) : null)
             }}
           />
@@ -224,33 +228,28 @@ function ScheduleSection() {
           </Label>
         </div>
 
-        {cron && (
+        {interval.enabled && (
           <div className="space-y-3">
-            {!showCronInput ? (
+            {!interval.advanced ? (
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="backupIntervalMinutes">
                     {t("backupInterval")}
                   </Label>
-                  <Input
+                  <ScheduleIntervalInput
                     id="backupIntervalMinutes"
-                    type="number"
-                    min={1}
+                    interval={interval}
                     className="max-w-40"
-                    value={intervalMinutes ?? ""}
-                    onChange={(e) => {
-                      const minutes = Number(e.target.value)
-                      if (minutes > 0) {
-                        setCronDraft(minutesToCronExpression(minutes))
-                      }
-                    }}
                   />
                 </div>
                 <button
                   type="button"
                   className="text-muted-foreground hover:text-foreground text-xs underline"
                   onClick={() => {
-                    setShowCronInput(true)
+                    if (interval.changed && interval.expression) {
+                      setCronDraft(interval.expression)
+                    }
+                    interval.switchMode(true)
                   }}
                 >
                   {t("showAdvancedCron")}
@@ -265,16 +264,19 @@ function ScheduleSection() {
                   id="backupCronExpression"
                   placeholder="0 4 * * *"
                   className="max-w-60"
-                  value={cron}
+                  value={cron ?? ""}
                   onChange={(e) => {
-                    setCronDraft(e.target.value || null)
+                    interval.onCronChange()
+                    setCronDraft(e.target.value)
                   }}
+                  aria-invalid={interval.invalid}
                 />
+                <ScheduleIntervalError interval={interval} />
                 <button
                   type="button"
                   className="text-muted-foreground hover:text-foreground text-xs underline"
                   onClick={() => {
-                    setShowCronInput(false)
+                    interval.switchMode(false)
                   }}
                 >
                   {t("hideAdvancedCron")}
@@ -304,7 +306,7 @@ function ScheduleSection() {
 
         <Button
           size="sm"
-          disabled={!dirty || isSaving}
+          disabled={!dirty || isSaving || interval.invalid}
           onClick={() => void handleSave()}
         >
           {isSaving ? t("saving") : t("saveSchedule")}

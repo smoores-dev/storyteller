@@ -62,10 +62,7 @@ import {
 } from "@/app/(v3)/v3/_/components/files/ServerFileBrowser"
 import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
 import { MP3_CBR_BITRATE_OPTIONS } from "@/assets/audio/mp3Bitrates"
-import {
-  cronExpressionToMinutes,
-  minutesToCronExpression,
-} from "@/assets/library/scanner/triggers/cron"
+import { minutesToCronExpression } from "@/assets/library/scanner/triggers/cron"
 import { type ImportRuleSource } from "@/database/importRules"
 import {
   normalizeRulePath,
@@ -93,6 +90,11 @@ import {
 import { type UUID } from "@/uuid"
 
 import { SettingsFormField, useSettingsForm } from "./SettingsFormProvider"
+import {
+  ScheduleIntervalError,
+  ScheduleIntervalInput,
+  type ScheduleInterval,
+} from "./schedule-interval"
 import {
   AdvancedFields,
   OptionWithHint,
@@ -1857,21 +1859,14 @@ function EmptyState({ message }: { message: string }) {
   )
 }
 
-export function ScanControlsSection() {
+export function ScanControlsSection({
+  interval,
+}: {
+  interval: ScheduleInterval
+}) {
   const { form } = useSettingsForm()
   const t = useTranslation("SettingsPage.tabs.files.sections.scanning")
   const permissions = usePermissions()
-  const [showCronInput, setShowCronInput] = useState(false)
-
-  const cronExpression = useWatch({
-    control: form.control,
-    name: "scanCronExpression",
-  })
-  const isScheduled = !!cronExpression
-
-  const intervalMinutes = cronExpression
-    ? cronExpressionToMinutes(cronExpression)
-    : null
 
   return (
     <SettingsSection id="scanning">
@@ -1883,8 +1878,9 @@ export function ScanControlsSection() {
         <div className="flex items-center gap-2">
           <Switch
             id="enableScheduledScans"
-            checked={isScheduled}
+            checked={interval.enabled}
             onCheckedChange={(checked) => {
+              interval.reset()
               if (checked) {
                 form.setValue(
                   "scanCronExpression",
@@ -1903,32 +1899,17 @@ export function ScanControlsSection() {
           </Label>
         </div>
 
-        {isScheduled && (
+        {interval.enabled && (
           <div className="space-y-3">
-            {!showCronInput ? (
+            {!interval.advanced ? (
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="scanIntervalMinutes">
                     {t("scanInterval")}
                   </Label>
-                  <Input
+                  <ScheduleIntervalInput
                     id="scanIntervalMinutes"
-                    type="number"
-                    min={1}
-                    value={intervalMinutes ?? ""}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      if (val === "") return
-
-                      const minutes = Number(val)
-                      if (minutes > 0) {
-                        form.setValue(
-                          "scanCronExpression",
-                          minutesToCronExpression(minutes),
-                          { shouldDirty: true },
-                        )
-                      }
-                    }}
+                    interval={interval}
                   />
                 </div>
 
@@ -1936,7 +1917,12 @@ export function ScanControlsSection() {
                   type="button"
                   className="text-muted-foreground hover:text-foreground text-xs underline"
                   onClick={() => {
-                    setShowCronInput(true)
+                    if (interval.changed && interval.expression) {
+                      form.setValue("scanCronExpression", interval.expression, {
+                        shouldDirty: true,
+                      })
+                    }
+                    interval.switchMode(true)
                   }}
                 >
                   {t("showAdvancedCron")}
@@ -1949,17 +1935,21 @@ export function ScanControlsSection() {
                   label={t("cronExpression")}
                   tip={t("cronExpressionTip")}
                   render={(field, fieldState, isLocked) => (
-                    <Input
-                      id="scanCronExpression"
-                      disabled={isLocked}
-                      placeholder="0 */4 * * *"
-                      value={field.value ?? ""}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        field.onChange(val || null)
-                      }}
-                      aria-invalid={fieldState.invalid}
-                    />
+                    <>
+                      <Input
+                        id="scanCronExpression"
+                        disabled={isLocked}
+                        placeholder="0 */4 * * *"
+                        required={interval.invalid}
+                        value={field.value ?? ""}
+                        onChange={(e) => {
+                          interval.onCronChange()
+                          field.onChange(e.target.value)
+                        }}
+                        aria-invalid={fieldState.invalid || interval.invalid}
+                      />
+                      <ScheduleIntervalError interval={interval} />
+                    </>
                   )}
                 />
 
@@ -1977,7 +1967,7 @@ export function ScanControlsSection() {
                     type="button"
                     className="text-muted-foreground hover:text-foreground text-xs underline"
                     onClick={() => {
-                      setShowCronInput(false)
+                      interval.switchMode(false)
                     }}
                   >
                     {t("showSimpleInterval")}

@@ -813,6 +813,8 @@
     "saveSettings": "Save settings",
     "exportSettings": "Export settings as JSON",
     "lockedSettings": "Some settings are managed via the configuration file and cannot be changed here.",
+    "invalidScheduleInterval": "Enter a minute interval that divides evenly into an hour (like 15 or 30), or a whole number of hours that divides evenly into a day (like 120 or 1440 minutes).",
+    "emptyCronExpression": "Enter a cron expression, or turn the schedule off.",
     "lockedSettingTooltip": "This setting is locked because it is managed via the settings configuration file.",
     "advanced": "Advanced",
     "settingsSavedSuccessfully": "Settings saved successfully",

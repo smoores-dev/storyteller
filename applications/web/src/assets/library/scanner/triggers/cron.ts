@@ -1,48 +1,31 @@
-export function minutesToCronExpression(minutes: number): string {
-  if (minutes < 1) {
-    return "* * * * *"
-  }
-
+// Cron steps restart at each hour or day boundary. Only accept steps that
+// divide the entire period, otherwise the final gap would be shorter.
+export function minutesToCronExpression(minutes: number): string | null {
+  if (!Number.isInteger(minutes) || minutes < 1) return null
   if (minutes < 60 && 60 % minutes === 0) {
     return `*/${minutes} * * * *`
   }
 
-  const hours = Math.floor(minutes / 60)
-  if (hours >= 1 && hours <= 24 && 24 % hours === 0) {
-    const remainderMinutes = minutes % 60
-    return `${remainderMinutes} */${hours} * * *`
+  const hours = minutes / 60
+  if (Number.isInteger(hours) && 24 % hours === 0) {
+    return `0 */${hours} * * *`
   }
-
-  return `0 */${Math.max(1, hours)} * * *`
+  return null
 }
 
 export function cronExpressionToMinutes(expression: string): number | null {
-  const parts = expression.trim().split(/\s+/)
-  if (parts.length !== 5) return null
+  const cron = expression.trim().replace(/\s+/g, " ")
+  if (cron === "* * * * *") return 1
+  if (cron === "0 * * * *") return 60
+  if (cron === "0 0 * * *") return 1440
 
-  const [minute, hour, dayOfMonth, month, dayOfWeek] = parts
+  // A nonzero minute in an hourly expression is an offset, not duration.
+  const minuteStep = /^\*\/(\d+) \* \* \* \*$/.exec(cron)
+  const hourStep = /^0 \*\/(\d+) \* \* \*$/.exec(cron)
+  if (!minuteStep && !hourStep) return null
 
-  const isWildcard = (v: string | undefined) => v === "*"
-  if (!isWildcard(dayOfMonth) || !isWildcard(month) || !isWildcard(dayOfWeek)) {
-    return null
-  }
-
-  // */N * * * * -> every N minutes
-  const minuteStep = minute?.match(/^\*\/(\d+)$/)
-  if (minuteStep && isWildcard(hour)) {
-    return parseInt(minuteStep[1] ?? "0", 10)
-  }
-
-  // M */H * * * -> every H hours (offset by M minutes)
-  const hourStep = hour?.match(/^\*\/(\d+)$/)
-  if (hourStep && minute !== undefined) {
-    const h = parseInt(hourStep[1] ?? "0", 10)
-    const m = parseInt(minute, 10)
-
-    if (!isNaN(m)) {
-      return h * 60 + m
-    }
-  }
-
-  return null
+  const minutes = minuteStep
+    ? Number(minuteStep[1])
+    : Number(hourStep?.[1]) * 60
+  return minutesToCronExpression(minutes) === cron ? minutes : null
 }
