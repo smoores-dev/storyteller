@@ -2,6 +2,7 @@
 * @smoores
 !/applications/clients/
 !/applications/docs/
+!/applications/estie/
 !/applications/mobile/
 !/applications/tauri/
 !/applications/web/
@@ -33,6 +34,7 @@
 [Applications]
 /applications/clients/ @smoores @kyonifer
 /applications/docs/ @smoores @@maintainer
+/applications/estie/ @smoores @tefkah
 /applications/mobile/ @smoores @trcoffman
 /applications/tauri/ @smoores @tefkah
 /applications/web/ @smoores @tefkah

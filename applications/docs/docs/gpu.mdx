@@ -3,11 +3,11 @@ title: GPU Acceleration
 ---
 
 The most resource-intensive part of Storyteller's forced alignment process is
-transcription, where Storyteller uses a local or hosted AI-powered transcription
-engine to transcribe the audiobook's contents. If you're running Storyteller's
-transcription locally with `whisper.cpp`, you can greatly speed up the
-transcription step by running it on a dedicated GPU, if you have one. Depending
-on your CPU and GPU, this can sometimes be a speedup of 10x or greater.
+CTC emissions generation, where Storyteller runs a local or hosted CTC model
+over the audiobook's contents. If you're running Storyteller's emissions locally
+with ONNX Runtime, you can greatly speed up this step by running it on a
+dedicated GPU, if you have one. Depending on your CPU and GPU, this can
+sometimes be a speedup of 10x or greater.
 
 ## Image tags
 
@@ -22,8 +22,8 @@ GPU acceleration is only available on `x86` architecture. For `arm64`, use the
 CPU variant.
 
 When running Storyteller on macOS, or if host Storyteller on a low resource
-machine but have a more powerful machine to offload transcription to, you likely
-want to use Storyteller's [remote transcription](./offloading-processing.mdx)
+machine but have a more powerful machine to offload emissions generation to, you
+likely want to use Storyteller's [remote emissions](./tut-offloading.mdx)
 feature.
 
 ## Configuration
@@ -90,11 +90,9 @@ Supported hardware: AMD Instinct (MI50, MI100, MI200, MI300 series), Radeon RX
 
 :::warning
 
-`whisper.cpp` does not support ROCm 7.1+ yet, which is eg the version
-required/recommended to use Ryzen AI 300+ CPUs found in e.g. the Framework
-Desktop. You can either use the Vulkan variant instead, use the CPU variant, or
-run a transcription server on another device using
-[ghost-story](./offloading-processing.mdx).
+ROCm support depends on the ONNX Runtime provider and your driver version. If
+your hardware or driver is unsupported, use the Vulkan or CPU variant, or run an
+[estie server](./tut-offloading.mdx) on another device.
 
 :::
 
@@ -180,16 +178,9 @@ secrets:
 
 #### Selecting a specific device
 
-If you have multiple Intel GPUs (eg an iGPU and a discrete GPU), set
-`GGML_SYCL_DEVICE` to select one:
-
-```yaml
-environment:
-  - GGML_SYCL_DEVICE=0
-```
-
-You can list available SYCL devices by running `sycl-ls` on a system with the
-Intel oneAPI toolkit installed.
+If you have multiple Intel GPUs (eg an iGPU and a discrete GPU), use your SYCL
+runtime's device-selection mechanism to choose one. Refer to the ONNX Runtime
+SYCL provider documentation for the supported settings.
 
 </TabItem>
 <TabItem value="vulkan" label="Vulkan (Fallback)">

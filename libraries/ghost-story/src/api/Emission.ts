@@ -1,4 +1,5 @@
 import { type AudioFormat } from "../audio/AudioFormat.ts"
+import { type AudioInput, resolveAudioSource } from "../audio/AudioSource.ts"
 import { type CtcOptions } from "../emission/CtcEmission.ts"
 import {
   type EmissionTokenizer,
@@ -7,8 +8,6 @@ import {
 // import { type Wav2Vec2ServerOptions } from "../emission/Wav2Vec2ServerEmission.ts"
 import { extendDeep } from "../utilities/ObjectUtilities.ts"
 import { type TimingSummary, createTiming } from "../utilities/Timing.ts"
-
-import { type AudioInput, resolveAudioSource } from "./Recognition.ts"
 
 export {
   type EmissionData,

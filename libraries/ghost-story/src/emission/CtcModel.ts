@@ -4,12 +4,6 @@ import { join } from "node:path"
 
 import { ensureDir } from "fs-extra"
 
-import { getModelDir } from "../cli/config.ts"
-import {
-  getModelPackageDir,
-  installModelPackage,
-  isModelPackageInstalled,
-} from "../cli/ctc-install.ts"
 import {
   CTC_MODEL_FAMILY_INFO,
   CTC_MODEL_PACKAGES,
@@ -26,6 +20,12 @@ import {
   resolveCtcDtype,
   resolveCtcModelVariant,
 } from "../constants.ts"
+import {
+  getModelPackageDir,
+  installModelPackage,
+  isModelPackageInstalled,
+} from "../models/install.ts"
+import { getModelDir } from "../models/paths.ts"
 import { type Timing } from "../utilities/Timing.ts"
 
 import { CONV_CTC_ONNX_FILE, loadConvCtcOnnxModel } from "./ConvCtcOnnx.ts"
@@ -144,7 +144,7 @@ export async function loadCtcModel(
     if (!isModelPackageInstalled(target.package, modelDir)) {
       throw new Error(
         `${target.package.name} is not installed in ${getModelPackageDir(target.package, modelDir)}. ` +
-          `Run "ghost-story install ctc-model ${target.family} --language ${target.variant.split("_")[1] ?? "en"} --device ${target.device}" or allow auto-install.`,
+          `Run "estie models install ${target.family} --language ${target.variant.split("_")[1] ?? "en"} --device ${target.device}" or allow auto-install.`,
       )
     }
   }
@@ -160,7 +160,12 @@ export async function loadCtcModel(
       loadBackend(run, getModelPackageDir(run.package, modelDir), modelDir),
     )
   } catch (error) {
-    if ((run.device !== "webgpu" && run.device !== "dml") || signal?.aborted) {
+    if (
+      (run.device !== "webgpu" &&
+        run.device !== "dml" &&
+        run.device !== "cuda") ||
+      signal?.aborted
+    ) {
       throw error
     }
     console.warn(

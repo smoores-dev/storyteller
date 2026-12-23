@@ -136,7 +136,7 @@ Without a size container it takes the height of the viewport.
 ## Reports
 
 `fetchReport` returns an envelope around a version 4 alignment report, the JSON
-that `stalign` writes with `--reports`:
+that `estie` writes with `--reports`:
 
 ```ts
 type ReportEnvelope = {
@@ -189,7 +189,7 @@ different folders can't be told apart.
 ## EPUB, GNP and audio files
 
 For a book stored as an EPUB, a Guided Navigation Package (`.gnp`, from
-`stalign --out-format=gnp`) and the audio files the package was built from,
+`estie --out-format=gnp`) and the audio files the package was built from,
 `createGnpHost` provides `fetchPublicationResource` and `resolveAudio`:
 
 ```ts

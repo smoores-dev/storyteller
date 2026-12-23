@@ -36,12 +36,12 @@ Storyteller-aligned publications.
 
 ### 2.3 media-overlays-transcription-engine
 
-|               |                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name          | media-overlays-transcription-engine                                                                                                                           |
-| Description   | A string representing the transcription engine used during the transcription phase of Storyteller's alignment process. Includes the model name, if specified. |
-| Allowed value | xsd:string                                                                                                                                                    |
-| Example       | `<meta property="storyteller:media-overlays-transcription-engine">whisper.cpp:tiny</meta>`                                                                    |
+|               |                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Name          | media-overlays-transcription-engine                                                                                      |
+| Description   | A string representing the CTC engine used during Storyteller's alignment process. Includes the model name, if specified. |
+| Allowed value | xsd:string                                                                                                               |
+| Example       | `<meta property="storyteller:media-overlays-transcription-engine">ctc-local</meta>`                                      |
 
 ## 3. Manifest Properties Vocabulary
 

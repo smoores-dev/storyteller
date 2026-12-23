@@ -15,9 +15,6 @@
     "glab",
     "install_name_tool",
     "nvidia-smi",
-    "rocminfo",
-    "vulkaninfo",
-    "sycl-ls",
     "readium"
   ],
   "workspaces": {
@@ -31,6 +28,9 @@
       "entry": ["src/theme/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@docusaurus/theme-classic"]
     },
+    "applications/estie": {
+      "entry": ["scripts/**/*.{js,mjs,mts,ts}"]
+    },
     "applications/tauri": {
       "entry": ["scripts/*.{ts,mjs}"],
       "ignoreDependencies": ["@storyteller/web"]
@@ -39,7 +39,7 @@
       "ignoreDependencies": ["shadcn"]
     },
     "libraries/align": {
-      "entry": ["src/cli/bin.ts", "scripts/**/*.{js,mjs,mts,ts}"],
+      "entry": ["scripts/**/*.{js,mjs,mts,ts}"],
       "ignoreDependencies": ["kuromoji"]
     },
     "libraries/alignment-reviewer": {

@@ -1,7 +1,5 @@
 import { extname } from "node:path"
 
-import { type RECOGNITION_ENGINES } from "../constants.ts"
-
 export type AudioFormat =
   | "unknown"
   | "wav"
@@ -15,7 +13,6 @@ export type AudioFormat =
   | "pcm"
   | "mp4"
 
-export type RecognitionEngine = (typeof RECOGNITION_ENGINES)[number]
 export type AudioEncoding = "pcm_s16le" | "flac" | "opus" | "mp3" | "aac"
 
 export interface AudioFormatInfo {
@@ -69,99 +66,4 @@ export function formatToExtension(format: AudioFormat): string {
     default:
       return ".unknown"
   }
-}
-
-export interface ServiceCapabilities {
-  acceptsFormats: AudioFormat[]
-  preferredFormat: AudioFormat
-  requiresFile: boolean
-  supportsStreaming: boolean
-  requiresBase64: boolean
-  maxSampleRate?: number
-  preferredSampleRate?: number
-  preferredChannels?: number
-}
-
-export const serviceCapabilities = {
-  "whisper.cpp": {
-    acceptsFormats: ["wav", "flac", "ogg", "mp3"],
-    preferredFormat: "wav",
-    requiresFile: true,
-    supportsStreaming: false,
-    requiresBase64: false,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-  },
-  "whisper-server": {
-    acceptsFormats: ["wav"],
-    preferredFormat: "wav",
-    requiresFile: true,
-    supportsStreaming: false,
-    requiresBase64: false,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-  },
-  "openai-cloud": {
-    acceptsFormats: ["wav", "flac", "mp3", "m4a", "ogg", "webm", "mp4"],
-    preferredFormat: "wav",
-    requiresFile: false,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-    supportsStreaming: true,
-    requiresBase64: false,
-  },
-  "google-cloud": {
-    acceptsFormats: ["wav", "flac", "mp3", "ogg", "opus", "webm"],
-    preferredFormat: "flac",
-    requiresFile: false,
-    supportsStreaming: false,
-    requiresBase64: true,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-  },
-  "microsoft-azure": {
-    acceptsFormats: ["wav"],
-    preferredFormat: "wav",
-    requiresFile: false,
-    supportsStreaming: true,
-    requiresBase64: false,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-  },
-  "amazon-transcribe": {
-    acceptsFormats: ["flac", "opus", "ogg"],
-    preferredFormat: "flac",
-    requiresFile: false,
-    supportsStreaming: true,
-    requiresBase64: false,
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-  },
-  deepgram: {
-    acceptsFormats: ["wav", "flac", "mp3", "opus", "ogg", "webm", "m4a"],
-    preferredFormat: "wav",
-    preferredSampleRate: 16000,
-    preferredChannels: 1,
-    requiresFile: false,
-    supportsStreaming: true,
-    requiresBase64: false,
-  },
-} as const satisfies Record<RecognitionEngine, ServiceCapabilities>
-
-export function needsConversion(
-  inputFormat: AudioFormat,
-  service: RecognitionEngine,
-): boolean {
-  const caps = serviceCapabilities[service]
-  return !caps.acceptsFormats.some((f) => f === inputFormat)
-}
-
-export function getTargetFormat(
-  inputFormat: AudioFormat,
-  service: RecognitionEngine,
-): AudioFormat {
-  const caps = serviceCapabilities[service]
-  return caps.acceptsFormats.some((f) => f === inputFormat)
-    ? inputFormat
-    : caps.preferredFormat
 }

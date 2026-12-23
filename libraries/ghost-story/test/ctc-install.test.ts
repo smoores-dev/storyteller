@@ -7,15 +7,15 @@ import path from "node:path"
 
 import { afterAll, beforeAll, describe, it } from "vitest"
 
-import { GITLAB_PROJECT_ID } from "../src/cli/config.ts"
+import { type CtcModelPackage, isCtcModelVariant } from "../src/constants.ts"
 import {
   getModelPackageDir,
   getModelPackageFileUrl,
   installModelPackage,
   isModelPackageInstalled,
   listModelPackageFiles,
-} from "../src/cli/ctc-install.ts"
-import { type CtcModelPackage, isCtcModelVariant } from "../src/constants.ts"
+} from "../src/models/install.ts"
+import { GITLAB_PROJECT_ID } from "../src/models/paths.ts"
 
 const model: CtcModelPackage = {
   name: "test-model",

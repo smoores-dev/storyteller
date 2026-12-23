@@ -1,11 +1,4 @@
 export {
-  type AudioInput,
-  type RecognitionOptions,
-  type RecognitionResult,
-  recognitionEngines,
-  recognize,
-} from "./api/Recognition.ts"
-export {
   type EmissionData,
   type EmissionOptions,
   type EmissionResult,
@@ -23,6 +16,7 @@ export {
 export {
   type AudioFormat,
   type AudioFormatInfo,
+  type AudioInput,
   type AudioSource,
   type AudioSourceFromBuffer,
   type AudioSourceFromFile,
@@ -30,7 +24,6 @@ export {
   type ConversionOptions,
   type PreparedAudio,
   type RawAudioInput,
-  type ServiceCapabilities,
   audioSourceFromBuffer,
   audioSourceFromFile,
   audioSourceFromStream,
@@ -41,45 +34,18 @@ export {
   formatToExtension,
   getFormat,
   getFormatInfo,
-  getTargetFormat,
   isAudioSource,
-  needsConversion,
   normalizeToAudioSource,
-  prepareForService,
-  prepareWavForService,
-  serviceCapabilities,
   toBuffer,
   toFilePath,
   toReadStream,
 } from "./audio/index.ts"
-export {
-  applyLegacyCpuFallback,
-  detectPlatform,
-  getConfiguredVariant,
-  getInstallDir,
-  getInstalledVariant,
-  getModelDir,
-  getModelPath,
-  getVadModelPath,
-  getWhisperExecutablePath,
-  getWhisperServerExecutablePath,
-  isValidModel,
-  resolveVariant,
-} from "./cli/config.ts"
+export { getModelDir } from "./models/paths.ts"
 export {
   type CtcDeviceCapabilities,
   ctcDeviceCapabilities,
   resolveCtcDevice,
 } from "./constants.ts"
-export {
-  type InstallBinaryOptions,
-  type InstallModelOptions,
-  type InstallVadModelOptions,
-  ensureWhisperInstalled,
-  installBinary,
-  installModel,
-  installVadModel,
-} from "./cli/install.ts"
 export {
   type CtcOptions,
   type CtcResult,
@@ -142,7 +108,7 @@ export {
   type JobState,
   type RemoteCtcRun,
   type RemoteEmissionResult,
-} from "./server/protocol.ts"
+} from "./protocol.ts"
 export {
   type ConversionMode,
   getConfig,
@@ -151,25 +117,6 @@ export {
   setConversionMode,
   setTimingEnabled,
 } from "./config.ts"
-export {
-  type OpenAICloudSTTOptions,
-  type RecognitionResult as OpenAIResult,
-  inputPreference as openaiInputPreference,
-  recognize as recognizeOpenAI,
-} from "./recognition/OpenAICloudSTT.ts"
-export {
-  type RecognitionResult as WhisperCppResult,
-  type WhisperCppModelId,
-  type WhisperCppOptions,
-  inputPreference as whisperCppInputPreference,
-  recognize as recognizeWhisperCpp,
-} from "./recognition/WhisperCppSTT.ts"
-export {
-  type RecognitionResult as WhisperServerResult,
-  type WhisperServerOptions,
-  inputPreference as whisperServerInputPreference,
-  recognize as recognizeWhisperServer,
-} from "./recognition/WhisperServerSTT.ts"
 export type {
   Timeline,
   TimelineEntry,
@@ -194,12 +141,4 @@ export {
   formatSingleReport,
   printSingleReport,
 } from "./utilities/Timing.ts"
-export {
-  type SileroOptions,
-  type VadSegment,
-  detectVoiceActivity,
-  ensureVadInstalled,
-  segmentsToTimeline,
-} from "./vad/Silero.ts"
-
 // export * from "./constants.ts"

@@ -86,9 +86,7 @@ export async function emit(
   }
 
   if (engine === "ctc-server" && !options.serverUrl) {
-    throw new Error(
-      "The ctc-server engine needs the URL of a ghost-story server",
-    )
+    throw new Error("The ctc-server engine needs the URL of an estie server")
   }
   const server: CtcServer = {
     url: options.serverUrl ?? "",

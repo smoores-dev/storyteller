@@ -12,13 +12,13 @@ import {
   type Job,
   PROTOCOL_VERSION,
   type RemoteCtcRun,
-} from "../server/protocol.ts"
+} from "../protocol.ts"
 
 export {
   type EmissionCapabilities,
   type RemoteEmissionResult,
   type RemoteCtcRun,
-} from "../server/protocol.ts"
+} from "../protocol.ts"
 
 export interface CtcServer {
   url: string
@@ -144,7 +144,7 @@ export async function fetchEmissionCapabilities(
   }
   if (capabilities.protocol !== PROTOCOL_VERSION) {
     throw new Error(
-      `The server at ${server.url} speaks protocol ${capabilities.protocol}, this client speaks ${PROTOCOL_VERSION}. Update ghost-story on both machines to the same version.`,
+      `The server at ${server.url} speaks protocol ${capabilities.protocol}, this client speaks ${PROTOCOL_VERSION}. Update estie on both machines to the same version.`,
     )
   }
   if (!capabilities.services.emissions) {

@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises"
 import { join } from "node:path"
 
+import pino from "pino"
 import { describe, expect, it } from "vitest"
 
 import { getTrackMetadata, writeTrackMetadata } from "@storyteller/audiobooks"
@@ -22,7 +23,6 @@ import {
   isVbrMp3,
   transcode,
 } from "../../common/ffmpeg.ts"
-import { createLogger } from "../../common/logging.ts"
 import { type AudioEncoding } from "../AudioEncoding.ts"
 import { processAudiobook, transcodeOutputPath } from "../processAudiobook.ts"
 
@@ -39,7 +39,7 @@ const cover = join(
 const sleepyHollow = join(fixtures, "mp3", "sleepy_hollow_irving_vbr.mp3")
 
 function createTestLogger() {
-  return createLogger(process.env["CI"] ? "silent" : "info")
+  return pino({ level: process.env["CI"] ? "silent" : "info" })
 }
 
 async function makeDir(name: string) {

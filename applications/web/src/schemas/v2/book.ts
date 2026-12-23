@@ -162,8 +162,8 @@ export const BookSchemaV2 = z.object({
   alignedWith: z.nullish(
     z.string().meta({
       description:
-        "The transcription engine and model used to produce the transcriptions the last time this book was aligned.",
-      example: "whisper.cpp:tiny.en",
+        "The CTC engine used to produce the emissions the last time this book was aligned.",
+      example: "ctc-local",
     }),
   ),
   assetsDir: z.nullish(

@@ -9,9 +9,7 @@
     "**/dist",
     "**/node_modules",
     "tsbuild",
-    "/bundle",
-    "/scripts/bundle.js",
-    "/scripts/import.meta.dirname-polyfill.js"
+    "/bundle"
   ],
   "rules": {}
 }

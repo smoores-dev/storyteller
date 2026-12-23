@@ -992,7 +992,7 @@ declare const messages: {
               },
               "ctc-server": {
                 "label": "On another server",
-                "description": "Offloads the analysis step to a Ghost Story server on a (hopefully!) faster machine, for example a PC with a GPU. Start one there with npx @storyteller/ghost-story serve."
+                "description": "Offloads the analysis step to an estie server on a (hopefully!) faster machine, for example a PC with a GPU. Start one there with npx estie@latest serve."
               }
             },
             "ctcServerUrl": "Server URL",

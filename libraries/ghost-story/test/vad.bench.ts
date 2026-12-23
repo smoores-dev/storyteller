@@ -9,7 +9,6 @@ import {
   vadFromFile,
 } from "../src/vad/ActiveGate.js"
 import { detectVoiceActivity as detectVoiceActivityActiveGateOg } from "../src/vad/ActiveGateOg.js"
-import { detectVoiceActivity as detectVoiceActivitySilero } from "../src/vad/Silero.js"
 
 // test files
 const SMALL_FILE = new URL(
@@ -220,43 +219,6 @@ async function benchmarkActiveGateBatch(
   return result
 }
 
-async function benchmarkSilero(
-  filepath: string,
-  label: string,
-): Promise<BenchResult> {
-  await forceGc()
-  const memBefore = getMemoryUsage()
-  let heapPeak = memBefore.heap
-  let rssPeak = memBefore.rss
-
-  const memoryMonitor = setInterval(() => {
-    const current = getMemoryUsage()
-    if (current.heap > heapPeak) heapPeak = current.heap
-    if (current.rss > rssPeak) rssPeak = current.rss
-  }, 10)
-
-  const start = performance.now()
-  const segments = await detectVoiceActivitySilero(filepath, {
-    printOutput: false,
-  })
-  const duration = performance.now() - start
-
-  clearInterval(memoryMonitor)
-
-  const result: BenchResult = {
-    name: "Silero",
-    file: label,
-    duration,
-    heapBefore: memBefore.heap,
-    heapPeak,
-    rssBefore: memBefore.rss,
-    rssPeak,
-    segmentCount: segments.length,
-  }
-  printResult(result)
-  return result
-}
-
 function printSummary(results: BenchResult[]) {
   console.log("\n" + "=".repeat(100))
   console.log("SUMMARY")
@@ -364,22 +326,6 @@ async function benchmarkRepeatedCalls(
     })
   }
 
-  // silero repeated
-  {
-    const durations: number[] = []
-    for (let i = 0; i < iterations; i++) {
-      const start = performance.now()
-      await detectVoiceActivitySilero(SMALL_FILE, { printOutput: false })
-      durations.push(performance.now() - start)
-    }
-    const total = durations.reduce((a, b) => a + b, 0)
-    results.push({
-      name: "Silero",
-      totalDuration: total,
-      avgDuration: total / iterations,
-    })
-  }
-
   for (const r of results) {
     console.log(`\n${r.name}`)
     console.log(`  total:   ${formatMs(r.totalDuration)}`)
@@ -479,15 +425,11 @@ function printEfficiencyNotes() {
     "   - this is inherently sequential and cannot be parallelized easily",
     "   - could potentially be optimized with SIMD or block processing",
     "",
-    "4. Silero uses an external whisper.cpp process with neural network",
-    "   - process spawn overhead is significant for small files",
-    "   - but may be faster for large files due to optimized native code",
-    "",
-    "5. The DecayingPeakEstimator in both ActiveGate versions updates per-sample",
+    "4. The DecayingPeakEstimator in both ActiveGate versions updates per-sample",
     "   - ticksPerSecond = sampleRate * channelCount, so decay calculation happens ~16000 times/sec",
     "   - the decay could potentially be batched",
     "",
-    "6. processAudio.ts calls detectVoiceActivity repeatedly on 2-minute segments",
+    "5. processAudio.ts calls detectVoiceActivity repeatedly on 2-minute segments",
     "   - each call spawns ffmpeg and processes from scratch",
     "   - a persistent vad instance could be more efficient",
   ]
@@ -512,11 +454,6 @@ async function main() {
   allResults.push(await benchmarkActiveGateStreaming(SMALL_FILE, "small"))
   allResults.push(await benchmarkActiveGateBatch(SMALL_FILE, "small"))
   allResults.push(await benchmarkActiveGateOg(SMALL_FILE, "small"))
-  try {
-    allResults.push(await benchmarkSilero(SMALL_FILE, "small"))
-  } catch (e) {
-    console.log(`\nSilero [small]: SKIPPED (${(e as Error).message})`)
-  }
 
   // benchmark on large file
   console.log(`\n${"=".repeat(100)}`)
@@ -526,11 +463,6 @@ async function main() {
   allResults.push(await benchmarkActiveGateStreaming(LARGE_FILE, "large"))
   allResults.push(await benchmarkActiveGateBatch(LARGE_FILE, "large"))
   allResults.push(await benchmarkActiveGateOg(LARGE_FILE, "large"))
-  try {
-    allResults.push(await benchmarkSilero(LARGE_FILE, "large"))
-  } catch (e) {
-    console.log(`\nSilero [large]: SKIPPED (${(e as Error).message})`)
-  }
 
   printSummary(allResults)
 

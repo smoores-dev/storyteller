@@ -3,9 +3,9 @@ import { join } from "node:path"
 
 import { describe, it } from "vitest"
 
-import { isModelPackageInstalled } from "../src/cli/ctc-install.ts"
 import { CTC_MODEL_PACKAGES } from "../src/constants.ts"
 import { emit } from "../src/index.ts"
+import { isModelPackageInstalled } from "../src/models/install.ts"
 
 const CLIPS = join(import.meta.dirname, "test-data", "no-space-script")
 

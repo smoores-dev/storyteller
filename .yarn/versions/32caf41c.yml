@@ -1,0 +1,9 @@
+releases:
+  "@storyteller/align": 0.3.0
+  "@storyteller/ghost-story": 0.4.0
+  estie: 0.1.0
+
+declined:
+  - "@storyteller/docs"
+  - "@storyteller/web"
+  - "@storyteller/intl"

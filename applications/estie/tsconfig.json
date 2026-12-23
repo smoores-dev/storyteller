@@ -1,0 +1,35 @@
+{
+  "extends": ["@tsconfig/strictest/tsconfig.json"],
+  "compilerOptions": {
+    "types": ["node", "smil-clockvalue"],
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "incremental": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "resolveJsonModule": true,
+    "lib": ["esnext"],
+    "jsx": "react-jsx",
+    "tsBuildInfoFile": ".tsbuild/tsconfig.tsbuildinfo",
+    "outDir": ".tsbuild/types",
+    "typeRoots": [
+      "./node_modules/@types",
+      "../../node_modules/@types",
+      "../../types"
+    ]
+  },
+  "include": ["package.json", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
+  "references": [
+    { "path": "../../libraries/align" },
+    { "path": "../../libraries/alignment-reports" },
+    { "path": "../../libraries/audiobooks" },
+    { "path": "../../libraries/epub" },
+    { "path": "../../libraries/fs" },
+    { "path": "../../libraries/ghost-story" },
+    { "path": "../../libraries/media-types" }
+  ]
+}

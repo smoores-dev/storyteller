@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": false,
+    "declaration": true,
+    "allowImportingTsExtensions": false,
+    "rootDir": "src",
+    "tsBuildInfoFile": ".tsbuild/tsconfig.build.tsbuildinfo",
+    "outDir": "dist"
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["dist", "src/**/__tests__", "test"],
+  "references": [
+    { "path": "../../libraries/align" },
+    { "path": "../../libraries/alignment-reports" },
+    { "path": "../../libraries/audiobooks" },
+    { "path": "../../libraries/epub" },
+    { "path": "../../libraries/fs" },
+    { "path": "../../libraries/ghost-story" },
+    { "path": "../../libraries/media-types" }
+  ]
+}

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic"
 const TIMEOUT = 10_000
 
 /**
- * @summary Check that a ghost-story server answers and report what it runs on
+ * @summary Check that an estie server answers and report what it runs on
  */
 export const POST = withHasPermission("settingsUpdate")(async (request) => {
   const { url, apiKey } = (await request.json()) as {
@@ -38,7 +38,7 @@ export const POST = withHasPermission("settingsUpdate")(async (request) => {
     return NextResponse.json(capabilities)
   } catch (error) {
     const message = !(error instanceof EmissionServerError)
-      ? "The server does not run a compatible version of ghost-story"
+      ? "The server does not run a compatible version of estie"
       : error.status === null
         ? "Could not reach the server"
         : error.status === 401

@@ -1,6 +1,6 @@
 # BASE_TAG should match the GPU variant: main (cpu), cuda-11, cuda-12, cuda-13, vulkan, sycl
 ARG BASE_TAG=main
-# WHISPER_VARIANT is the whisper.cpp build to pre-install (e.g., linux-x64-cuda-12.9.0)
+# WHISPER_VARIANT selects the default speech device (e.g., linux-x64-cuda-12.9.0)
 # declared at top level so it's available in all stages
 ARG WHISPER_VARIANT=""
 # TARGETARCH is declared globally so it can be used in a FROM line
@@ -66,26 +66,6 @@ ENV CI_COMMIT_TAG=${CI_COMMIT_TAG}
 
 RUN yarn workspaces foreach -Rpt --from @storyteller/web run build
 
-# Pre-install whisper.cpp binary and default model in builder stage
-ARG TARGETARCH
-ARG WHISPER_VARIANT
-RUN if [ -z "$WHISPER_VARIANT" ]; then \
-      case "$TARGETARCH" in \
-        amd64) WHISPER_VARIANT="linux-x64-cpu" ;; \
-        arm64) WHISPER_VARIANT="linux-arm64-cpu" ;; \
-        *) echo "Unsupported architecture: $TARGETARCH" && exit 1 ;; \
-      esac; \
-    fi && \
-    node ./libraries/ghost-story/dist/cli/bin.js \
-      install binary "$WHISPER_VARIANT" && \
-    node ./libraries/ghost-story/dist/cli/bin.js \
-      install model tiny.en && \
-    if [ "$WHISPER_VARIANT" = "linux-x64-cpu" ]; then \
-      echo "Also installing legacy CPU variant for older hardware..." && \
-      node ./libraries/ghost-story/dist/cli/bin.js \
-        install binary linux-x64-cpu-legacy; \
-    fi
-
 # The whisper variant defaults per architecture, and ENV cannot branch, so the
 # runner picks an arch-specific base that carries the right default.
 ARG BASE_TAG=main
@@ -142,9 +122,6 @@ COPY --from=builder /app/applications/web/file-write-dist ./.next/standalone/app
 
 # Echogarden tries to naively resolve its own wasm builds
 COPY --from=builder /app/node_modules/@echogarden/icu-segmentation-wasm/wasm/*.wasm ./.next/standalone/applications/web/work-dist/
-
-# Copy pre-installed whisper binaries and models from builder
-COPY --from=builder --chown=storyteller:storyteller /root/.local/share/ghost-story /home/storyteller/.local/share/ghost-story
 
 EXPOSE 8001
 

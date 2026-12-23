@@ -51,7 +51,7 @@
     {
       "type": "category",
       "label": "Community Guides",
-      "items": ["cg-remote", "cg-tailscale"]
+      "items": ["cg-tailscale"]
     },
     {
       "type": "category",

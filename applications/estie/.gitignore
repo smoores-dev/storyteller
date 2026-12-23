@@ -1,0 +1,5 @@
+dist/*
+bundle/*
+sea-config.json
+/estie
+/estie.exe

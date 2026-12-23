@@ -110,7 +110,6 @@ __tests__
 
 /docker
 
-**/whisper.cpp/**
 
 /libraries/*/dist
 **/.tsbuild

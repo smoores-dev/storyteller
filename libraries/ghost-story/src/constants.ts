@@ -1,75 +1,3 @@
-export const WHISPER_CPP_UPSTREAM_VERSION = "1.8.3"
-export const WHISPER_CPP_PATCH_LEVEL = 2
-export const WHISPER_CPP_VERSION = `${WHISPER_CPP_UPSTREAM_VERSION}-st.${WHISPER_CPP_PATCH_LEVEL}`
-export const WHISPER_MODEL_VERSION = "1.0.0"
-export const SILERO_VAD_VERSION = "6.2.0"
-
-export const BUILD_VARIANTS = [
-  "darwin-arm64-coreml",
-  "darwin-arm64-cpu",
-  "darwin-x64-cpu",
-  "linux-x64-blas",
-  "linux-x64-cpu",
-  "linux-x64-cuda-13.1.0",
-  "linux-x64-cuda-12.9.0",
-  "linux-x64-cuda-11.8.0",
-  "linux-x64-sycl",
-  "linux-x64-vulkan",
-  "linux-x64-rocm",
-  "linux-x64-cuda-13.1.0-legacy",
-  "linux-x64-cuda-12.9.0-legacy",
-  "linux-x64-cuda-11.8.0-legacy",
-  "linux-x64-sycl-legacy",
-  "linux-x64-vulkan-legacy",
-  "linux-x64-rocm-legacy",
-  "linux-x64-blas-legacy",
-  "linux-x64-cpu-legacy",
-  "linux-arm64-cpu",
-  "windows-x64-cpu",
-  "windows-x64-cuda-13.1.0",
-  "windows-x64-cuda-12.9.0",
-  "windows-x64-cuda-11.8.0",
-  "windows-x64-vulkan",
-] as const
-
-export type BuildVariant = (typeof BUILD_VARIANTS)[number]
-
-export type Platform = "darwin" | "linux" | "win32"
-export type Arch = "arm64" | "x64"
-
-export const WHISPER_MODELS = [
-  "tiny",
-  "tiny.en",
-  "tiny-q5_1",
-  "tiny.en-q5_1",
-  "tiny-q8_0",
-  "base",
-  "base.en",
-  "base-q5_1",
-  "base.en-q5_1",
-  "base-q8_0",
-  "small",
-  "small.en",
-  "small-q5_1",
-  "small.en-q5_1",
-  "small-q8_0",
-  "medium",
-  "medium.en",
-  "medium-q5_0",
-  "medium.en-q5_0",
-  "medium-q8_0",
-  "large-v1",
-  "large-v2",
-  "large-v2-q5_0",
-  "large-v2-q8_0",
-  "large-v3",
-  "large-v3-q5_0",
-  "large-v3-turbo",
-  "large-v3-turbo-q5_0",
-  "large-v3-turbo-q8_0",
-] as const
-export type WhisperModel = (typeof WHISPER_MODELS)[number]
-
 export const CTC_DEVICES = [
   "auto",
   "cpu",
@@ -86,9 +14,6 @@ export const DEFAULT_CTC_BATCH_SIZE = 2
 
 export const CTC_DTYPES = ["fp32", "fp16"] as const
 export type CtcDataType = (typeof CTC_DTYPES)[number]
-
-export const ALIGNERS = ["whisper", "ctc"] as const
-export type Aligner = (typeof ALIGNERS)[number]
 
 export const CTC_ENGINES = ["ctc-local", "ctc-server"] as const
 export type CtcEngine = (typeof CTC_ENGINES)[number]
@@ -695,50 +620,6 @@ export const CTC_MODEL_PACKAGES: Record<CtcModelVariant, CtcModelPackage> = {
     subdir: "citrinet512-zh",
     entryFile: "model.safetensors",
   },
-}
-
-export const RECOGNITION_ENGINES = [
-  "whisper.cpp",
-  "whisper-server",
-  "google-cloud",
-  "microsoft-azure",
-  "amazon-transcribe",
-  "openai-cloud",
-  "deepgram",
-] as const
-export type RecognitionEngine = (typeof RECOGNITION_ENGINES)[number]
-
-export const MODEL_SIZES: Record<WhisperModel | "silero-vad", number> = {
-  tiny: 77691713,
-  "tiny-q5_1": 32152673,
-  "tiny.en": 77704715,
-  "tiny.en-q5_1": 32166155,
-  "tiny-q8_0": 43537433,
-  base: 147951465,
-  "base.en": 147964211,
-  "base-q5_1": 59707625,
-  "base.en-q5_1": 59721011,
-  "base-q8_0": 81768585,
-  small: 487601967,
-  "small.en": 487614201,
-  "small-q5_1": 190085487,
-  "small.en-q5_1": 190098681,
-  "small-q8_0": 264464607,
-  medium: 1533763059,
-  "medium.en": 1533774781,
-  "medium-q5_0": 539212467,
-  "medium.en-q5_0": 539225533,
-  "medium-q8_0": 823369779,
-  "large-v1": 3094623691,
-  "large-v2": 3094623691,
-  "large-v2-q5_0": 1080732091,
-  "large-v2-q8_0": 1656129691,
-  "large-v3": 3095033483,
-  "large-v3-q5_0": 1081140203,
-  "large-v3-turbo": 1624555275,
-  "large-v3-turbo-q5_0": 574041195,
-  "large-v3-turbo-q8_0": 874188075,
-  "silero-vad": 884595,
 }
 
 // prettier-ignore

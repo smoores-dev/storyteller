@@ -5,7 +5,6 @@ stages: # List of stages for jobs, and their order of execution
   - post-publish
   - prerelease
   - release
-  - whisper-build
 
 include:
   - local: ".gitlab/ci/yarn-cache.yml"
@@ -18,7 +17,6 @@ include:
   - local: ".gitlab/ci/publish-tauri.yml"
   - local: ".gitlab/ci/publish-packages.yml"
   - local: ".gitlab/ci/publish-mobile.yml"
-  - local: ".gitlab/ci/whisper-build.yml"
   - local: ".gitlab/ci/clients.yml"
   - local: ".gitlab/ci/reader-browser.yml"
   - local: ".gitlab/ci/nodekit.yml"

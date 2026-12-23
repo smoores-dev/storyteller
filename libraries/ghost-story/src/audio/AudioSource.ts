@@ -10,6 +10,8 @@ import {
 
 export type RawAudioInput = Readable | ReadStream | string
 
+export type AudioInput = Readable | ReadStream | string | AudioSource
+
 export interface AudioSourceFromFile {
   type: "file"
   path: string
@@ -83,6 +85,16 @@ export function isAudioSource(input: unknown): input is AudioSource {
   if (!["file", "stream", "buffer"].includes(obj["type"])) return false
   if (typeof obj["format"] !== "string") return false
   return true
+}
+
+export function resolveAudioSource(
+  input: AudioInput,
+  inputFormat: AudioFormat | undefined,
+): AudioSource {
+  if (isAudioSource(input)) {
+    return input
+  }
+  return normalizeToAudioSource(input, inputFormat)
 }
 
 export function toReadStream(source: AudioSource): Readable | ReadStream {

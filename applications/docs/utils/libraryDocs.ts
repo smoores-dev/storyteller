@@ -4,6 +4,7 @@ import path from "node:path"
 import GitHubSlugger from "github-slugger"
 
 const LIBRARIES_DIR = path.resolve(__dirname, "../../../libraries")
+const ESTIE_DIR = path.resolve(__dirname, "../../../applications/estie")
 const OUTPUT_DIR = path.resolve(__dirname, "../generated/libraries")
 const STUB = "readme-stub.md"
 const OPENAPI = "openapi.json"
@@ -126,6 +127,25 @@ function frontMatter(fields: Record<string, unknown>) {
   return `---\n${lines.join("\n")}\n---\n\n`
 }
 
+export function libraryEntries() {
+  const entries = fs
+    .readdirSync(LIBRARIES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({
+      name: entry.name,
+      dir: path.join(LIBRARIES_DIR, entry.name),
+      sourceDir: `libraries/${entry.name}`,
+    }))
+  if (fs.existsSync(ESTIE_DIR)) {
+    entries.push({
+      name: "estie",
+      dir: ESTIE_DIR,
+      sourceDir: "applications/estie",
+    })
+  }
+  return entries
+}
+
 export function generateLibraryDocs(
   options: LibraryDocsOptions,
 ): GeneratedLibrary[] {
@@ -133,10 +153,8 @@ export function generateLibraryDocs(
   fs.rmSync(OUTPUT_DIR, { recursive: true, force: true })
   fs.mkdirSync(OUTPUT_DIR, { recursive: true })
   const result: GeneratedLibrary[] = []
-  for (const entry of fs.readdirSync(LIBRARIES_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-
-    const dir = path.join(LIBRARIES_DIR, entry.name)
+  for (const entry of libraryEntries()) {
+    const dir = entry.dir
     const readmePath = path.join(dir, "README.md")
     if (!fs.existsSync(readmePath)) continue
 
@@ -146,7 +164,7 @@ export function generateLibraryDocs(
     const stub = hasStub ? fs.readFileSync(stubPath, "utf8") : null
     const { overview, api } = split(readme, stub)
     const sourceFile = hasStub ? STUB : "README.md"
-    const source = `../../libraries/${entry.name}/${sourceFile}`
+    const source = `../../${entry.sourceDir}/${sourceFile}`
     const title = titleOf(overview) ?? entry.name
     const apiBody = api.replace(API_HEADING, "").replace(/^\s+/, "")
     const hasApi = apiBody.trim().length > 0
@@ -156,7 +174,7 @@ export function generateLibraryDocs(
 
     const apiRoute = `/${options.routeBasePath}/${entry.name}/api`
     const sourceUrl = (relative: string, image: boolean) =>
-      `${options.repoUrl}/-/${image ? "raw" : "blob"}/${options.branch}/libraries/${entry.name}/${relative.replace(/^\.\//, "")}`
+      `${options.repoUrl}/-/${image ? "raw" : "blob"}/${options.branch}/${entry.sourceDir}/${relative.replace(/^\.\//, "")}`
     const out = path.join(OUTPUT_DIR, entry.name)
     fs.mkdirSync(out, { recursive: true })
     fs.writeFileSync(

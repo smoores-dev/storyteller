@@ -24,9 +24,6 @@
   "include": ["src/**/*.ts", "test/**/*.ts", "package.json"],
   "references": [
     {
-      "path": "../media-types"
-    },
-    {
       "path": "../fs"
     },
     {

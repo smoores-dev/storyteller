@@ -30,11 +30,6 @@ publish-tauri-macos:
   extends: .publish-tauri
   # need big boi bc the small one runs oom
   tags: [saas-macos-large-m2pro]
-  # TODO: restore macos-26c
-  # not macos-26: has a codesign/p12 regression (signing fails with
-  # "unable to build chain to self-signed root" / errSecInternalComponent,
-  # see github.com/actions/runner-images/issues/13884 for the same breakage)
-  image: macos-15-xcode-16
   variables:
     KEYCHAIN_NAME: "build-$CI_JOB_ID.keychain"
     KEYCHAIN_PASSWORD: "temp-keychain-password"
@@ -44,7 +39,6 @@ publish-tauri-macos:
       list-keychains -d user | tr -d '"')
     - security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
     - security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
-    - security default-keychain -d user -s "$KEYCHAIN_NAME"
     - echo "$APPLE_CERTIFICATE_P12" | base64 --decode > certificate.p12
     - security import certificate.p12 -k "$KEYCHAIN_NAME" -P
       "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
@@ -54,17 +48,28 @@ publish-tauri-macos:
     - 'security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k
       "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"'
     - security find-identity -v -p codesigning "$KEYCHAIN_NAME"
-    # best-effort chain diagnostics: verify-cert reproduces codesign's chain
-    # building and names the missing cert if it fails
     - |
-      openssl x509 -inform der -in developer_id_cert_authority.cer -noout -subject -issuer -enddate || true
-      openssl pkcs12 -in certificate.p12 -clcerts -nokeys -passin pass:"$APPLE_CERTIFICATE_PASSWORD" -out leaf.pem 2>/dev/null || true
-      openssl x509 -in leaf.pem -noout -subject -issuer -enddate || true
-      security verify-cert -c leaf.pem -p codeSign || true
+      cp /bin/echo codesign-probe
+      SIGNING_READY=false
+      PROBE_START=$(date +%s)
+      for i in $(seq 1 30); do
+        ELAPSED=$(( $(date +%s) - PROBE_START ))
+        if codesign --force --sign "$APPLE_SIGNING_IDENTITY" --keychain "$KEYCHAIN_NAME" codesign-probe 2>&1; then
+          echo "PROBE RESULT: try $i PASS at ${ELAPSED}s"
+          SIGNING_READY=true
+          break
+        fi
+        echo "PROBE RESULT: try $i FAIL at ${ELAPSED}s"
+        sleep 4
+        security default-keychain -d user -s login.keychain-db
+        security default-keychain -d user -s "$KEYCHAIN_NAME"
+      done
+      rm -f codesign-probe
+      [ "$SIGNING_READY" = true ]
   # overrides the base after_script, so repeat the bundle cleanup
   after_script:
     - security delete-keychain "$KEYCHAIN_NAME" || true
-    - rm -f certificate.p12 leaf.pem
+    - rm -f certificate.p12 codesign-probe
     - rm -rf applications/tauri/src-tauri/target/release/bundle
   script:
     - export VERSION="${CI_COMMIT_TAG#tauri-}"

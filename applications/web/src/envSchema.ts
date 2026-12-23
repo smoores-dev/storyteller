@@ -80,20 +80,12 @@ export const documentedServerEnvVars = {
     .describe(
       "Log level for Storyteller. Options are `error`, `warn`, `info`, `debug`, `trace`.",
     ),
-  STORYTELLER_WHISPER_REPO: z
-    .url()
-    .default("https://github.com/ggerganov/whisper.cpp")
-    .describe("Repo to download whisper.cpp from."),
-  STORYTELLER_WHISPER_VERSION: z
-    .string()
-    .default("v1.8.2")
-    .describe("Version of whisper.cpp to download."),
   STORYTELLER_WHISPER_VARIANT: z
     .string()
     .optional()
     .describe(
-      "The whisper.cpp build variant baked into this image (e.g. linux-x64-cpu, linux-x64-cuda-12.9.0). " +
-        "Set automatically by Docker builds. When not set, `ghost-story` will detect or use what's installed.",
+      "Selects the default device for speech models (e.g. linux-x64-cpu, linux-x64-cuda-12.9.0). " +
+        "Set automatically by Docker builds.",
     ),
   STORYTELLER_DEMO_MODE: z.coerce
     .boolean()

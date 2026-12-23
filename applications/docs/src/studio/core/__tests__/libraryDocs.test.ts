@@ -4,12 +4,19 @@ import { describe, it } from "vitest"
 
 import {
   headingSlugs,
+  libraryEntries,
   rewriteApiLinks,
   rewriteOverviewLinks,
   split,
 } from "../../../../utils/libraryDocs"
 
 describe("library docs generation", () => {
+  it("includes estie with its application source path", () => {
+    const estie = libraryEntries().find((entry) => entry.name === "estie")
+    assert.equal(estie?.sourceDir, "applications/estie")
+    assert.match(estie?.dir ?? "", /applications\/estie$/)
+  })
+
   const stub =
     "# @x/lib\n\nIntro [API](#api-docs) and [Epub](#epub).\n\n## Usage\n\nSee [usage](#usage) and [license](docs/LICENSE.md) and ![shot](./img/a.png).\n"
   const readme = `${stub.trimEnd()}\n\n## API Docs\n\n## Epub\n\nDefined in [x](../#epub#constructor) and [y](../#other).\n`

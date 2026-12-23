@@ -56,7 +56,7 @@ choco install node
 
 ### GPU Acceleration
 
-There are two ways to run `ghost-story`, in `WSL` or outside it.
+There are two ways to run `estie`, in `WSL` or outside it.
 
 #### Inside WSL
 
@@ -92,7 +92,7 @@ sudo apt update
 sudo apt upgrade
 ```
 
-Then your device may appear and `ghost-story` may recognize it.
+Then your device may appear and `estie` may recognize it.
 
 </TabItem>
 
@@ -101,7 +101,7 @@ Then your device may appear and `ghost-story` may recognize it.
 ### Outside WSL
 
 This is not a prereq, but you likely want to add `--device DML` when running
-`ghost-story` serve.
+`estie` serve.
 
   </TabItem>
   <TabItem value="mac" label="macOS">
@@ -132,7 +132,7 @@ sudo apt-get install -y nodejs
   </TabItem>
 </Tabs>
 
-## Installing ghost-story
+## Installing estie
 
 Check that you have the correct `node` version
 
@@ -140,18 +140,15 @@ Check that you have the correct `node` version
 node --version # should print at least 24.x.x
 ```
 
-You can now run `ghost-story` globally using `npx`!
+You can now run `estie` globally using `npx`!
 
 To check, you can run
 
 ```bash
-npx --allow-scripts=onnxruntime-node @storyteller/ghost-story@latest --version
+npx --allow-scripts=onnxruntime-node estie@latest --version
 ```
 
-This should print anything other than `v1.8.3` (which is what an old version
-used to print, don't worry if it's lower than that.)
-
-To make running `ghost-story` a little more convenient, you can do
+To make running `estie` a little more convenient, you can do
 
 ```sh
 npm config set allow-scripts onnxruntime-node
@@ -169,15 +166,15 @@ needs to fetch some extra libraries in order to ensure everything runs smoothly.
 
 :::
 
-## Starting the `ghost-story` server
+## Starting the `estie` server
 
-Now we are ready to start the `ghost-story` server!
+Now we are ready to start the `estie` server!
 
 ```bash title="Basic usage"
-npx @storyteller/ghost-story@latest serve --api-key <some-string-of-characters>
+npx estie@latest serve --api-key <some-string-of-characters>
 ```
 
-This will start the `ghost-story` server on the default port `8765`.
+This will start the `estie` server on the default port `8765`.
 
 It'll print a bunch of IP addresses, you will need those later!
 
@@ -187,8 +184,8 @@ In the Storyteller settings, under "Processing", set the following in the
 "Alignment" section:
 
 - "Transcription location" to "`On another server`"
-- "Server URL" to the URL with the IP address `ghost-story` printed when you ran
-  it, for example `http://192.168.2.40:8765`. (See
+- "Server URL" to the URL with the IP address `estie` printed when you ran it,
+  for example `http://192.168.2.40:8765`. (See
   [determining the server host below](../versioned_docs/version-v2/tutorials/offloading-transcription.mdx#determining-the-server-host))
 - "API key" to the api key you passed with `--api-key`
 
@@ -199,13 +196,13 @@ The default port is `8765` but you can change it with the `--port` flag.
 ### Determining the server host
 
 The base URL must contain the IP address or hostname of the machine running the
-`ghost-story` server. You can usually find it as one of the IPs/URLs printed
-when `ghost-story` starts.
+`estie` server. You can usually find it as one of the IPs/URLs printed when
+`estie` starts.
 
 If you are running Storyteller in `docker` on the same machine, you will need to
 set the hostname as `host.docker.internal`, eg
 `http://host.docker.internal:8765`. You can also likely use one of the URLs
-`ghost-story` prints.
+`estie` prints.
 
 On Linux you may need to run the container with
 `--add-host=host.docker.internal:host-gateway` and use `host.docker.internal`,

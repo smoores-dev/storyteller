@@ -2,15 +2,12 @@ export {
   type AudioEncoding,
   type AudioFormat,
   type AudioFormatInfo,
-  type ServiceCapabilities,
   formatFromExtension,
   formatToExtension,
-  getTargetFormat,
-  needsConversion,
-  serviceCapabilities,
 } from "./AudioFormat.ts"
 
 export {
+  type AudioInput,
   type AudioSource,
   type AudioSourceFromBuffer,
   type AudioSourceFromFile,
@@ -23,6 +20,7 @@ export {
   getFormatInfo,
   isAudioSource,
   normalizeToAudioSource,
+  resolveAudioSource,
   toBuffer,
   toFilePath,
   toReadStream,
@@ -30,7 +28,6 @@ export {
 
 export {
   type ConversionOptions,
-  type PrepareForServiceOptions,
   type PreparedAudio,
   type StreamForUploadOptions,
   type StreamForUploadResult,
@@ -40,6 +37,4 @@ export {
   createStreamForUpload,
   createStreamingConversion,
   getAudioDuration,
-  prepareForService,
-  prepareWavForService,
 } from "./AudioConverter.ts"

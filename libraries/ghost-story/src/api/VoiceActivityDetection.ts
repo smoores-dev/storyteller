@@ -1,7 +1,6 @@
 import { extendDeep } from "../utilities/ObjectUtilities.ts"
 import type { StreamOptions } from "../vad/ActiveGate.ts"
 import { type AdaptiveGateVADOptions } from "../vad/ActiveGateOg.ts"
-import type { SileroOptions } from "../vad/Silero.ts"
 
 export interface VadSegment {
   startTime: number
@@ -10,10 +9,6 @@ export interface VadSegment {
 }
 
 export type VoiceActivityDetectionOptions =
-  | {
-      engine: "silero"
-      silero?: SileroOptions
-    }
   | {
       engine: "active-gate"
       activeGate?: StreamOptions
@@ -34,11 +29,6 @@ export async function detectVoiceActivity(
   const opts = extendDeep(defaultVoiceActivityDetectionOptions, options)
 
   switch (opts.engine) {
-    case "silero": {
-      const SileroVAD = await import("../vad/Silero.ts")
-      const sileroOpts = "silero" in opts ? opts.silero : undefined
-      return SileroVAD.detectVoiceActivity(inputPath, sileroOpts)
-    }
     case "active-gate-og": {
       const ActiveGateOgVAD = await import("../vad/ActiveGateOg.ts")
       const activeGateOgOpts =

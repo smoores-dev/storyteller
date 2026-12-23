@@ -2,12 +2,12 @@ import assert from "node:assert"
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
+import pino from "pino"
 import { describe, it, type TestContext } from "vitest"
 
 import { Epub } from "@storyteller/epub"
 import { MediaType } from "@storyteller/media-types"
 
-import { createLogger } from "../../common/logging.ts"
 import { EmissionsReader } from "../../emit/fs.ts"
 import { createAlignmentSnapshot } from "../../snapshot/ctc/snapshot.ts"
 import { Aligner } from "../ctc/Aligner.ts"
@@ -15,7 +15,7 @@ import { Aligner } from "../ctc/Aligner.ts"
 const itLocally = process.env["TEST_LOCAL_ONLY"] ? it : it.skip
 
 function createTestLogger() {
-  return createLogger(process.env["CI"] ? "silent" : "info")
+  return pino({ level: process.env["CI"] ? "silent" : "info" })
 }
 
 function sanitizeFilename(title: string): string {

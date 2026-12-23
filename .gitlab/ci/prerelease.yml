@@ -74,14 +74,16 @@
         exit 1
       fi
 
-      # With no previous release the range starts at the beginning of the
-      # repository: the endpoint accepts a missing "from", but an empty one is a
-      # 422 and no notes at all.
-      range=""
-      if [ -n "$from_sha" ]; then
-        range="from=$from_sha&"
+      # The first release of a package has no previous tag to use as a range
+      # start. Use a placeholder instead of generating notes for the whole
+      # repository.
+      if [ -z "$from_sha" ]; then
+        printf '%s\n' 'First release!' > release_notes.md
+        exit 0
       fi
-      echo "Release notes for $PACKAGE $version: ${from_sha:-the beginning of the repository}..$to_sha"
+
+      range="from=$from_sha&"
+      echo "Release notes for $PACKAGE $version: $from_sha..$to_sha"
 
       # Generating a changelog walks the repository server side, so it gets a
       # longer timeout than a page of the release list.

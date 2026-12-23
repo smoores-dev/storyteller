@@ -2,12 +2,12 @@ import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import pino from "pino"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { resolveCtcRun } from "@storyteller/ghost-story"
 
 import { hashAudioStream } from "../../common/ffmpeg.ts"
-import { createLogger } from "../../common/logging.ts"
 import { emit } from "../emit.ts"
 import { emissionsMatchAudio } from "../identity.ts"
 
@@ -99,7 +99,7 @@ describe("emissionsMatchAudio", () => {
 
 describe("emit", () => {
   function run(signal: AbortSignal, onStale: (message: string) => void) {
-    const logger = createLogger("silent")
+    const logger = pino({ level: "silent" })
     vi.spyOn(logger, "warn").mockImplementation(onStale as never)
     return emit(audio, emissions, {
       engine: "ctc-local",

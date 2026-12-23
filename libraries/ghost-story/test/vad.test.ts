@@ -12,7 +12,6 @@ import {
   vadFromFile,
 } from "../src/vad/ActiveGate.js"
 import { detectVoiceActivity as detectVoiceActivityActiveGate } from "../src/vad/ActiveGateOg.js"
-import { detectVoiceActivity as detectVoiceActivitySilero } from "../src/vad/Silero.js"
 
 async function loadAudioFile(path: string): Promise<RawAudio> {
   return new Promise((resolve, reject) => {
@@ -69,31 +68,6 @@ describe("ActiveGate VAD OG", () => {
     assert.ok(
       segments.filter((s) => s.type === "segment" && s.text === "active")
         .length > 0,
-      "should produce speech segments",
-    )
-    assert.ok(
-      segments.every((s) => s.startTime >= 0),
-      "startTime should be non-negative",
-    )
-    assert.ok(
-      segments.every((s) => s.endTime > s.startTime),
-      "endTime should be after startTime",
-    )
-    console.log(`detected ${segments.length} speech segments`)
-    console.log("first few segments:", segments.slice(0, 5))
-  })
-})
-
-describe("Silero VAD", () => {
-  it("detects voice activity in audio file", async () => {
-    const inputPath = new URL(
-      "./test-data/poemsbywomen_01__64kb.mp3",
-      import.meta.url,
-    ).pathname
-    const segments = await detectVoiceActivitySilero(inputPath)
-    assert.ok(segments.length > 0, "should produce segments")
-    assert.ok(
-      segments.every((s) => s.isSpeech),
       "should produce speech segments",
     )
     assert.ok(

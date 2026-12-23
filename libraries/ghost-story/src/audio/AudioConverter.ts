@@ -1,8 +1,7 @@
 import { execFile } from "node:child_process"
-import { createReadStream, createWriteStream } from "node:fs"
+import { createReadStream } from "node:fs"
 import { rm } from "node:fs/promises"
 import type { Readable } from "node:stream"
-import { pipeline } from "node:stream/promises"
 import { promisify } from "node:util"
 
 import { Converter } from "ffmpeg-stream"
@@ -19,15 +18,8 @@ async function execFileAsync(
 }
 
 import { type ConversionMode, getConversionMode } from "../config.ts"
-import { type RecognitionEngine } from "../constants.ts"
 
-import {
-  type AudioFormat,
-  formatToExtension,
-  getTargetFormat,
-  needsConversion,
-  serviceCapabilities,
-} from "./AudioFormat.ts"
+import { type AudioFormat, formatToExtension } from "./AudioFormat.ts"
 import {
   type AudioSource,
   audioSourceFromBuffer,
@@ -204,83 +196,6 @@ export function convertToStream(
     stream: outputStream,
     runConversion: () => converter.run(),
   }
-}
-
-export interface PrepareForServiceOptions {
-  service: RecognitionEngine
-  preferFile?: boolean
-  preferStream?: boolean
-}
-
-export async function prepareForService(
-  source: AudioSource,
-  options: PrepareForServiceOptions,
-): Promise<PreparedAudio> {
-  const caps = serviceCapabilities[options.service]
-  if (!(caps as unknown)) {
-    throw new Error(`Unknown service: ${options.service}`)
-  }
-
-  const inputFormat = source.format
-  const requiresConversion = needsConversion(inputFormat, options.service)
-  const targetFormat = getTargetFormat(inputFormat, options.service)
-
-  if (!requiresConversion) {
-    if (caps.requiresFile && source.type !== "file") {
-      return writeToTempFile(source)
-    }
-    return { source, [Symbol.asyncDispose]: async () => {} }
-  }
-
-  const conversionOptions: ConversionOptions = {
-    targetFormat,
-    sampleRate: caps.preferredSampleRate,
-    channels: caps.preferredChannels,
-  }
-
-  if (caps.requiresFile || options.preferFile) {
-    return convertToFile(source, conversionOptions)
-  }
-
-  if (caps.requiresBase64) {
-    return convertToBuffer(source, conversionOptions)
-  }
-
-  return convertToFile(source, conversionOptions)
-}
-
-async function writeToTempFile(source: AudioSource): Promise<PreparedAudio> {
-  const tempPath = scratchPath(
-    `audio-temp-${Date.now()}${formatToExtension(source.format)}`,
-  )
-  const readable = toReadStream(source)
-  const writable = createWriteStream(tempPath)
-  await pipeline(readable, writable)
-
-  return {
-    source: audioSourceFromFile(tempPath, source.format),
-    [Symbol.asyncDispose]: async () => {
-      await rm(tempPath, { force: true }).catch(() => {})
-    },
-  }
-}
-
-export async function prepareWavForService(
-  source: AudioSource,
-  options: {
-    sampleRate?: number | undefined
-    channels?: number | undefined
-  } = {},
-): Promise<PreparedAudio> {
-  if (source.format === "wav" && source.type === "file") {
-    return { source, [Symbol.asyncDispose]: async () => {} }
-  }
-
-  return convertToFile(source, {
-    targetFormat: "wav",
-    sampleRate: options.sampleRate ?? 16000,
-    channels: options.channels ?? 1,
-  })
 }
 
 export function createStreamingConversion(

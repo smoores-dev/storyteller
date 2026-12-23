@@ -51,7 +51,7 @@
     "/applications/web/work-dist",
     "/applications/web/file-write-dist",
     "/applications/web/whisper-builds",
-    "libraries/ghost-story/openapi.json",
+    "applications/estie/openapi.json",
     "libraries/epub/index.js",
     "libraries/epub/index.cjs",
     "libraries/epub/index.d.ts",
@@ -89,7 +89,7 @@
     "/libraries/StorytellerKit/Sources/Kit/Resources/WebResources/foliate-js/vendor/zip.js",
     "libraries/StorytellerKit/Tests/Browser/test-results/",
     "libraries/StorytellerKit/Tests/Browser/playwright-report/",
-    "/libraries/align/bundle/",
+    "/applications/estie/bundle/",
     "tools/crengine-oracle/fixtures",
     "libraries/crengine-xpointer/src/__test__/oracle"
   ]

@@ -25,7 +25,7 @@ const studio = {
   contentRoots: ["docs", "versioned_docs", "contributing", "blog"],
   staticRoot: "static",
   // repository folders outside this site the studio may edit (library READMEs)
-  externalRoots: ["libraries"],
+  externalRoots: ["libraries", "applications/estie"],
   editPath: "/edit",
   hourlyRequestLimit: Number(process.env.STUDIO_GITLAB_HOURLY_LIMIT ?? 5000),
   releasePackage: process.env.STUDIO_RELEASE_PACKAGE ?? "@storyteller/docs",
@@ -60,7 +60,7 @@ const config = {
   favicon: "img/favicon.ico",
 
   // Set the production url of your site here
-  url: "https://storyteller-platform.dev/",
+  url: "https://storyteller.sh/",
   // Set the /<baseUrl>/ pathname under which your site is served
   // For GitHub pages deployment, it is often '/<projectName>/'
   baseUrl: "/",

@@ -21,8 +21,8 @@ native window. The runtime layout mirrors the Docker runner stage and
   ports, spawns `node server.js` with the same env the Docker image uses, polls
   `/api/health`, and then navigates the window to the local server. On quit it
   SIGTERMs the server so readium and sqlite shut down cleanly.
-- whisper.cpp is not bundled: ghost-story downloads the right variant (CoreML on
-  Apple Silicon) on first transcription, same as always.
+- The CTC emission runtime is staged with the web server; models are downloaded
+  and cached by `estie` on demand.
 
 Server logs land in the app data dir as `server.log`
 (`~/Library/Application Support/dev.storyteller-platform.tauri/` on macOS).
@@ -179,8 +179,8 @@ because the reader sniffs `AppleWebKit`). The web app checks either via
 
 ## Windows notes
 
-- Shutdown uses `taskkill /T /F` (no POSIX signals); whisper/okmain specifics
-  are handled on a separate branch.
+- Shutdown uses `taskkill /T /F` (no POSIX signals); native inference
+  dependencies are handled by the staged runtime.
 
 ## Distributing macOS builds
 

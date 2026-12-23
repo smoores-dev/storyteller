@@ -107,24 +107,24 @@ Things may be missing; note anything that is. Record:
 
 Storyteller's web worker (`applications/web/src/work/worker.ts`) runs these
 stages in order. Each one has a CLI equivalent in
-`libraries/align/src/cli/bin.ts`:
+`applications/estie/src/bin.ts`:
 
-1. **Split and transcode the audio** (`stalign process`,
+1. **Split and transcode the audio** (`estie process`,
    `libraries/align/src/process/`). This turns the input audiobook into
    `transcoded-audio/`. `ranges.ts` chooses where to cut files, using chapter
    marks and voice activity detection; `trackSource.ts` records where each
    output file came from. This step _can_ be skipped if alignment is run
    manually, but the Storyteller web app currently always runs it.
-2. **Emit** (`stalign emit`, `libraries/align/src/emit/` and
+2. **Emit** (`estie emit`, `libraries/align/src/emit/` and
    `libraries/ghost-story/src/emission/`). This runs the CTC model over each
    transcoded file in fixed chunks (25 s for MMS, 38 s for QuartzNet) and
    produces one probability distribution over characters per 20 ms frame.
    `CtcEmission.ts` does the chunking; `Wav2Vec2Onnx.ts` (MMS) and
    `ConvCtcOnnx.ts` (QuartzNet and Citrinet) run the models.
-3. **Markup** (`stalign markup`, `libraries/align/src/markup/`). This splits the
+3. **Markup** (`estie markup`, `libraries/align/src/markup/`). This splits the
    EPUB text into sentences (`segmentation.ts`) and wraps each sentence in an
    element with an id.
-4. **Align** (`stalign align --ctc`, `libraries/align/src/align/ctc/`):
+4. **Align** (`estie align`, `libraries/align/src/align/ctc/`):
    - `Aligner.ts` drives everything, one spine item (chapter) at a time.
    - `exclusions.ts`, `exclusionRules.ts` and `titleRules.ts` decide which spine
      items are front or back matter to skip (copyright pages, tables of
@@ -155,9 +155,9 @@ as an open question, and explain what it would cost other books.
 - **Spine items and audio files are unrelated.** An EPUB spine item may or may
   not be one table-of-contents chapter, and an audio file may or may not be one
   chapter either: publishers split audiobooks anywhere, including mid-sentence,
-  and `stalign process` splits long files again. So the aligner never assumes
-  that spine item N goes with audio file N, that a chapter starts at the start
-  of a file, or that chapters run in file order. Each spine item is searched for
+  and `estie process` splits long files again. So the aligner never assumes that
+  spine item N goes with audio file N, that a chapter starts at the start of a
+  file, or that chapters run in file order. Each spine item is searched for
   across the emissions of the **whole book**, concatenated (`findCtcBoundaries`
   in `ctc/search.ts`). A sentence that crosses a file boundary gets one clip per
   file. Fixes like "match chapters to files", "use the file's chapter metadata"
@@ -242,11 +242,11 @@ extracted bundle. `decode-emissions.ts` is in this skill's directory:
 ```sh
 # Greedy decode of the emissions, with timestamps in seconds into each file.
 # Optional arguments: a substring of the file name, then from and to seconds.
-yarn tsx ../../.claude/skills/triage-alignment/decode-emissions.ts $B/emissions 00003 0 60
+yarn tsx --conditions=@storyteller ../../.claude/skills/triage-alignment/decode-emissions.ts $B/emissions 00003 0 60
 
 # Every sentence of the readaloud next to the decode of the audio clip it was
 # aligned to. Mismatched Text/Audio pairs show exactly where it goes wrong.
-yarn tsx src/cli/bin.ts snapshot --ctc --emissions $B/emissions --epub $B/readaloud.epub /tmp/storyteller-triage/<name>/snapshot.txt
+yarn tsx --conditions=@storyteller ../../applications/estie/src/bin.ts snapshot --emissions $B/emissions --epub $B/readaloud.epub /tmp/storyteller-triage/<name>/snapshot.txt
 ```
 
 The decode has no spaces or punctuation and misspells things; that's normal.
@@ -264,8 +264,8 @@ experiment with it:
 
 ```sh
 S=/tmp/storyteller-triage/<name>
-npx tsx src/cli/bin.ts markup --granularity <granularity> $B/ebook.epub $S/markedup.epub
-npx tsx src/cli/bin.ts align --ctc --no-progress \
+npx tsx --conditions=@storyteller ../../applications/estie/src/bin.ts markup --granularity <granularity> $B/ebook.epub $S/markedup.epub
+npx tsx --conditions=@storyteller ../../applications/estie/src/bin.ts align --no-progress \
   --emissions $B/emissions --audiobook $B/transcoded-audio \
   --epub $S/markedup.epub --reports $S/report.json --output $S/readaloud.epub \
   --granularity <granularity> --language <language>
