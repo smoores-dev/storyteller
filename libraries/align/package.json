@@ -1,6 +1,6 @@
 {
   "name": "@storyteller/align",
-  "version": "0.2.19",
+  "version": "0.3.0",
   "description": "A library for automatically aligning audiobooks and EPUBs to produce Media Overlays",
   "author": "Shane Friedman",
   "license": "MIT",
