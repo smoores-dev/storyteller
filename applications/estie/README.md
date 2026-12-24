@@ -137,8 +137,17 @@ of uploaded audio in its cache. Use `--host`, `--port`/`-p`, `--device`/`-d`,
 `--cache-size` to customize it. `STORYTELLER_WHISPER_VARIANT` can provide a
 device hint; otherwise `estie` checks for `nvidia-smi` before choosing a device.
 
-The server exposes `/v1/capabilities`, `/v1/models`, `/v1/files`, and the
-emission job routes. Its OpenAPI document is available at `/openapi.json`.
+The server exposes `/v1/capabilities`, `/v1/models`, `/v1/files`, `/v1/uploads`,
+and the emission job routes. Its OpenAPI document is available at
+`/openapi.json`.
+
+For resumable uploads, use tus 1.0.0 at `/v1/uploads`. Send `Upload-Length` and
+`Upload-Metadata` when creating an upload. The metadata must include `sha256`
+(the lowercase SHA-256 of the complete file) and may include `ext` (such as
+`.mp3`). Use `PATCH` with `Upload-Offset` to send chunks, and `HEAD` to check
+the offset. After the final chunk, the server verifies the hash and makes the
+file available at `/v1/files/:sha256`. Incomplete uploads expire one hour after
+creation.
 
 ## Models
 

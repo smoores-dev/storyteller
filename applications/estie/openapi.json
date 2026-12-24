@@ -2,7 +2,7 @@
   "info": {
     "title": "estie",
     "version": "1",
-    "description": "The HTTP API of `estie serve`, which lets Storyteller run speech models on another machine.\n\nUpload audio once to `/v1/files` and refer to it by its SHA-256 afterwards. Every service responds the same way. `POST /v1/{service}` returns the result once the work is done. `POST /v1/{service}/jobs`."
+    "description": "The HTTP API of `estie serve`, which lets Storyteller run speech models on another machine.\n\nUpload audio to `/v1/files`, or resumably to `/v1/uploads`, and refer to it by its SHA-256 afterwards. Every service responds the same way. `POST /v1/{service}` returns the result once the work is done. `POST /v1/{service}/jobs`."
   },
   "servers": [
     {
@@ -24,6 +24,130 @@
   ],
   "openapi": "3.1.0",
   "paths": {
+    "/v1/uploads": {
+      "post": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Create a resumable upload",
+        "description": "Use tus 1.0.0 with Upload-Length and Upload-Metadata. Metadata requires sha256 and may include ext.",
+        "responses": {
+          "201": {
+            "description": "The upload was created."
+          },
+          "400": {
+            "description": "The tus request or metadata is invalid."
+          },
+          "401": {
+            "description": "Unauthorized."
+          },
+          "412": {
+            "description": "Tus-Resumable is missing."
+          }
+        }
+      },
+      "options": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "List tus capabilities",
+        "responses": {
+          "204": {
+            "description": "The supported tus extensions."
+          },
+          "401": {
+            "description": "Unauthorized."
+          }
+        }
+      }
+    },
+    "/v1/uploads/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "head": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Check an upload offset",
+        "responses": {
+          "200": {
+            "description": "The current upload offset."
+          },
+          "401": {
+            "description": "Unauthorized."
+          },
+          "404": {
+            "description": "The upload does not exist."
+          },
+          "410": {
+            "description": "The upload expired."
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Write an upload chunk",
+        "description": "Send application/offset+octet-stream with Upload-Offset. The final chunk verifies sha256 before storing the file.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/offset+octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The chunk was written."
+          },
+          "400": {
+            "description": "The tus request is invalid."
+          },
+          "401": {
+            "description": "Unauthorized."
+          },
+          "404": {
+            "description": "The upload does not exist."
+          },
+          "409": {
+            "description": "The upload offset does not match."
+          },
+          "422": {
+            "description": "The completed file does not match sha256."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Uploads"
+        ],
+        "summary": "Delete an incomplete upload",
+        "responses": {
+          "204": {
+            "description": "The upload was deleted."
+          },
+          "401": {
+            "description": "Unauthorized."
+          },
+          "404": {
+            "description": "The upload does not exist."
+          }
+        }
+      }
+    },
     "/v1/capabilities": {
       "get": {
         "tags": [

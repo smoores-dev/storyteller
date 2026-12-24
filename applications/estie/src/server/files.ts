@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto"
 import { createReadStream, createWriteStream } from "node:fs"
-import { rename, rm, stat } from "node:fs/promises"
+import { mkdir, rename, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { type ReadableStream as NodeReadableStream } from "node:stream/web"
 
+import { FileStore as TusFileStore } from "@tus/file-store"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod/v4"
@@ -33,7 +34,11 @@ export interface FileStore {
   ): Promise<{ created: boolean; file: StoredFile }>
   adopt(
     path: string,
-    options: { ext?: string | undefined; signal?: AbortSignal | null },
+    options: {
+      ext?: string | undefined
+      sha256?: string | undefined
+      signal?: AbortSignal | null
+    },
   ): Promise<StoredFile>
   open(sha256: string): Promise<FileLease | null>
   [Symbol.asyncDispose]: () => Promise<void>
@@ -46,16 +51,26 @@ export interface DiskFileStoreOptions {
   idleTimeout?: number | undefined
 }
 
+export interface DiskFileStore extends FileStore {
+  readonly tusStore: TusFileStore
+}
+
 type Entry = { path: string; size: number; used: number; leases: number }
 
 const RM_OPTIONS = { force: true, recursive: true, maxRetries: 3 } as const
 
 export async function diskFileStore(
   options: DiskFileStoreOptions = {},
-): Promise<FileStore> {
+): Promise<DiskFileStore> {
   const scratch = await Scratch.create()
   const maxBytes = options.maxBytes ?? 10 * 1024 ** 3
   const idleTimeout = options.idleTimeout ?? 60 * 60 * 1000
+  const tusDirectory = join(scratch.path, "tus")
+  await mkdir(tusDirectory, { recursive: true })
+  const tusStore = new TusFileStore({
+    directory: tusDirectory,
+    expirationPeriodInMilliseconds: idleTimeout,
+  })
   const entries = new Map<string, Entry>()
 
   const drop = async (sha256: string, entry: Entry) => {
@@ -79,6 +94,7 @@ export async function diskFileStore(
 
   const sweep = setInterval(
     () => {
+      void tusStore.deleteExpired().catch(() => undefined)
       const cutoff = Date.now() - idleTimeout
       for (const [sha256, entry] of entries) {
         if (entry.leases === 0 && entry.used < cutoff) {
@@ -105,7 +121,9 @@ export async function diskFileStore(
     return { created: true, file: { sha256, size } }
   }
 
-  const store: FileStore = {
+  const store: DiskFileStore = {
+    tusStore,
+
     async put(sha256, body, { ext, signal }) {
       const existing = entries.get(sha256)
       if (existing) {
@@ -139,7 +157,7 @@ export async function diskFileStore(
       }
     },
 
-    async adopt(path, { ext, signal }) {
+    async adopt(path, { ext, signal, sha256: expectedSha256 }) {
       try {
         const hash = createHash("sha256")
         for await (const chunk of createReadStream(path, {
@@ -147,7 +165,13 @@ export async function diskFileStore(
         })) {
           hash.update(chunk as Buffer)
         }
-        const { file } = await admit(hash.digest("hex"), path, ext)
+        const actualSha256 = hash.digest("hex")
+        if (expectedSha256 && actualSha256 !== expectedSha256) {
+          throw new HashMismatchError(
+            `The upload hashes to ${actualSha256}, not ${expectedSha256}`,
+          )
+        }
+        const { file } = await admit(actualSha256, path, ext)
         return file
       } catch (cause) {
         await rm(path, RM_OPTIONS)

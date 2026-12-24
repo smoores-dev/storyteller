@@ -39,6 +39,8 @@
     "@storyteller/epub": "workspace:^",
     "@storyteller/fs": "workspace:^",
     "@storyteller/ghost-story": "workspace:^",
+    "@tus/file-store": "^2.0.0",
+    "@tus/server": "^2.2.0",
     "cli-progress": "catalog:",
     "hono": "^4.13.5",
     "hono-zod-openapi": "^1.1.1",

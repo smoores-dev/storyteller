@@ -25,7 +25,7 @@ import {
 } from "@storyteller/ghost-story/protocol"
 
 import {
-  type FileStore,
+  type DiskFileStore,
   type Jobs,
   createServer,
   diskFileStore,
@@ -107,7 +107,7 @@ describe("emission server", () => {
   let scratch: Scratch
   let audio: string
   let jobs: Jobs
-  let files: FileStore
+  let files: DiskFileStore
   let service: ReturnType<typeof emissionService>
   let app: ReturnType<typeof createServer>
   let server: ServerType

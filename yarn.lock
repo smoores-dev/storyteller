@@ -24234,6 +24234,8 @@ __metadata:
     "@storyteller/fs": "workspace:^"
     "@storyteller/ghost-story": "workspace:^"
     "@tsconfig/strictest": "catalog:"
+    "@tus/file-store": "npm:^2.0.0"
+    "@tus/server": "npm:^2.2.0"
     "@types/cli-progress": "catalog:"
     "@types/node": "catalog:"
     cli-progress: "catalog:"

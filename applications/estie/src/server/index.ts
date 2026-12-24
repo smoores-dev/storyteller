@@ -4,6 +4,7 @@ export {
   remoteRun,
 } from "./emissionServer.ts"
 export {
+  type DiskFileStore,
   type DiskFileStoreOptions,
   type FileLease,
   type FileStore,

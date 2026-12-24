@@ -12,8 +12,9 @@ import {
   modelListSchema,
 } from "@storyteller/ghost-story/protocol"
 
-import { type FileStore, fileRoutes } from "./files.ts"
+import { type DiskFileStore, fileRoutes } from "./files.ts"
 import { errorResponses, openApi } from "./openapi.ts"
+import { uploadOpenApiPaths, uploadRoutes } from "./uploads.ts"
 
 export const OPENAPI_PATH = "/openapi.json"
 
@@ -28,7 +29,7 @@ export interface Service<Capabilities = unknown> {
 
 export interface HttpServerOptions {
   services: Service[]
-  files: FileStore
+  files: DiskFileStore
   apiKey: string
 }
 
@@ -108,6 +109,7 @@ export function createServer(options: HttpServerOptions): Hono {
   )
 
   app.route("/v1/files", fileRoutes(options.files))
+  app.route("/v1/uploads", uploadRoutes(options.files))
   for (const service of options.services) {
     app.route("/v1", service.routes)
   }
@@ -121,9 +123,10 @@ export function createServer(options: HttpServerOptions): Hono {
         description: [
           "The HTTP API of `estie serve`, which lets Storyteller run speech models on another machine.",
           "",
-          "Upload audio once to `/v1/files` and refer to it by its SHA-256 afterwards. Every service responds the same way. `POST /v1/{service}` returns the result once the work is done. `POST /v1/{service}/jobs`.",
+          "Upload audio to `/v1/files`, or resumably to `/v1/uploads`, and refer to it by its SHA-256 afterwards. Every service responds the same way. `POST /v1/{service}` returns the result once the work is done. `POST /v1/{service}/jobs`.",
         ].join("\n"),
       },
+      paths: uploadOpenApiPaths,
       servers: [
         {
           url: "http://{host}:{port}",
