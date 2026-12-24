@@ -14,6 +14,7 @@ include:
   - local: ".gitlab/ci/prerelease.yml"
   - local: ".gitlab/ci/bump-versions.yml"
   - local: ".gitlab/ci/publish-web.yml"
+  - local: ".gitlab/ci/publish-estie.yml"
   - local: ".gitlab/ci/publish-tauri.yml"
   - local: ".gitlab/ci/publish-packages.yml"
   - local: ".gitlab/ci/publish-mobile.yml"

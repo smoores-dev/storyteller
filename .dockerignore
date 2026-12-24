@@ -45,6 +45,13 @@
 !/libraries/align
 /libraries/align/src/**/__fixtures__/
 /libraries/align/node_modules
+!/applications/estie
+/applications/estie/node_modules
+/applications/estie/dist
+/applications/estie/bundle
+/applications/estie/estie
+/applications/estie/estie.exe
+/applications/estie/sea-config.json
 !/applications/web
 !/docker-scripts
 !/scripts
