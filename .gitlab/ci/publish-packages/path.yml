@@ -1,0 +1,19 @@
+.path-package:
+  variables:
+    PACKAGE: path
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^path-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-path:
+  extends: [.npm-publish-base, .path-package]
+
+prerelease-path:
+  extends: [.prerelease-base, .path-package]
+
+release-path:
+  extends: [.npm-release-base, .path-package]
+  needs:
+    - job: prerelease-path
+      artifacts: true

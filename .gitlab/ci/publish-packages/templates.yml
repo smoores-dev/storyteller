@@ -1,0 +1,41 @@
+.npm-publish-base:
+  extends: .yarn_cache
+  image: node:26.15.1
+  stage: publish
+  id_tokens:
+    NPM_ID_TOKEN:
+      aud: "npm:registry.npmjs.org"
+  variables:
+    GITLAB: "true"
+    COREPACK_FLAGS: ""
+  script:
+    - TAG=${CI_COMMIT_TAG##*-}
+    - |
+      case "$TAG" in
+        alpha*) TAG="alpha" ;;
+        beta*) TAG="beta" ;;
+        rc*) TAG="rc" ;;
+        experimental*) TAG="experimental" ;;
+        dev*) TAG="dev" ;;
+        test*) TAG="test" ;;
+        preview*) TAG="preview" ;;
+        *) TAG="latest" ;;
+      esac
+    - npm i -g $COREPACK_FLAGS corepack
+    - yarn workspaces focus @storyteller/$PACKAGE
+    - yarn workspace @storyteller/$PACKAGE npm publish --tag="$TAG"
+
+.npm-release-base:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  script:
+    - echo "Creating release for $CI_COMMIT_TAG"
+  release:
+    name: "Release $CI_COMMIT_TAG"
+    description: release_notes.md
+    tag_name: "$CI_COMMIT_TAG"
+    ref: "$CI_COMMIT_SHA"
+    assets:
+      links:
+        - name: "NPM package for @storyteller/$PACKAGE"
+          url: "https://npmjs.com/package/@storyteller/$PACKAGE"

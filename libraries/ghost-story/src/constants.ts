@@ -212,8 +212,6 @@ export function ctcDeviceCapabilities(
 
   const gpuVariant =
     variantName.includes("cuda") ||
-    variantName.includes("rocm") ||
-    variantName.includes("sycl") ||
     variantName.includes("vulkan") ||
     variantName.includes("coreml")
 

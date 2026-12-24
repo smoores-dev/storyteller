@@ -1,0 +1,19 @@
+.mapping-package:
+  variables:
+    PACKAGE: mapping
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^mapping-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-mapping:
+  extends: [.npm-publish-base, .mapping-package]
+
+prerelease-mapping:
+  extends: [.prerelease-base, .mapping-package]
+
+release-mapping:
+  extends: [.npm-release-base, .mapping-package]
+  needs:
+    - job: prerelease-mapping
+      artifacts: true

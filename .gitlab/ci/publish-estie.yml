@@ -57,15 +57,6 @@ publish-estie-gpu:
       - VARIANT: vulkan
         BASE_TAG: vulkan
         ESTIE_CUDA: "false"
-      - VARIANT: rocm
-        BASE_TAG: rocm
-        ESTIE_CUDA: "false"
-      - VARIANT: blas
-        BASE_TAG: blas
-        ESTIE_CUDA: "false"
-      - VARIANT: sycl
-        BASE_TAG: sycl
-        ESTIE_CUDA: "false"
   script:
     - docker buildx build --provenance=false --sbom=false --build-arg
       BASE_TAG=$BASE_TAG --build-arg WHISPER_VARIANT=linux-x64-$VARIANT
@@ -122,7 +113,7 @@ publish-estie-multiarch:
       if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview)\.\d+$'; then
         PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.\d+$//')
       fi
-      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:" "rocm:" "blas:" "sycl:"; do
+      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:"; do
         VARIANT="${entry%%:*}"
         MAJOR_ALIAS="${entry#*:}"
         TAGS="--tag $ESTIE_IMAGE:$CI_COMMIT_TAG-$VARIANT"

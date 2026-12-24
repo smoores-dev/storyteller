@@ -1,0 +1,19 @@
+.uri-fragment-package:
+  variables:
+    PACKAGE: uri-fragment
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^uri-fragment-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-uri-fragment:
+  extends: [.npm-publish-base, .uri-fragment-package]
+
+prerelease-uri-fragment:
+  extends: [.prerelease-base, .uri-fragment-package]
+
+release-uri-fragment:
+  extends: [.npm-release-base, .uri-fragment-package]
+  needs:
+    - job: prerelease-uri-fragment
+      artifacts: true

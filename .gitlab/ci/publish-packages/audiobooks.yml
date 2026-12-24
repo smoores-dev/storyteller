@@ -1,0 +1,19 @@
+.audiobooks-package:
+  variables:
+    PACKAGE: audiobooks
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^audiobooks-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-audiobooks:
+  extends: [.npm-publish-base, .audiobooks-package]
+
+prerelease-audiobooks:
+  extends: [.prerelease-base, .audiobooks-package]
+
+release-audiobooks:
+  extends: [.npm-release-base, .audiobooks-package]
+  needs:
+    - job: prerelease-audiobooks
+      artifacts: true

@@ -1,0 +1,19 @@
+.alignment-reports-package:
+  variables:
+    PACKAGE: alignment-reports
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reports-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-alignment-reports:
+  extends: [.npm-publish-base, .alignment-reports-package]
+
+prerelease-alignment-reports:
+  extends: [.prerelease-base, .alignment-reports-package]
+
+release-alignment-reports:
+  extends: [.npm-release-base, .alignment-reports-package]
+  needs:
+    - job: prerelease-alignment-reports
+      artifacts: true

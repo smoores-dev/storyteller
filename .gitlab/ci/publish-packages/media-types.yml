@@ -1,0 +1,19 @@
+.media-types-package:
+  variables:
+    PACKAGE: media-types
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^media-types-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-media-types:
+  extends: [.npm-publish-base, .media-types-package]
+
+prerelease-media-types:
+  extends: [.prerelease-base, .media-types-package]
+
+release-media-types:
+  extends: [.npm-release-base, .media-types-package]
+  needs:
+    - job: prerelease-media-types
+      artifacts: true

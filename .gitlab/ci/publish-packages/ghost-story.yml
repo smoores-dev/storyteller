@@ -1,0 +1,19 @@
+.ghost-story-package:
+  variables:
+    PACKAGE: ghost-story
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^ghost-story-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-ghost-story:
+  extends: [.npm-publish-base, .ghost-story-package]
+
+prerelease-ghost-story:
+  extends: [.prerelease-base, .ghost-story-package]
+
+release-ghost-story:
+  extends: [.npm-release-base, .ghost-story-package]
+  needs:
+    - job: prerelease-ghost-story
+      artifacts: true

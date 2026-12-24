@@ -1,0 +1,19 @@
+.web-ui-package:
+  variables:
+    PACKAGE: web-ui
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^web-ui-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-web-ui:
+  extends: [.npm-publish-base, .web-ui-package]
+
+prerelease-web-ui:
+  extends: [.prerelease-base, .web-ui-package]
+
+release-web-ui:
+  extends: [.npm-release-base, .web-ui-package]
+  needs:
+    - job: prerelease-web-ui
+      artifacts: true

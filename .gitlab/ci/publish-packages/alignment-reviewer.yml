@@ -1,0 +1,19 @@
+.alignment-reviewer-package:
+  variables:
+    PACKAGE: alignment-reviewer
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^alignment-reviewer-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-alignment-reviewer:
+  extends: [.npm-publish-base, .alignment-reviewer-package]
+
+prerelease-alignment-reviewer:
+  extends: [.prerelease-base, .alignment-reviewer-package]
+
+release-alignment-reviewer:
+  extends: [.npm-release-base, .alignment-reviewer-package]
+  needs:
+    - job: prerelease-alignment-reviewer
+      artifacts: true

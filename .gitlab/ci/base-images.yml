@@ -69,10 +69,7 @@ build-base-gpu:
           - cuda-11.8
           - cuda-12.9
           - cuda-13.1
-          - rocm
           - vulkan
-          - blas
-          - sycl
   script:
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then

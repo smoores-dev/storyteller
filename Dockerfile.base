@@ -1,13 +1,10 @@
-# GPU_VARIANT can be: cpu, cuda-11.8, cuda-12.9, cuda-13.1, vulkan, sycl
+# GPU_VARIANT can be: cpu, cuda-11.8, cuda-12.9, cuda-13.1, vulkan
 ARG GPU_VARIANT=cpu
 
 # cuda-11 needs ubuntu 22.04, everything else uses 24.04, so we are forced to do this silly thing if we dont also want to have the ubuntu version be an argument
 FROM ubuntu:22.04 AS base-cuda-11.8
 FROM ubuntu:24.04 AS base-cuda-12.9
 FROM ubuntu:24.04 AS base-cuda-13.1
-FROM ubuntu:24.04 AS base-rocm
-FROM ubuntu:24.04 AS base-blas
-FROM ubuntu:24.04 AS base-sycl
 FROM ubuntu:24.04 AS base-vulkan
 FROM ubuntu:24.04 AS base-cpu
 
@@ -65,66 +62,10 @@ RUN if [ "$GPU_VARIANT" = "vulkan" ]; then \
       rm -rf /var/lib/apt/lists/*; \
     fi
 
-RUN if [ "$GPU_VARIANT" = "blas" ]; then \
-      apt-get update && \
-      apt-get install -y --no-install-recommends \
-        libopenblas-dev \
-        pkg-config && \
-      rm -rf /var/lib/apt/lists/*; \
-    fi
-
-# sycl: install intel gpu repos and runtime libs
-RUN if [ "$GPU_VARIANT" = "sycl" ]; then \
-    mkdir -p /usr/share/keyrings && \
-    curl -fsSL https://repositories.intel.com/gpu/intel-graphics.key | \
-      gpg --dearmor --yes -o /usr/share/keyrings/intel-graphics.gpg && \
-    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/intel-graphics.gpg] https://repositories.intel.com/gpu/ubuntu noble client" \
-      > /etc/apt/sources.list.d/intel-gpu.list && \
-    curl -fsSL https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB | \
-      gpg --dearmor --yes -o /usr/share/keyrings/oneapi-archive-keyring.gpg && \
-    echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" \
-      > /etc/apt/sources.list.d/oneAPI.list && \
-    apt-get update && \
-    apt-get install -y \
-      intel-opencl-icd \
-      intel-level-zero-gpu \
-      level-zero \
-      intel-oneapi-runtime-libs \
-      intel-oneapi-runtime-dnnl \
-      intel-oneapi-umf-1.0 \
-      software-properties-common && \
-    echo "/opt/intel/oneapi/umf/1.0/lib" > /etc/ld.so.conf.d/intel-umf.conf && \
-    find /opt/intel/oneapi -name "*.so*" -exec dirname {} \; | sort -u > /etc/ld.so.conf.d/oneapi.conf && \
-    ldconfig && \
-    add-apt-repository -y ppa:kobuk-team/intel-graphics && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends \
-      intel-opencl-icd \
-      libze-intel-gpu1 && \
-    rm -rf /var/lib/apt/lists/*; \
-fi
-
-RUN if [ "$GPU_VARIANT" = "rocm" ]; then \
-    echo "Package: *\nPin: release o=repo.radeon.com\nPin-Priority: 600" > /etc/apt/preferences.d/rocm-pin-600 && \
-    curl -sL http://repo.radeon.com/rocm/rocm.gpg.key | apt-key add - && \
-    printf "deb [arch=amd64] https://repo.radeon.com/rocm/apt/6.4.1/ noble main" | tee /etc/apt/sources.list.d/rocm.list && \
-    printf "deb [arch=amd64] https://repo.radeon.com/amdgpu/6.4.1/ubuntu noble main" | tee /etc/apt/sources.list.d/amdgpu.list && \
-    apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y  \
-      rocm-dev \
-      rocblas-dev \
-      hipblas-dev; \
-fi
-
 # set up library paths for GPU variants
 # cuda paths (harmless if /usr/local/cuda doesn't exist)
 ENV PATH="/usr/local/cuda/bin:${PATH}"
 ENV LD_LIBRARY_PATH="/usr/local/cuda/lib64:/usr/local/cuda-12.9/lib64"
-
-# oneapi/sycl paths (harmless if /opt/intel/oneapi doesn't exist)
-ENV ONEAPI_ROOT=/opt/intel/oneapi
-ENV PATH="${ONEAPI_ROOT}/compiler/latest/bin:${PATH}"
-ENV LD_LIBRARY_PATH="${ONEAPI_ROOT}/compiler/latest/lib:${ONEAPI_ROOT}/mkl/latest/lib:${LD_LIBRARY_PATH:-}"
 
 COPY scripts/install-node.sh .
 

@@ -1,0 +1,19 @@
+.epub-package:
+  variables:
+    PACKAGE: epub
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^epub-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-epub:
+  extends: [.npm-publish-base, .epub-package]
+
+prerelease-epub:
+  extends: [.prerelease-base, .epub-package]
+
+release-epub:
+  extends: [.npm-release-base, .epub-package]
+  needs:
+    - job: prerelease-epub
+      artifacts: true

@@ -46,9 +46,6 @@ publish-web-arm64:
 # BASE_TAG mapping:
 #   cuda-* variants use their base image (cuda-13.1, etc.)
 #   vulkan uses vulkan
-#   blas uses blas
-#   sycl uses sycl
-#   rocm uses main base (main) since ROCm libs are in the whisper binary
 publish-web-gpu:
   extends: .publish-web-base
   tags: [saas-linux-large-amd64]
@@ -62,12 +59,6 @@ publish-web-gpu:
         BASE_TAG: cuda-11.8
       - VARIANT: vulkan
         BASE_TAG: vulkan
-      - VARIANT: rocm
-        BASE_TAG: rocm
-      - VARIANT: blas
-        BASE_TAG: blas
-      - VARIANT: sycl
-        BASE_TAG: sycl
   script:
     - docker buildx build --provenance=false --sbom=false --build-arg
       CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=$BASE_TAG --build-arg
@@ -124,7 +115,7 @@ publish-web-multiarch:
     # create tags for GPU variants (x64 only)
     # format: VARIANT:MAJOR_ALIAS (empty means no major version alias)
     - |
-      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:" "rocm:" "blas:" "sycl:"; do
+      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:"; do
         VARIANT="${entry%%:*}"
         MAJOR_ALIAS="${entry#*:}"
 

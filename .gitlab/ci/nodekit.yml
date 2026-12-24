@@ -349,7 +349,7 @@ build-nodekit-win32-arm64-msvc:
 
 # --- publish ---
 
-# see ./publish-packages.yml in the okmain section, which this is based on
+# see ./publish-packages/okmain.yml in the okmain section, which this is based on
 publish-nodekit:
   image: node:26.15.1
   stage: publish

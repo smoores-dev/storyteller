@@ -1,0 +1,19 @@
+.intl-package:
+  variables:
+    PACKAGE: intl
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^intl-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-intl:
+  extends: [.npm-publish-base, .intl-package]
+
+prerelease-intl:
+  extends: [.prerelease-base, .intl-package]
+
+release-intl:
+  extends: [.npm-release-base, .intl-package]
+  needs:
+    - job: prerelease-intl
+      artifacts: true

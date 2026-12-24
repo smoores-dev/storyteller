@@ -1,0 +1,21 @@
+.align-package:
+  variables:
+    PACKAGE: align
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^align-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
+publish-align:
+  extends: [.npm-publish-base, .align-package]
+  variables:
+    COREPACK_FLAGS: "--force"
+
+prerelease-align:
+  extends: [.prerelease-base, .align-package]
+
+release-align:
+  extends: [.npm-release-base, .align-package]
+  needs:
+    - job: prerelease-align
+      artifacts: true
