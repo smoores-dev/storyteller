@@ -1,6 +1,6 @@
 {
   "name": "@storyteller/audiobooks",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "type": "module",
   "license": "MIT",
   "types": "dist/index.d.ts",

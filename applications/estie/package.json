@@ -1,6 +1,6 @@
 {
   "name": "estie",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A CLI to automatically align audiobooks and EPUB files",
   "license": "GPL-3.0",
   "repository": {
