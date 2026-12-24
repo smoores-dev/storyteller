@@ -203,9 +203,15 @@ function CtcDeviceField() {
 
 function CtcServerSettings() {
   const t = useTranslation("SettingsPage.tabs.processing.sections.alignment")
-  const { form } = useSettingsForm()
+  const uploadT = useTranslation("SettingsPage.tabs.server.sections.upload")
+  const { form, lockedSettings } = useSettingsForm()
   const url = useWatch({ control: form.control, name: "ctcServerUrl" })
   const apiKey = useWatch({ control: form.control, name: "ctcServerApiKey" })
+  const maxChunkSizeValue = useWatch({
+    control: form.control,
+    name: "ctcServerMaxChunkSize",
+  })
+  const isMaxChunkSizeLocked = lockedSettings.has("ctcServerMaxChunkSize")
   const [testServer, { data, error, isLoading }] = useTestCtcServerMutation()
 
   const errorMessage =
@@ -247,6 +253,48 @@ function CtcServerSettings() {
           />
         )}
       />
+      <Field orientation="horizontal" data-disabled={isMaxChunkSizeLocked}>
+        <Switch
+          id="enableCtcMaxChunkSize"
+          disabled={isMaxChunkSizeLocked}
+          checked={maxChunkSizeValue !== null}
+          onCheckedChange={(checked) => {
+            form.setValue(
+              "ctcServerMaxChunkSize",
+              checked ? 100_000_000 : null,
+              { shouldDirty: true },
+            )
+          }}
+        />
+        <div className="space-y-1">
+          <FieldLabel htmlFor="enableCtcMaxChunkSize">
+            {uploadT("enableMaxChunkSize")}
+            {isMaxChunkSizeLocked && <LockTooltip />}
+          </FieldLabel>
+          <FieldDescription>
+            {uploadT("enableMaxChunkSizeDescription")}
+          </FieldDescription>
+        </div>
+      </Field>
+      {maxChunkSizeValue !== null && (
+        <SettingsFormField
+          name="ctcServerMaxChunkSize"
+          label={uploadT("maxChunkSize")}
+          tip={uploadT("maxChunkSizeTip")}
+          render={(field, fieldState, isLocked) => (
+            <Input
+              id="ctcServerMaxChunkSize"
+              type="number"
+              disabled={isLocked || isMaxChunkSizeLocked}
+              value={field.value ?? ""}
+              onChange={(e) => {
+                field.onChange(parseInt(e.target.value) || null)
+              }}
+              aria-invalid={fieldState.invalid}
+            />
+          )}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"

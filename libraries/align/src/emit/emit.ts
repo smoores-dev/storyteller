@@ -50,6 +50,7 @@ export interface EmitOptions {
   concurrency?: number | null | undefined
   serverUrl?: string | null | undefined
   serverApiKey?: string | null | undefined
+  serverMaxChunkSize?: number | null | undefined
   logger?: Logger | null | undefined
   excludePaths?: string[] | null | undefined
 }
@@ -91,6 +92,7 @@ export async function emit(
   const server: CtcServer = {
     url: options.serverUrl ?? "",
     apiKey: options.serverApiKey,
+    maxChunkSize: options.serverMaxChunkSize,
   }
   const backend =
     engine === "ctc-server"

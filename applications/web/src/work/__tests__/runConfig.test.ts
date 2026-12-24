@@ -32,6 +32,17 @@ describe("buildRunConfig", () => {
   })
 })
 
+describe("ctc server chunk size", () => {
+  it("retains the configured value in the run config", () => {
+    const config = buildRunConfig(
+      { ...settings, ctcServerMaxChunkSize: 100_000_000 },
+      "en",
+    )
+
+    expect(config.ctcServerMaxChunkSize).toBe(100_000_000)
+  })
+})
+
 describe("applyRunConfig", () => {
   it("reads credentials from settings, not from the job config", () => {
     const config = {

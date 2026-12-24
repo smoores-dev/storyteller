@@ -16,6 +16,22 @@ describe("audio import settings", () => {
     assert.ok(SettingsSchema.safeParse(SETTINGS_DEFAULTS).success)
   })
 
+  it("defaults the CTC upload chunk size to automatic", () => {
+    assert.strictEqual(SETTINGS_DEFAULTS.ctcServerMaxChunkSize, null)
+    assert.ok(
+      SettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS,
+        ctcServerMaxChunkSize: 100_000_000,
+      }).success,
+    )
+    assert.ok(
+      !SettingsSchema.safeParse({
+        ...SETTINGS_DEFAULTS,
+        ctcServerMaxChunkSize: 0,
+      }).success,
+    )
+  })
+
   it("never transcodes at import unless the user opts in", () => {
     assert.strictEqual(SETTINGS_DEFAULTS.audioImportStrategy, "skip")
     assert.strictEqual(SETTINGS_DEFAULTS.codec, null)

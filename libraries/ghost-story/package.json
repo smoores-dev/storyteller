@@ -54,6 +54,7 @@
     "fs-extra": "~11.3.0",
     "lodash.merge": "^4.6.2",
     "onnxruntime-node": "catalog:",
+    "tus-js-client": "^4.3.1",
     "undici": "catalog:",
     "zod": "catalog:"
   },

@@ -38,6 +38,7 @@ const DEFAULT_SETTINGS: Settings = {
   ctcBatchSize: null,
   ctcServerUrl: null,
   ctcServerApiKey: null,
+  ctcServerMaxChunkSize: null,
   alignmentGranularity: "sentence",
   alignmentAutoExclude: null,
   parallelTranscodes: 1,

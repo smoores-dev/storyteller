@@ -17,6 +17,7 @@ export const RUN_CONFIG_SETTING_KEYS = [
   "alignmentGranularity",
   "alignmentAutoExclude",
   "ctcServerUrl",
+  "ctcServerMaxChunkSize",
 ] as const satisfies (keyof Settings)[]
 
 type RunConfigSettingKey = (typeof RUN_CONFIG_SETTING_KEYS)[number]

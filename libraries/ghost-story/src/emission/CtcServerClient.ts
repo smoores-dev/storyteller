@@ -1,8 +1,17 @@
 import { createHash } from "node:crypto"
 import { createReadStream, openAsBlob } from "node:fs"
+import { stat } from "node:fs/promises"
+import { type ClientRequest } from "node:http"
 import { extname } from "node:path"
 import { Readable } from "node:stream"
 import { type ReadableStream as NodeReadableStream } from "node:stream/web"
+
+import {
+  DefaultHttpStack,
+  DetailedError,
+  Upload,
+  type HttpRequest,
+} from "tus-js-client"
 
 import { type CtcDataType, type CtcModelFamily } from "../constants.ts"
 import { createTimeoutAgent } from "../fetch.ts"
@@ -24,6 +33,7 @@ export interface CtcServer {
   url: string
   apiKey?: string | null | undefined
   timeout?: number | undefined
+  maxChunkSize?: number | null | undefined
 }
 
 export interface RemoteRunOptions {
@@ -58,6 +68,33 @@ export class EmissionServerError extends Error {
 const DEFAULT_TIMEOUT = 60 * 60 * 1000
 
 const WAIT_SECONDS = 25
+
+class TimeoutHttpStack extends DefaultHttpStack {
+  constructor(
+    private readonly timeout: number,
+    private readonly serverUrl: string,
+  ) {
+    super({})
+  }
+
+  override createRequest(method: string, url: string): HttpRequest {
+    const request = super.createRequest(method, url)
+    const send = request.send.bind(request)
+    request.send = (body: unknown) => {
+      const response = send(body)
+      const nodeRequest = request.getUnderlyingObject() as ClientRequest | null
+      nodeRequest?.setTimeout(this.timeout, () => {
+        nodeRequest.destroy(
+          new Error(
+            `The emission server at ${this.serverUrl} timed out after ${this.timeout} ms`,
+          ),
+        )
+      })
+      return response
+    }
+    return request
+  }
+}
 
 type RequestOptions = RequestInit & {
   params?: Record<string, string>
@@ -184,6 +221,158 @@ export async function hashFile(
   return hash.digest("hex")
 }
 
+async function supportsTus(
+  server: CtcServer,
+  signal?: AbortSignal | null,
+): Promise<boolean> {
+  const response = await request(server, "/v1/uploads", {
+    method: "OPTIONS",
+    signal: signal ?? null,
+    accept: [404, 405],
+  })
+  if (response.status === 404 || response.status === 405) {
+    return false
+  }
+
+  const extensions = (response.headers.get("tus-extension") ?? "")
+    .split(",")
+    .map((extension) => extension.trim())
+  if (
+    response.headers.get("tus-version") !== "1.0.0" ||
+    !extensions.includes("creation")
+  ) {
+    throw new EmissionServerError(
+      `The emission server at ${server.url} did not advertise tus 1.0 with creation support`,
+      response.status,
+    )
+  }
+  return true
+}
+
+function tusError(server: CtcServer, error: unknown): EmissionServerError {
+  if (error instanceof DetailedError) {
+    const response = error.originalResponse
+    const status = response?.getStatus() ?? null
+    if (status === 401) {
+      return new EmissionServerError(
+        server.apiKey
+          ? `The emission server at ${server.url} rejected the API key`
+          : `The emission server at ${server.url} needs an API key`,
+        401,
+        { cause: error },
+      )
+    }
+    if (status === null) {
+      return new EmissionServerError(
+        `Could not reach the emission server at ${server.url}: ${error.message}`,
+        null,
+        { cause: error },
+      )
+    }
+    const body = response?.getBody() || error.message
+    return new EmissionServerError(
+      `The emission server at ${server.url} answered ${status}: ${body}`,
+      status,
+      { cause: error },
+    )
+  }
+
+  const message = error instanceof Error ? error.message : String(error)
+  return new EmissionServerError(
+    `Could not reach the emission server at ${server.url}: ${message}`,
+    null,
+    { cause: error },
+  )
+}
+
+function uploadAbortError(signal?: AbortSignal | null): Error {
+  return signal?.reason instanceof Error
+    ? signal.reason
+    : new Error("The upload was aborted")
+}
+
+async function uploadWithTus(
+  filepath: string,
+  server: CtcServer,
+  sha256: string,
+  ext: string,
+  signal?: AbortSignal | null,
+): Promise<void> {
+  const { size } = await stat(filepath)
+  const chunkSize = server.maxChunkSize
+  if (
+    chunkSize != null &&
+    (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)
+  ) {
+    throw new EmissionServerError(
+      "The maximum upload chunk size must be a positive integer",
+      null,
+    )
+  }
+
+  const stream = createReadStream(filepath)
+  let onAbort: (() => void) | undefined
+  let onStreamError: ((error: Error) => void) | undefined
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const upload = new Upload(stream, {
+        endpoint: `${server.url.replace(/\/+$/, "")}/v1/uploads`,
+        headers: server.apiKey
+          ? { Authorization: `Bearer ${server.apiKey}` }
+          : {},
+        metadata: {
+          sha256,
+          ...(ext ? { ext } : {}),
+        },
+        uploadSize: size,
+        ...(chunkSize != null && { chunkSize }),
+        parallelUploads: 1,
+        retryDelays: [0, 1000, 3000, 5000],
+        storeFingerprintForResuming: false,
+        uploadDataDuringCreation: false,
+        httpStack: new TimeoutHttpStack(
+          server.timeout ?? DEFAULT_TIMEOUT,
+          server.url,
+        ),
+        onSuccess: () => {
+          resolve()
+        },
+        onError: (error) => {
+          reject(tusError(server, error))
+        },
+      })
+      const abort = () => {
+        void upload.abort(false).catch(() => undefined)
+        reject(uploadAbortError(signal))
+      }
+      const handleStreamError = (error: Error) => {
+        reject(tusError(server, error))
+      }
+      onStreamError = handleStreamError
+      stream.on("error", handleStreamError)
+      onAbort = abort
+      if (signal?.aborted) {
+        abort()
+        return
+      }
+      signal?.addEventListener("abort", abort, { once: true })
+      try {
+        upload.start()
+      } catch (error) {
+        reject(tusError(server, error))
+      }
+    })
+  } finally {
+    if (onAbort) {
+      signal?.removeEventListener("abort", onAbort)
+    }
+    if (onStreamError) {
+      stream.off("error", onStreamError)
+    }
+    stream.destroy()
+  }
+}
+
 export async function uploadFile(
   filepath: string,
   server: CtcServer,
@@ -197,12 +386,16 @@ export async function uploadFile(
   })
   if (known.status === 404) {
     const ext = extname(filepath)
-    await request(server, `/v1/files/${sha256}`, {
-      method: "PUT",
-      body: await openAsBlob(filepath),
-      params: ext ? { ext } : {},
-      signal: signal ?? null,
-    })
+    if (await supportsTus(server, signal)) {
+      await uploadWithTus(filepath, server, sha256, ext, signal)
+    } else {
+      await request(server, `/v1/files/${sha256}`, {
+        method: "PUT",
+        body: await openAsBlob(filepath),
+        params: ext ? { ext } : {},
+        signal: signal ?? null,
+      })
+    }
   }
   return sha256
 }

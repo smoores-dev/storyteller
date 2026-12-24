@@ -39,6 +39,13 @@ The package also provides focused entry points:
 The `estie` package provides the CLI and HTTP server for these libraries; see
 [`estie`](../../applications/estie/README.md).
 
+### Remote uploads
+
+`uploadFile` uses resumable tus uploads when the estie server supports them and
+falls back to a raw PUT for older servers. Set `maxChunkSize` on `CtcServer` to
+limit each tus request in bytes. When it is `null`, the tus client's default
+chunk sizing is used.
+
 ## Development
 
 This package lives in the

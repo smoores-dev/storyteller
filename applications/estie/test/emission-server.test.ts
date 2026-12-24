@@ -1,6 +1,7 @@
 import assert from "node:assert"
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
+import { writeFile } from "node:fs/promises"
 import { type AddressInfo } from "node:net"
 import { promisify } from "node:util"
 
@@ -254,6 +255,27 @@ describe("emission server", () => {
       headers: AUTH,
     })
     assert.deepStrictEqual(new Uint8Array(await download.arrayBuffer()), body)
+  })
+
+  it("uploads a file in configured tus chunks", async () => {
+    const body = new Uint8Array([1, 2, 3, 4, 5])
+    const filepath = scratch.unique(".bin")
+    await writeFile(filepath, body)
+    const sha256 = createHash("sha256").update(body).digest("hex")
+
+    const file = await uploadFile(filepath, {
+      url,
+      apiKey: API_KEY,
+      maxChunkSize: 2,
+    })
+    assert.strictEqual(file, sha256)
+
+    const stored = await app.request(`/v1/files/${sha256}`, {
+      method: "HEAD",
+      headers: AUTH,
+    })
+    assert.strictEqual(stored.status, 200)
+    assert.strictEqual(stored.headers.get("Content-Length"), "5")
   })
 
   it("responds with 422 if a file that is not audio", async () => {

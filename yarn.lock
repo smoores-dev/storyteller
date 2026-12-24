@@ -14915,6 +14915,7 @@ __metadata:
     lodash.merge: "npm:^4.6.2"
     onnxruntime-node: "catalog:"
     tsx: "catalog:"
+    tus-js-client: "npm:^4.3.1"
     typescript: "catalog:"
     undici: "catalog:"
     vite: "catalog:"
@@ -40627,7 +40628,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tus-js-client@npm:^4.2.3":
+"tus-js-client@npm:^4.2.3, tus-js-client@npm:^4.3.1":
   version: 4.3.1
   resolution: "tus-js-client@npm:4.3.1"
   dependencies:
