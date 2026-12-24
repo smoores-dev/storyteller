@@ -1,6 +1,4 @@
 releases:
-  "@storyteller/align": patch
-  "@storyteller/ghost-story": patch
   "@storyteller/intl": patch
 
 declined:

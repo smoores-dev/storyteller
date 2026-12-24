@@ -1,5 +1,4 @@
 releases:
-  "@storyteller/align": minor
   "@storyteller/alignment-reports": patch
   "@storyteller/alignment-reviewer": patch
   "@storyteller/audiobooks": patch
