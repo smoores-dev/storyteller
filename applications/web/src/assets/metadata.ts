@@ -479,6 +479,7 @@ async function setAudioCoverImage(epub: Epub, href: string, data: Uint8Array) {
     throw new Error(`Cover type ${mediaType.mime} is not allowed: ${href}`)
   }
 
+  await epub.removeManifestItem("audio-cover-image")
   await epub.addManifestItem(
     {
       id: "audio-cover-image",
