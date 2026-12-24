@@ -1,5 +1,5 @@
 import * as os from "node:os"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 
 export function getAppDataDir(appName: string) {
   let dataDir: string
@@ -12,7 +12,13 @@ export function getAppDataDir(appName: string) {
   } else if (platform === "darwin") {
     dataDir = join(homeDir, "Library", "Application Support", appName)
   } else if (platform === "linux") {
-    dataDir = join(homeDir, ".local", "share", appName)
+    const xdgDataHome = process.env["XDG_DATA_HOME"]
+    const userDataDir =
+      xdgDataHome && isAbsolute(xdgDataHome)
+        ? xdgDataHome
+        : join(homeDir, ".local", "share")
+
+    dataDir = join(userDataDir, appName)
   } else {
     throw new Error(`Unsupport platform ${platform}`)
   }

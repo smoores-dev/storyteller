@@ -138,6 +138,7 @@ ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics
 
 ENV STORYTELLER_WORKER=worker.mjs
 ENV STORYTELLER_FILE_WRITE_WORKER=fileWriteWorker.mjs
+ENV XDG_DATA_HOME=/data
 
 WORKDIR /app/.next/standalone/applications/web
 
