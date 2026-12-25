@@ -1,0 +1,6 @@
+releases:
+  "@storyteller/align": patch
+  estie: patch
+
+declined:
+  - "@storyteller/web"

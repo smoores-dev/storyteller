@@ -13075,7 +13075,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@readium/shared@npm:2.5.0, @readium/shared@npm:^2.5.0":
+"@readium/shared@npm:2.5.0":
   version: 2.5.0
   resolution: "@readium/shared@npm:2.5.0"
   dependencies:

@@ -33,7 +33,10 @@ export const pipelineCommand = merge(
       option("--parallel-transcodes", integer()),
       1,
     ),
-    output: option("--output", path({ type: "file", extensions: [".epub"] })),
+    output: option(
+      "--output",
+      path({ type: "file", extensions: [".epub", ".gnp"] }),
+    ),
   }),
   processParser,
   merge(
