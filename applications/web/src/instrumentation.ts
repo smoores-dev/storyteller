@@ -84,14 +84,14 @@ export async function register() {
         err,
       })
     })
-  }
 
-  const cron = await import("node-cron")
-  cron.schedule("*/30 * * * *", () => {
-    syncChangelog().catch((err: unknown) => {
-      logger.error({ msg: "Periodic changelog sync failed", err })
+    const cron = await import("node-cron")
+    cron.schedule("*/30 * * * *", () => {
+      syncChangelog().catch((err: unknown) => {
+        logger.error({ msg: "Periodic changelog sync failed", err })
+      })
     })
-  })
+  }
 
   try {
     const queue = await getQueuedBooks()
