@@ -89,7 +89,7 @@ const credentialsProvider = Credentials({
   },
 })
 
-function customProviderId(name: string) {
+export function customProviderId(name: string) {
   return name
     .toLowerCase()
     .replaceAll(/ +/g, "-")
