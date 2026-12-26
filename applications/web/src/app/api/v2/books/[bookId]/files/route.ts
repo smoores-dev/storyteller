@@ -323,6 +323,31 @@ export const GET = withHasPermission<Params>("bookRead", {
 
   const hash = await computeFileHash(filepath)
 
+  const status = partialResponse ? 206 : 200
+  const headers = {
+    "Content-Disposition": contentDisposition(
+      `${book.title}${rpf ? packageExtension : extname(filepath)}`,
+      {
+        fallback: `${normalizedTitle}${rpf ? packageExtension : extname(filepath)}`,
+      },
+    ),
+    "Content-Type": rpf
+      ? MediaType.AUDIOBOOK_PACKAGE.mime
+      : (MediaType.fromPath(filepath) ?? MediaType.OCTET_STREAM).mime,
+    "Content-Length": `${end - start + 1}`,
+    "Accept-Ranges": "bytes",
+    "Last-Modified": new Date(stats.mtime).toISOString(),
+    Etag: etag,
+    "X-Storyteller-Hash": hash,
+    ...(partialResponse && {
+      "Content-Range": `bytes ${start}-${end}/${stats.size}`,
+    }),
+  }
+
+  if (request.method === "HEAD" || request.signal.aborted) {
+    return new Response(null, { status, headers })
+  }
+
   // dont make this `using`, we want to dispose of it manually
   const owned = stack.move()
   const readStream = file.createReadStream({ start, end })
@@ -338,28 +363,15 @@ export const GET = withHasPermission<Params>("bookRead", {
     }
     logger.error({ msg: "download stream error", err: error })
   })
-  readStream.once("close", () => void owned.disposeAsync())
+  const onAbort = () => readStream.destroy()
+  request.signal.addEventListener("abort", onAbort, { once: true })
+  readStream.once("close", () => {
+    request.signal.removeEventListener("abort", onAbort)
+    void owned.disposeAsync()
+  })
 
   return new Response(createReadableStreamFromReadable(readStream), {
-    status: partialResponse ? 206 : 200,
-    headers: {
-      "Content-Disposition": contentDisposition(
-        `${book.title}${rpf ? packageExtension : extname(filepath)}`,
-        {
-          fallback: `${normalizedTitle}${rpf ? packageExtension : extname(filepath)}`,
-        },
-      ),
-      "Content-Type": rpf
-        ? MediaType.AUDIOBOOK_PACKAGE.mime
-        : (MediaType.fromPath(filepath) ?? MediaType.OCTET_STREAM).mime,
-      "Content-Length": `${end - start + 1}`,
-      "Accept-Ranges": "bytes",
-      "Last-Modified": new Date(stats.mtime).toISOString(),
-      Etag: etag,
-      "X-Storyteller-Hash": hash,
-      ...(partialResponse && {
-        "Content-Range": `bytes ${start}-${end}/${stats.size}`,
-      }),
-    },
+    status,
+    headers,
   })
 })
