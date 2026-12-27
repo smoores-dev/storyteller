@@ -13,7 +13,7 @@ import {
   getUser,
   updateUser,
 } from "@/database/users"
-import { env } from "@/env"
+import { isDemoReadOnly } from "@/demoMode"
 
 export const dynamic = "force-dynamic"
 
@@ -29,6 +29,7 @@ export const GET = withHasPermission("manageSelf")((request) => {
     name: user.name,
     username: user.username,
     email: user.email,
+    readOnly: isDemoReadOnly(user),
     permissions: {
       bookCreate: user.permissions?.bookCreate ?? false,
       bookDelete: user.permissions?.bookDelete ?? false,
@@ -57,10 +58,6 @@ export const GET = withHasPermission("manageSelf")((request) => {
  */
 export const PUT = withHasPermission("manageSelf", { sessionOnly: true })(
   async (request) => {
-    if (env.STORYTELLER_DEMO_MODE) {
-      return new Response(null, { status: 403 })
-    }
-
     const parsed = ProfileUpdateSchema.safeParse(await request.json())
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid profile" }, { status: 400 })
@@ -104,6 +101,7 @@ export const PUT = withHasPermission("manageSelf", { sessionOnly: true })(
       name: updated.name,
       username: updated.username,
       email: updated.email,
+      readOnly: isDemoReadOnly(updated),
       permissions: {
         bookCreate: updated.permissions.bookCreate,
         bookDelete: updated.permissions.bookDelete,

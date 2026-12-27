@@ -28,6 +28,7 @@ import { useVersionBasePath } from "@v3/_/components/version-context"
 import { useTheme } from "@v3/_/hooks/use-theme"
 
 import { usePermission } from "@/hooks/usePermission"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { useLogoutMutation } from "@/store/api"
 import { useAppSelector } from "@/store/appState"
@@ -49,6 +50,7 @@ export function NavUser({
   const { isMobile } = useSidebar()
   const basePath = useVersionBasePath()
   const canAccessSettings = usePermission("settingsUpdate")
+  const readOnly = useReadOnly()
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation()
 
   const displayName = user.name ?? user.username ?? "User"
@@ -154,23 +156,27 @@ export function NavUser({
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem
-                nativeButton={false}
-                render={
-                  <Link
-                    href={`${basePath}/preferences`}
-                    className="flex items-center gap-2"
-                  >
-                    <icon.Settings2 />
-                    {t("account")}
-                  </Link>
-                }
-              />
+              {!readOnly && (
+                <>
+                  <DropdownMenuItem
+                    nativeButton={false}
+                    render={
+                      <Link
+                        href={`${basePath}/preferences`}
+                        className="flex items-center gap-2"
+                      >
+                        <icon.Settings2 />
+                        {t("account")}
+                      </Link>
+                    }
+                  />
 
-              <DropdownMenuItem onClick={onCustomize}>
-                <icon.AdjustmentsHorizontal />
-                {t("customize")}
-              </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onCustomize}>
+                    <icon.AdjustmentsHorizontal />
+                    {t("customize")}
+                  </DropdownMenuItem>
+                </>
+              )}
 
               <LocaleChanger nested />
             </DropdownMenuGroup>

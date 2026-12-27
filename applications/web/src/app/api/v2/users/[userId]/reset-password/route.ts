@@ -2,7 +2,6 @@ import { NextResponse } from "next/server"
 
 import { withHasPermission } from "@/auth/auth"
 import { getUser } from "@/database/users"
-import { env } from "@/env"
 import { logger } from "@/logging"
 import { createPasswordResetToken, sendPasswordReset } from "@/passwordReset"
 import { requestClient } from "@/requestClient"
@@ -23,10 +22,6 @@ export const POST = withHasPermission<Params>("userPasswordReset")(async (
   request,
   context,
 ) => {
-  if (env.STORYTELLER_DEMO_MODE) {
-    return new Response(null, { status: 403 })
-  }
-
   const { userId } = await context.params
 
   const user = await getUser(userId)

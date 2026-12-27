@@ -12,7 +12,6 @@ import {
   upsertProgression,
 } from "@/database/progressions.ts"
 import { getStorytellerBaseUrl } from "@/deviceAuthorization.ts"
-import { env } from "@/env"
 import { logger } from "@/logging.ts"
 import { locatorToProgressionDocument } from "@/progress/locators/toProgressionDocument.ts"
 import { describeUserAgent } from "@/userAgent"
@@ -34,9 +33,6 @@ export const POST = withHasPermission<Params>("bookRead")(async (
   request,
   context,
 ) => {
-  if (env.STORYTELLER_DEMO_MODE) {
-    return new Response(null, { status: 403 })
-  }
   const body = (await request.json()) as Position
   const { bookId } = await context.params
   let bookUuid: UUID

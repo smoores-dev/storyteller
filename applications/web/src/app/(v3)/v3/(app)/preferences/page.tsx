@@ -19,7 +19,7 @@ import {
 import { formUserPreferences } from "@/database/userPreferencesTypes"
 import { getUserSettings } from "@/database/userSettings"
 import { getAccounts } from "@/database/users"
-import { env } from "@/env"
+import { isDemoReadOnly } from "@/demoMode"
 
 export const metadata: Metadata = { title: null }
 
@@ -65,7 +65,7 @@ function generateSectionKeywords(
 
 export default withPageAuth<{ params: Promise<Record<string, unknown>> }>([])(
   async (_props, user) => {
-    if (env.STORYTELLER_DEMO_MODE && !user.permissions.userCreate) {
+    if (isDemoReadOnly(user)) {
       forbidden()
     }
 

@@ -36,6 +36,7 @@ import { useBookInSidePanel } from "@/app/(v3)/v3/_/hooks/use-open-book"
 import { cn } from "@/cn"
 import { type BookWithRelations } from "@/database/books"
 import { usePermissions } from "@/hooks/usePermissions"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { type StyledIcon } from "@/icons"
 import { type DisplayField } from "@/sort"
@@ -79,6 +80,7 @@ function useNavCommands(): NavCommand[] {
   const tPreferences = useTranslation("PreferencesPage")
   const c = useCommon()
   const permissions = usePermissions()
+  const readOnly = useReadOnly()
   const isTauri = useIsTauri()
 
   return useMemo(() => {
@@ -126,6 +128,32 @@ function useNavCommands(): NavCommand[] {
         ]
       : []
 
+    const preferencesCommands: NavCommand[] = [
+      {
+        key: "preferences",
+        label: preferencesLabel,
+        icon: icon.AdjustmentsHorizontal,
+        href: "/preferences",
+      },
+      ...PREFERENCE_TABS.map((tab) => ({
+        key: `preferences.${tab}`,
+        label: tPreferences.plain(`tabs.${tab}.title`),
+        parent: preferencesLabel,
+        matchParent: true,
+        icon: icon.AdjustmentsHorizontal,
+        href: `/preferences?tab=${tab}`,
+      })),
+      ...PREFERENCE_SECTIONS.map((section) => ({
+        key: `preferences.section.${section.id}`,
+        label: tPreferences.plain(
+          `tabs.${section.tab}.sections.${section.id}.title` as never,
+        ),
+        parent: `${preferencesLabel} › ${tPreferences.plain(`tabs.${section.tab}.title`)}`,
+        icon: icon.AdjustmentsHorizontal,
+        href: `/preferences?tab=${section.tab}&section=${section.id}`,
+      })),
+    ]
+
     return [
       ...BUILTIN_SIDEBAR_ITEMS.filter(
         (item) => !item.permission || !!permissions?.[item.permission],
@@ -151,31 +179,18 @@ function useNavCommands(): NavCommand[] {
         href: "/collections",
       },
       ...settingsCommands,
-      {
-        key: "preferences",
-        label: preferencesLabel,
-        icon: icon.AdjustmentsHorizontal,
-        href: "/preferences",
-      },
-      ...PREFERENCE_TABS.map((tab) => ({
-        key: `preferences.${tab}`,
-        label: tPreferences.plain(`tabs.${tab}.title`),
-        parent: preferencesLabel,
-        matchParent: true,
-        icon: icon.AdjustmentsHorizontal,
-        href: `/preferences?tab=${tab}`,
-      })),
-      ...PREFERENCE_SECTIONS.map((section) => ({
-        key: `preferences.section.${section.id}`,
-        label: tPreferences.plain(
-          `tabs.${section.tab}.sections.${section.id}.title` as never,
-        ),
-        parent: `${preferencesLabel} › ${tPreferences.plain(`tabs.${section.tab}.title`)}`,
-        icon: icon.AdjustmentsHorizontal,
-        href: `/preferences?tab=${section.tab}&section=${section.id}`,
-      })),
+      ...(readOnly ? [] : preferencesCommands),
     ]
-  }, [permissions, isTauri, tSidebar, tLibrary, tSettings, tPreferences, c])
+  }, [
+    permissions,
+    readOnly,
+    isTauri,
+    tSidebar,
+    tLibrary,
+    tSettings,
+    tPreferences,
+    c,
+  ])
 }
 
 const NO_MATCH = 99
@@ -369,6 +384,7 @@ function PaletteResults({
   onCreate: (kind: "shelf" | "collection", name: string) => void
 }) {
   const t = useTranslation("CommandPalette")
+  const readOnly = useReadOnly()
   const { bookOpenTarget } = useUserPreferences()
 
   const trimmed = query.trim()
@@ -463,7 +479,7 @@ function PaletteResults({
     </FilterableMenuGroup>
   )
 
-  const createSection = (
+  const createSection = !readOnly && (
     <FilterableMenuGroup>
       <FilterableMenuLabel>{t("sectionActions")}</FilterableMenuLabel>
       <FilterableMenuItem

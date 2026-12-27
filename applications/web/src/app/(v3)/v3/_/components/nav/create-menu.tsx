@@ -19,6 +19,7 @@ import { EntityCreateDialog } from "@v3/_/components/library/EntityCreateDialog"
 import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 
 import { usePermissions } from "@/hooks/usePermissions"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 
 import { COLLECTION_ICON, SHELF_ICON } from "./sidebar-items"
@@ -29,6 +30,7 @@ export function CreateMenu() {
   const t = useTranslation("AppSidebar")
   const tEntity = useTranslation("EntityActions")
   const permissions = usePermissions()
+  const readOnly = useReadOnly()
 
   const addBook = useAddBook()
   const [creating, setCreating] = useState<CreateTarget | null>(null)
@@ -40,6 +42,8 @@ export function CreateMenu() {
   const canAddBooks = !!permissions?.bookCreate
   const canCreateCollections = !!permissions?.collectionCreate
   const canEditBooks = !!permissions?.bookUpdate
+
+  if (readOnly) return null
 
   return (
     <>

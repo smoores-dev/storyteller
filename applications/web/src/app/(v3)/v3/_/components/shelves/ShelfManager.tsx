@@ -28,6 +28,7 @@ import {
 import { cn } from "@v3/_/lib/utils"
 
 import { type HomeSectionKind, type ShelfWithBooks } from "@/database/shelves"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import {
   useDeleteUserShelfMutation,
@@ -47,6 +48,9 @@ type ShelfManagerProps = {
 export function ShelfManager({ className, trigger }: ShelfManagerProps) {
   const t = useTranslation("HomePage")
   const [open, setOpen] = useState(false)
+  const readOnly = useReadOnly()
+
+  if (readOnly) return null
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

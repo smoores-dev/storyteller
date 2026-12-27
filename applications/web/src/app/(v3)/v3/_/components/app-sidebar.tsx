@@ -71,6 +71,7 @@ import {
 } from "@/database/sidebar"
 import { usePermission } from "@/hooks/usePermission"
 import { usePermissions } from "@/hooks/usePermissions"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import {
   useGetLatestChangelogQuery,
@@ -474,6 +475,7 @@ function SidebarNavGroup({
   const t = useTranslation("AppSidebar")
   const tLibrary = useTranslation("LibraryPage")
   const permissions = usePermissions()
+  const readOnly = useReadOnly()
   const router = useRouter()
   const dispatch = useAppDispatch()
   const collapsedGroups = useAppSelector(selectCollapsedSidebarGroups)
@@ -509,15 +511,19 @@ function SidebarNavGroup({
       onPrefetchEnter={onPrefetchEnter}
       onPrefetchLeave={onPrefetchLeave}
       onEdit={
-        item.kind === "shelf" && item.shelfUuid
+        !readOnly && item.kind === "shelf" && item.shelfUuid
           ? () => {
               onEditShelf(item.shelfUuid as string)
             }
           : undefined
       }
-      onRemove={() => {
-        onHideItem(item.uuid)
-      }}
+      onRemove={
+        readOnly
+          ? undefined
+          : () => {
+              onHideItem(item.uuid)
+            }
+      }
     />
   )
 
@@ -608,12 +614,16 @@ function SidebarNavGroup({
               />
 
               <DropdownMenuContent side="right" align="start">
-                <DropdownMenuItem onClick={onHideAll}>
-                  <icon.EyeOff className="mr-2 size-4" />
-                  {isCollectionGroup ? t("hideCollections") : t("hideShelves")}
-                </DropdownMenuItem>
+                {!readOnly && (
+                  <DropdownMenuItem onClick={onHideAll}>
+                    <icon.EyeOff className="mr-2 size-4" />
+                    {isCollectionGroup
+                      ? t("hideCollections")
+                      : t("hideShelves")}
+                  </DropdownMenuItem>
+                )}
 
-                {onCreateNew && (
+                {onCreateNew && !readOnly && (
                   <DropdownMenuItem onClick={onCreateNew}>
                     <icon.Plus className="mr-2 size-4" />
                     {isCollectionGroup
@@ -669,8 +679,8 @@ function SidebarNavItem({
   libraryCounts: LibraryCounts
   onPrefetchEnter: (item: SidebarItemDetail) => void
   onPrefetchLeave: () => void
-  onEdit?: () => void
-  onRemove?: () => void
+  onEdit?: (() => void) | undefined
+  onRemove?: (() => void) | undefined
 }) {
   const t = useTranslation("AppSidebar")
   const isAltHeld = useKeyHold("Alt")
@@ -755,29 +765,31 @@ function SidebarNavItem({
 
       {isEntity ? (
         <>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <SidebarMenuAction showOnHover className="peer/item-action">
-                  <icon.DotsVertical className={"hidden size-3.5 md:block"} />
-                </SidebarMenuAction>
-              }
-            />
-            <DropdownMenuContent side="right" align="start">
-              {onEdit && (
-                <DropdownMenuItem onClick={onEdit}>
-                  <icon.Edit className="mr-2 size-4" />
-                  {t("editItem")}
-                </DropdownMenuItem>
-              )}
-              {onRemove && (
-                <DropdownMenuItem onClick={onRemove}>
-                  <icon.EyeOff className="mr-2 size-4" />
-                  {t("removeFromSidebar")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {(onEdit || onRemove) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <SidebarMenuAction showOnHover className="peer/item-action">
+                    <icon.DotsVertical className={"hidden size-3.5 md:block"} />
+                  </SidebarMenuAction>
+                }
+              />
+              <DropdownMenuContent side="right" align="start">
+                {onEdit && (
+                  <DropdownMenuItem onClick={onEdit}>
+                    <icon.Edit className="mr-2 size-4" />
+                    {t("editItem")}
+                  </DropdownMenuItem>
+                )}
+                {onRemove && (
+                  <DropdownMenuItem onClick={onRemove}>
+                    <icon.EyeOff className="mr-2 size-4" />
+                    {t("removeFromSidebar")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
 
           <SidebarMenuBadge
             className={cn(

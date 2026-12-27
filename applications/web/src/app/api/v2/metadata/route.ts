@@ -9,7 +9,9 @@ import { nodekitErrorResponse } from "./nodekitErrors"
 
 export const dynamic = "force-dynamic"
 
-export const GET = withHasPermission("bookRead")(async (request) => {
+export const GET = withHasPermission("bookRead", { demo: "block" })(async (
+  request,
+) => {
   const params = request.nextUrl.searchParams
 
   const query = {

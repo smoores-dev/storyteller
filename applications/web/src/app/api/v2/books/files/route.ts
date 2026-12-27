@@ -12,7 +12,9 @@ import { type UUID } from "@/uuid"
  *       `{ format, bookUuids }`. uses a native form post so the
  *       browser streams the response to disk without buffering in js.
  */
-export const POST = withHasPermission("bookDownload")(async (request) => {
+export const POST = withHasPermission("bookDownload", { demo: "allow" })(async (
+  request,
+) => {
   const form = await request.formData()
   const { format: selection, bookUuids: uuids } = JSON.parse(
     form.get("json") as string,

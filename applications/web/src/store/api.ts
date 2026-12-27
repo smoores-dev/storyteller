@@ -303,7 +303,7 @@ export const api = createApi({
         method: "POST",
       }),
     }),
-    getCurrentUser: build.query<User, void>({
+    getCurrentUser: build.query<User & { readOnly?: boolean }, void>({
       query: () => "/user",
       providesTags: () => ["CurrentUser"],
     }),
@@ -1994,15 +1994,33 @@ export const api = createApi({
       }),
     }),
     setUserSetting: build.mutation<
-      Record<string, unknown>,
+      Record<string, unknown> | null,
       SingleUserSettingUpdate
     >({
-      query: ({ name, value }) => ({
-        url: `/user/settings`,
-        method: "PUT",
-        body: { [name]: value },
-      }),
-      invalidatesTags: ["UserSettings"],
+      queryFn: async (
+        { name, value },
+        { dispatch, getState },
+        _,
+        baseQuery,
+      ) => {
+        if (selectIsReadOnly(getState() as CurrentUserState)) {
+          dispatch(
+            api.util.updateQueryData("getUserSettings", undefined, (draft) => {
+              Object.assign(draft, { [name]: value })
+            }),
+          )
+          return { data: null }
+        }
+
+        const result = await baseQuery({
+          url: `/user/settings`,
+          method: "PUT",
+          body: { [name]: value },
+        })
+        if (result.error) return { error: result.error }
+        return { data: result.data as Record<string, unknown> }
+      },
+      invalidatesTags: (saved) => (saved ? ["UserSettings"] : []),
     }),
     dismissAnnouncement: build.mutation<void, { key: string }>({
       query: ({ key }) => ({
@@ -2790,6 +2808,14 @@ export const api = createApi({
     }),
   }),
 })
+
+const selectCurrentUser = api.endpoints.getCurrentUser.select()
+
+type CurrentUserState = Parameters<typeof selectCurrentUser>[0]
+
+export function selectIsReadOnly(state: CurrentUserState): boolean {
+  return !!selectCurrentUser(state).data?.readOnly
+}
 
 export const {
   useAddBooksToCollectionsMutation,

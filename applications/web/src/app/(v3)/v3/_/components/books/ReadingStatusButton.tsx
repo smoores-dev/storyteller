@@ -11,6 +11,7 @@ import {
 
 import { type BookWithRelations } from "@/database/books"
 import { statusDisplayLabel } from "@/database/statusKinds"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { useListStatusesQuery, useUpdateStatusMutation } from "@/store/api"
 import { type UUID } from "@/uuid"
@@ -27,6 +28,7 @@ export function ReadingStatusButton({
   const { data: statuses = [] } = useListStatusesQuery()
   const [updateStatus] = useUpdateStatusMutation()
   const t = useTranslation("BookActions")
+  const readOnly = useReadOnly()
   const c = useCommon()
 
   const currentStatus = book.status
@@ -38,6 +40,8 @@ export function ReadingStatusButton({
     },
     [book.uuid, updateStatus, onStatusChange],
   )
+
+  if (readOnly) return null
 
   const noneLabel = c.plain("actions.none")
 

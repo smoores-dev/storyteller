@@ -23,6 +23,7 @@ import {
   type HomeSectionWithDetails,
   type ShelfWithBooks,
 } from "@/database/shelves"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import {
   useDeleteUserShelfMutation,
@@ -40,6 +41,7 @@ export function SectionMenu({
   const t = useTranslation("HomePage")
   const tEntity = useTranslation("EntityActions")
   const c = useCommon()
+  const readOnly = useReadOnly()
 
   const isCustom = section.kind === "custom" && section.shelfUuid !== null
 
@@ -68,6 +70,8 @@ export function SectionMenu({
     confirmLabel: c("actions.delete"),
     variant: "destructive",
   })
+
+  if (readOnly) return null
 
   return (
     <>

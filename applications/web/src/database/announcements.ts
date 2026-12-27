@@ -5,6 +5,7 @@ import {
   USERNAME_RENAMED_KEY,
   dismissalKey,
 } from "@/announcement-builtins"
+import { isDemoReadOnly } from "@/demoMode"
 import { BETA_TAGS, getCurrentVersion } from "@/versions"
 
 import { getUserSettings } from "./userSettings"
@@ -19,6 +20,8 @@ function isBetaBuild(): boolean {
 export async function getPendingAnnouncements(
   user: UserWithPermissions,
 ): Promise<Announcement[]> {
+  if (isDemoReadOnly(user)) return []
+
   const settings = await getUserSettings(user.id)
   const beta = isBetaBuild()
   const isDismissed = (key: string) => !!settings[dismissalKey(key)]

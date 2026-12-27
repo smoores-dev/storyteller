@@ -57,6 +57,7 @@ import { useSidebarVisibility } from "@v3/_/hooks/use-sidebar-visibility"
 import { apiErrorMessage } from "@v3/_/lib/api-error"
 import { cn } from "@v3/_/lib/utils"
 
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { type ShelfFilterNode } from "@/shelves"
 import { type UUID } from "@/uuid"
@@ -494,6 +495,7 @@ function SidebarItemList({
   isItemLocked?: ((item: FacetValue) => boolean) | undefined
   isItemHiddenInSidebar?: ((item: FacetValue) => boolean) | undefined
 }) {
+  const readOnly = useReadOnly()
   const c = useCommon()
   const { isSelecting } = itemSelection
   const canSelect = !!entityType
@@ -574,8 +576,8 @@ function SidebarItemList({
             isSelecting={isSelecting}
             isLocked={isItemLocked?.(item) ?? false}
             isHiddenInSidebar={isItemHiddenInSidebar?.(item) ?? false}
-            canSelect={canSelect && item.key !== NONE_KEY}
-            hasRowActions={hasRowActions && item.key !== NONE_KEY}
+            canSelect={canSelect && !readOnly && item.key !== NONE_KEY}
+            hasRowActions={hasRowActions && !readOnly && item.key !== NONE_KEY}
             rowMenu={rowMenu}
             onItemClick={onItemClick}
             onHover={onHoverItem}

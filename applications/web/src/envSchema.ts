@@ -87,9 +87,9 @@ export const documentedServerEnvVars = {
       "Selects the default device for speech models (e.g. linux-x64-cpu, linux-x64-cuda-12.9.0). " +
         "Set automatically by Docker builds.",
     ),
-  STORYTELLER_DEMO_MODE: z.coerce
-    .boolean()
-    .optional()
+  STORYTELLER_DEMO_MODE: z
+    .stringbool()
+    .default(false)
     .describe(
       "Enable demo mode by setting to `true`. (Used for [demo-storyteller.elfhosted.com](https://demo-storyteller.elfhosted.com)) | `false`",
     ),

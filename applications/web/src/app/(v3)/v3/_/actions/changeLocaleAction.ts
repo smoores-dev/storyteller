@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers"
 
 import { getCurrentUser } from "@/auth/auth"
 import { setUserSetting } from "@/database/userSettings"
+import { isDemoReadOnly } from "@/demoMode"
 import { LOCALE_COOKIE_NAME } from "@/i18n/constants"
 
 export async function changeLocaleAction(locale: Locale) {
@@ -13,7 +14,7 @@ export async function changeLocaleAction(locale: Locale) {
   store.set(LOCALE_COOKIE_NAME, locale)
 
   const user = await getCurrentUser()
-  if (user) {
+  if (user && !isDemoReadOnly(user)) {
     await setUserSetting(user.id, "locale", locale)
   }
 

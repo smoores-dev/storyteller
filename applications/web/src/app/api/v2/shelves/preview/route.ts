@@ -11,7 +11,9 @@ import { type ShelfFilter, type ShelfOrderBy } from "@/shelves"
 
 export const dynamic = "force-dynamic"
 
-export const POST = withHasPermission("bookList")(async (request) => {
+export const POST = withHasPermission("bookList", { demo: "allow" })(async (
+  request,
+) => {
   const user = request.auth.user
 
   const body = (await request.json()) as {

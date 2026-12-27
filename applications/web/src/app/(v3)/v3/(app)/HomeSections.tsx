@@ -13,6 +13,7 @@ import { ShelfManager, ShelfRow } from "@v3/_/components/shelves"
 import { cn } from "@v3/_/lib/utils"
 
 import { type HomeSectionWithDetails } from "@/database/shelves"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { useListHomeSectionsQuery } from "@/store/api"
 
@@ -89,6 +90,7 @@ export function HomeSections({
 }) {
   const t = useTranslation("HomePage")
   const { data: fetchedSections, isLoading } = useListHomeSectionsQuery()
+  const readOnly = useReadOnly()
   const sections = fetchedSections ?? initialSections
 
   if (isLoading && !sections) {
@@ -109,7 +111,14 @@ export function HomeSections({
   }
 
   const enabled = sections
-    .filter((section) => section.enabled)
+    .filter(
+      (section) =>
+        section.enabled &&
+        !(
+          readOnly &&
+          (section.kind === "addSection" || section.kind === "getStarted")
+        ),
+    )
     .sort((a, b) => {
       if (a.kind === "addSection") return 1
       if (b.kind === "addSection") return -1

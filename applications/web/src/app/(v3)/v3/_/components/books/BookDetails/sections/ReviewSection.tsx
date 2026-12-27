@@ -21,6 +21,7 @@ import {
   computeRatingAverage,
   formatRating,
 } from "@/database/ratingDimensions"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import {
   useDeleteUserBookRatingMutation,
@@ -120,6 +121,7 @@ export function ReviewSection({ className }: { className?: string }) {
   const t = useTranslation("BookDetailsPage")
   const c = useCommon()
   const { ratingDimensions } = useUserPreferences()
+  const readOnly = useReadOnly()
 
   const [setUserBookRating, { isLoading: isSaving }] =
     useSetUserBookRatingMutation()
@@ -253,7 +255,7 @@ export function ReviewSection({ className }: { className?: string }) {
       className={className}
       rightElement={
         <div className="flex items-center">
-          {!editing && (
+          {!editing && !readOnly && (
             <TooltipButton
               variant="ghost"
               size="icon-xs"
@@ -272,7 +274,7 @@ export function ReviewSection({ className }: { className?: string }) {
               <icon.Pencil className="size-3.5 stroke-[1.5]" />
             </TooltipButton>
           )}
-          {!hasDimensions && (
+          {!hasDimensions && !readOnly && (
             <TooltipButton
               variant="ghost"
               size="icon-xs"
@@ -292,7 +294,7 @@ export function ReviewSection({ className }: { className?: string }) {
     >
       <div className="flex flex-col gap-4">
         {hasDimensions ? (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2" inert={readOnly}>
             <MultidimensionalRating
               dimensions={ratingDimensions}
               scores={currentDimensions}
@@ -321,7 +323,7 @@ export function ReviewSection({ className }: { className?: string }) {
             )}
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" inert={readOnly}>
             <span className="text-muted-foreground sr-only text-xs uppercase">
               {t("review.yourRating")}
             </span>

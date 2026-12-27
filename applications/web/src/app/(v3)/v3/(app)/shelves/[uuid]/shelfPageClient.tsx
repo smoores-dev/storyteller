@@ -12,6 +12,7 @@ import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 import { FilterIssuesBanner } from "@v3/_/components/shelves/filter-issues"
 import { useVersionBasePath } from "@v3/_/components/version-context"
 
+import { useReadOnly } from "@/hooks/useReadOnly"
 import { type SortDirection } from "@/sort"
 import { useListUserShelvesQuery } from "@/store/api"
 import { extractEmojiIcon } from "@/strings"
@@ -23,6 +24,7 @@ export function ShelfPageClient({ shelfUuid }: { shelfUuid: UUID }) {
   const router = useRouter()
   const [editorOpen, setEditorOpen] = useState(false)
   const basePath = useVersionBasePath()
+  const readOnly = useReadOnly()
 
   const { data: shelves = [] } = useListUserShelvesQuery()
 
@@ -58,15 +60,17 @@ export function ShelfPageClient({ shelfUuid }: { shelfUuid: UUID }) {
               issues={filterIssues}
               className="mx-5 mb-3"
               action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditorOpen(true)
-                  }}
-                >
-                  {tIssues("editShelf")}
-                </Button>
+                !readOnly && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setEditorOpen(true)
+                    }}
+                  >
+                    {tIssues("editShelf")}
+                  </Button>
+                )
               }
             />
             <ShelfEditor

@@ -26,6 +26,7 @@ import {
 } from "@v3/_/components/library/library-sections"
 import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { type ShelfFilterNode } from "@/shelves"
 import {
@@ -129,6 +130,7 @@ export function SidebarEntityActions({
 }: SidebarEntityActionsProps) {
   const t = useTranslation("EntityActions")
   const c = useCommon()
+  const readOnly = useReadOnly()
   const { deleteEntity, mergeEntities } = useEntityMutations(entityType)
   const [isDeleting, setIsDeleting] = useState(false)
   const [shelfEditorOpen, setShelfEditorOpen] = useState(false)
@@ -243,79 +245,81 @@ export function SidebarEntityActions({
           })}
         </span>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="ghost" size="icon-xs">
-                <icon.DotsVertical className="size-3.5" />
-              </Button>
-            }
-          />
+        {!readOnly && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="ghost" size="icon-xs">
+                  <icon.DotsVertical className="size-3.5" />
+                </Button>
+              }
+            />
 
-          <DropdownMenuContent align="end" className="w-fit">
-            {onEdit && singleSelected && !isItemLocked?.(singleSelected) && (
-              <DropdownMenuItem
-                onClick={() => {
-                  onEdit(singleSelected)
-                }}
-              >
-                <icon.Edit className="mr-2 h-4 w-4" />
-                {c("actions.edit")}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuContent align="end" className="w-fit">
+              {onEdit && singleSelected && !isItemLocked?.(singleSelected) && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    onEdit(singleSelected)
+                  }}
+                >
+                  <icon.Edit className="mr-2 h-4 w-4" />
+                  {c("actions.edit")}
+                </DropdownMenuItem>
+              )}
 
-            {count >= 2 && mergeTargets.length > 0 && (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <icon.GitMerge className="mr-2 h-4 w-4" />
-                  {t("mergeInto")}
-                </DropdownMenuSubTrigger>
+              {count >= 2 && mergeTargets.length > 0 && (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <icon.GitMerge className="mr-2 h-4 w-4" />
+                    {t("mergeInto")}
+                  </DropdownMenuSubTrigger>
 
-                <DropdownMenuSubContent className="max-h-64 overflow-y-auto">
-                  {mergeTargets.map((item) => (
-                    <DropdownMenuItem
-                      key={item.key}
-                      onClick={(event) => {
-                        handleMergeInto(item, event)
-                      }}
-                    >
-                      {item.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            )}
+                  <DropdownMenuSubContent className="max-h-64 overflow-y-auto">
+                    {mergeTargets.map((item) => (
+                      <DropdownMenuItem
+                        key={item.key}
+                        onClick={(event) => {
+                          handleMergeInto(item, event)
+                        }}
+                      >
+                        {item.name}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
 
-            {toShelfFilter && combinedShelfFilter && (
-              <DropdownMenuItem
-                onClick={() => {
-                  setShelfEditorOpen(true)
-                }}
-              >
-                <icon.BookmarkPlus className="mr-2 h-4 w-4" />
-                {t("createShelfWith")}
-              </DropdownMenuItem>
-            )}
+              {toShelfFilter && combinedShelfFilter && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    setShelfEditorOpen(true)
+                  }}
+                >
+                  <icon.BookmarkPlus className="mr-2 h-4 w-4" />
+                  {t("createShelfWith")}
+                </DropdownMenuItem>
+              )}
 
-            {((onEdit && singleSelected) || count >= 2 || toShelfFilter) &&
-            canDeleteSelection ? (
-              <DropdownMenuSeparator />
-            ) : null}
+              {((onEdit && singleSelected) || count >= 2 || toShelfFilter) &&
+              canDeleteSelection ? (
+                <DropdownMenuSeparator />
+              ) : null}
 
-            {canDeleteSelection && (
-              <DropdownMenuItem
-                onClick={(event) => {
-                  deleteAction.confirm(event)
-                }}
-                disabled={isDeleting}
-                className="text-destructive focus:text-destructive"
-              >
-                <icon.Trash className="mr-2 h-4 w-4" />
-                {isDeleting ? c("states.deleting") : c("actions.delete")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {canDeleteSelection && (
+                <DropdownMenuItem
+                  onClick={(event) => {
+                    deleteAction.confirm(event)
+                  }}
+                  disabled={isDeleting}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <icon.Trash className="mr-2 h-4 w-4" />
+                  {isDeleting ? c("states.deleting") : c("actions.delete")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
         <Button variant="ghost" size="icon-xs" onClick={onStopSelecting}>
           <icon.Close className="size-3.5" />

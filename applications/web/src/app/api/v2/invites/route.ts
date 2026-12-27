@@ -4,7 +4,12 @@ import { NextResponse } from "next/server"
 
 import { type InviteRequest } from "@/apiModels"
 import { withHasPermission } from "@/auth/auth"
-import { IdentifierTakenError, createUser, getInvites } from "@/database/users"
+import {
+  DemoUserLimitError,
+  IdentifierTakenError,
+  createUser,
+  getInvites,
+} from "@/database/users"
 import { sendInvite } from "@/invites"
 import { logger } from "@/logging"
 
@@ -26,6 +31,13 @@ export const POST = withHasPermission("userCreate")(async (request) => {
   } catch (e) {
     if (e instanceof IdentifierTakenError) {
       return NextResponse.json({ message: e.message }, { status: 409 })
+    }
+
+    if (e instanceof DemoUserLimitError) {
+      return NextResponse.json(
+        { code: "demo-user-limit", message: e.message },
+        { status: 403 },
+      )
     }
 
     throw e

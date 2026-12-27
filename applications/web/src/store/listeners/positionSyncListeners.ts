@@ -2,7 +2,7 @@ import { isAnyOf } from "@reduxjs/toolkit"
 
 import { isSameLocator } from "@/reader/locators"
 import { serverPositionUpdated, syncPosition } from "@/store/actions"
-import { api } from "@/store/api"
+import { api, selectIsReadOnly } from "@/store/api"
 import { preferencesSlice } from "@/store/slices/preferencesSlice"
 import {
   readingSessionSlice,
@@ -49,17 +49,19 @@ startAppListening({
 
       await listenerApi.fork(async () => {
         try {
-          await listenerApi
-            .dispatch(
-              api.endpoints.updatePosition.initiate({
-                uuid: action.payload.bookUuid,
-                position: {
-                  locator: action.payload.locator,
-                  timestamp: action.payload.timestamp,
-                },
-              }),
-            )
-            .unwrap()
+          if (!selectIsReadOnly(listenerApi.getState())) {
+            await listenerApi
+              .dispatch(
+                api.endpoints.updatePosition.initiate({
+                  uuid: action.payload.bookUuid,
+                  position: {
+                    locator: action.payload.locator,
+                    timestamp: action.payload.timestamp,
+                  },
+                }),
+              )
+              .unwrap()
+          }
 
           // update currently listening book id
           listenerApi.dispatch(

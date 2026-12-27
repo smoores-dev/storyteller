@@ -69,6 +69,7 @@ import {
 } from "@/bookDownloads"
 import { type BookWithRelations, type CreatorRelation } from "@/database/books"
 import { usePermissions } from "@/hooks/usePermissions"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { kindleRefusal } from "@/kindle"
 import {
@@ -172,6 +173,7 @@ export function useBookActionItems({
   const tp = useTranslation("Processing")
   const c = useCommon()
   const permissions = usePermissions()
+  const readOnly = useReadOnly()
   const canUpdate = !!permissions?.bookUpdate
   const canDelete = !!permissions?.bookDelete
   const canProcess = !!permissions?.bookProcess
@@ -569,14 +571,16 @@ export function useBookActionItems({
       })
     }
 
-    entries.push({
-      key: "statuses",
-      label: t.plain("setStatus"),
-      icon: <icon.BookAlt className="size-4" />,
-      submenuSearchable: true,
-      submenuSearchPlaceholder: t.plain("search"),
-      submenu: () => <SetStatusList books={books} bookUuids={bookUuids} />,
-    })
+    if (!readOnly) {
+      entries.push({
+        key: "statuses",
+        label: t.plain("setStatus"),
+        icon: <icon.BookAlt className="size-4" />,
+        submenuSearchable: true,
+        submenuSearchPlaceholder: t.plain("search"),
+        submenu: () => <SetStatusList books={books} bookUuids={bookUuids} />,
+      })
+    }
 
     if (canUpdate) {
       entries.push({
@@ -688,7 +692,7 @@ export function useBookActionItems({
 
     const kindleBlocked = kindleRefusal(books)
 
-    if (mode === "bulk") {
+    if (mode === "bulk" && !readOnly) {
       entries.push({
         key: "sendToKindle",
         label: tShare.plain("sendToKindle"),
@@ -709,7 +713,7 @@ export function useBookActionItems({
         submenuSearchable: false,
         submenu: ({ close }) => (
           <>
-            {hasEbook && (
+            {hasEbook && !readOnly && (
               <FilterableMenuItem
                 onSelect={(modifiers) => {
                   kindle.send([singleBook], modifiers)

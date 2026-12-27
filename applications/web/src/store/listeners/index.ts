@@ -1,5 +1,6 @@
 import "./audioListeners"
 import "./bookOpeningListeners"
+import "./demoListeners"
 import "./positionSyncListeners"
 import "./preferencesListeners"
 import "./readerListeners"

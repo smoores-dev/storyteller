@@ -2,6 +2,8 @@ import { type Selectable, type Transaction, type Updateable } from "kysely"
 import { jsonObjectFrom } from "kysely/helpers/sqlite"
 import { z } from "zod"
 
+import { DEMO_MAX_USERS } from "@/demoMode"
+import { env } from "@/env"
 import { type UUID } from "@/uuid"
 
 import { db } from "./connection"
@@ -299,12 +301,40 @@ export async function deleteUser(userId: UUID) {
   })
 }
 
+export class DemoUserLimitError extends Error {
+  constructor() {
+    super(`Demo servers are limited to ${DEMO_MAX_USERS} users`)
+    this.name = "DemoUserLimitError"
+  }
+}
+
+async function countUsers(tr?: Transaction<DB>) {
+  const { count } = await (tr ?? db)
+    .selectFrom("user")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .executeTakeFirstOrThrow()
+
+  return count
+}
+
+export async function isDemoUserLimitReached(tr?: Transaction<DB>) {
+  return env.STORYTELLER_DEMO_MODE && (await countUsers(tr)) >= DEMO_MAX_USERS
+}
+
+export async function isDemoUserLimitExceeded(tr?: Transaction<DB>) {
+  return env.STORYTELLER_DEMO_MODE && (await countUsers(tr)) > DEMO_MAX_USERS
+}
+
 export async function createUser(
   email: string,
   inviteKey: string,
   permissions: UserPermissionSet,
 ) {
   await db.transaction().execute(async (tr) => {
+    if (await isDemoUserLimitReached(tr)) {
+      throw new DemoUserLimitError()
+    }
+
     if (await isIdentifierTaken(email, null, tr)) {
       throw new IdentifierTakenError("email")
     }
@@ -571,6 +601,8 @@ export async function getInvite(key: string) {
 }
 
 export async function verifyInvite(email: string, inviteKey: string) {
+  if (await isDemoUserLimitExceeded()) return false
+
   const row = await db
     .selectFrom("user")
     .select(["user.id"])

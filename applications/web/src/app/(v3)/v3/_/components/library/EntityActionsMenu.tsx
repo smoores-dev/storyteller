@@ -26,6 +26,7 @@ import { usePinShelf } from "@v3/_/hooks/use-pin-shelf"
 
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { isWellKnownStatus } from "@/database/statusKinds"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { type ShelfFilterNode } from "@/shelves"
 import { type UUID } from "@/uuid"
@@ -55,7 +56,8 @@ export function EntityActionsMenu({
   const c = useCommon()
 
   const { pinShelf, isPinning } = usePinShelf()
-  const canPin = !!toShelfFilter
+  const readOnly = useReadOnly()
+  const canPin = !!toShelfFilter && !readOnly
 
   const [editDialogOpen, setEditDialogOpen] = useState(false)
 
@@ -81,10 +83,11 @@ export function EntityActionsMenu({
   })
 
   if (!item || (!entityType && !canPin)) return null
+  if (readOnly && !allEntitiesPageHref) return null
 
   const isCoreStatus =
     entityType === "status" && !!item.kind && isWellKnownStatus(item.kind)
-  const isLocked = isItemLocked?.(item) ?? false
+  const isLocked = readOnly || (isItemLocked?.(item) ?? false)
 
   return (
     <>

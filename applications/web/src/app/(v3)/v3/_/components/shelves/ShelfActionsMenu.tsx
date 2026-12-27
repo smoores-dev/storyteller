@@ -20,6 +20,7 @@ import { ShelfEditor } from "@v3/_/components/shelves/ShelfEditor"
 
 import { V3Link } from "@/app/(v3)/v3/_/components/v3-link"
 import { type ShelfWithBooks } from "@/database/shelves"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { useDeleteUserShelfMutation } from "@/store/api"
 
@@ -39,6 +40,7 @@ export function ShelfActionsMenu({
 }) {
   const tEntity = useTranslation("EntityActions")
   const c = useCommon()
+  const readOnly = useReadOnly()
 
   const [editorOpen, setEditorOpen] = useState(false)
   const [deleteShelf] = useDeleteUserShelfMutation()
@@ -58,7 +60,7 @@ export function ShelfActionsMenu({
     variant: "destructive",
   })
 
-  if (!shelf) return null
+  if (!shelf || (readOnly && !allEntitiesPageHref)) return null
 
   return (
     <>
@@ -82,25 +84,29 @@ export function ShelfActionsMenu({
               }
             />
           )}
-          <DropdownMenuItem
-            onClick={() => {
-              setEditorOpen(true)
-            }}
-          >
-            <icon.Edit className="mr-2 h-4 w-4" />
-            {c("actions.edit")}
-          </DropdownMenuItem>
+          {!readOnly && (
+            <>
+              <DropdownMenuItem
+                onClick={() => {
+                  setEditorOpen(true)
+                }}
+              >
+                <icon.Edit className="mr-2 h-4 w-4" />
+                {c("actions.edit")}
+              </DropdownMenuItem>
 
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={(event) => {
-              deleteAction.confirm(event)
-            }}
-            className="text-destructive focus:text-destructive"
-          >
-            <icon.Trash className="mr-2 h-4 w-4" />
-            {c("actions.delete")}
-          </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={(event) => {
+                  deleteAction.confirm(event)
+                }}
+                className="text-destructive focus:text-destructive"
+              >
+                <icon.Trash className="mr-2 h-4 w-4" />
+                {c("actions.delete")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

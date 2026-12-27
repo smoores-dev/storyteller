@@ -23,10 +23,12 @@ import { type UUID } from "@/uuid"
 import { type DB } from "./schema"
 import { getDefaultStatus } from "./statuses"
 import {
+  DemoUserLimitError,
   IdentifierTakenError,
   getUser,
   getUserByAccount,
   getUserByUsernameOrEmail,
+  isDemoUserLimitReached,
   isIdentifierTaken,
 } from "./users"
 
@@ -90,6 +92,10 @@ export function KyselyAdapter(
       const groupPermissions = providerGroupPermissions?.get(providerId)
       const permissions = computePermissions(groups, groupPermissions)
       const userId = await db.transaction().execute(async (tr) => {
+        if (await isDemoUserLimitReached(tr)) {
+          throw new DemoUserLimitError()
+        }
+
         if (await isIdentifierTaken(user.email, null, tr)) {
           throw new IdentifierTakenError("email")
         }

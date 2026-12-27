@@ -11,6 +11,7 @@ import { cn } from "@v3/_/lib/utils"
 
 import { findScrollParent } from "@/app/(v3)/v3/_/components/books/ActionMenu/useBookActionMenu"
 import { ShelfFilterEditor } from "@/app/(v3)/v3/_/components/shelves/ShelfFilterEditor"
+import { useReadOnly } from "@/hooks/useReadOnly"
 import * as icon from "@/icons"
 import { type ShelfFilterNode } from "@/shelves"
 import { type DisplayField, type SortField } from "@/sort"
@@ -96,7 +97,9 @@ export function BookFilters({
 
   const advancedChip = isAdvanced && !advancedVisible
   const hasChips = !!seedLabel || activeFields.length > 0 || advancedChip
+  const readOnly = useReadOnly()
   const canSaveAsShelf =
+    !readOnly &&
     enableAdvanced &&
     !!effectiveFilter &&
     (activeFields.length > 0 || advancedChip)
