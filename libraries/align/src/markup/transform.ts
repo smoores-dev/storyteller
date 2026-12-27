@@ -47,6 +47,24 @@ function addMarkToNode(
   return node.copy({ children })
 }
 
+function isInterBlockWhitespace(siblings: (Node | TextNode)[], index: number) {
+  if (!siblings.some((sibling) => sibling.isBlock)) return false
+
+  const previousContent = siblings
+    .slice(0, index)
+    .findLast((node) => !(node instanceof TextNode) || /\S/.test(node.text))
+  const nextContent = siblings
+    .slice(index + 1)
+    .find((node) => !(node instanceof TextNode) || /\S/.test(node.text))
+
+  return (
+    !previousContent ||
+    !nextContent ||
+    previousContent.isBlock ||
+    nextContent.isBlock
+  )
+}
+
 export function liftText(root: Root) {
   const mapping = new Mapping()
 
@@ -93,9 +111,7 @@ export function liftText(root: Root) {
 
     lastTextEnd = pos + node.nodeSize
 
-    const hasBlockSiblings = parent.children.some((child) => child.isBlock)
-
-    if (hasBlockSiblings && !result.match(/\S/)) {
+    if (!result.match(/\S/) && isInterBlockWhitespace(parent.children, index)) {
       if (result.length) {
         mapping.insertMap(pos, result.length, 0)
       }

@@ -2,11 +2,21 @@ import assert from "node:assert"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
-import { describe, it, type TestContext } from "vitest"
+import { describe, expect, it, type TestContext } from "vitest"
 
-import { Epub, MemoryAdapter, parse, serialize } from "@storyteller/epub"
+import {
+  type Document,
+  Epub,
+  findXmlChildByName,
+  MemoryAdapter,
+  parse,
+  serialize,
+} from "@storyteller/epub"
 
 import { markupChapter } from "../markup.ts"
+import { parseDom } from "../parseDom.ts"
+import { segmentChapter } from "../segmentation.ts"
+import { inlineFootnotes, liftText } from "../transform.ts"
 
 function sanitizeFilename(title: string): string {
   return title
@@ -81,6 +91,36 @@ async function assertMarkupSnapshot(context: TestContext, output: string) {
       diff: "simple",
     })
   }
+}
+
+const XHTML = "application/xhtml+xml"
+
+function chapter(body: string) {
+  return `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>${body}</body></html>`
+}
+
+async function sentences(doc: Document, locale: Intl.Locale) {
+  const html = doc.documentElement
+  const body = html && findXmlChildByName("body", html)
+  if (!body) throw new Error("Missing body")
+  const lifted = liftText(inlineFootnotes(parseDom(body)).root)
+  const segmentation = await segmentChapter(lifted.result, {
+    primaryLocale: locale,
+  })
+  return segmentation.map((s) => s.text).filter((text) => /\S/.test(text))
+}
+
+async function roundTrip(body: string, locale: Intl.Locale) {
+  const xml = chapter(body)
+  const before = await sentences(parse(xml, XHTML), locale)
+  const { markedUp } = await markupChapter(
+    "c",
+    parse(xml, XHTML),
+    "sentence",
+    locale,
+  )
+  const after = await sentences(parse(serialize(markedUp), XHTML), locale)
+  return { before, after }
 }
 
 describe("markupChapter", () => {
@@ -625,5 +665,27 @@ describe("markupChapter", () => {
     )
 
     await assertMarkupSnapshot(t, serialize(output))
+  })
+})
+
+describe("segmenting a marked up chapter", () => {
+  it("matches the original when a paragraph has inline styling and a footnote", async () => {
+    const { before, after } = await roundTrip(
+      `<p>The rule is: <span class="bold">more people make it true.</span> The goal was clear. Go persuade.<sup><a href="c.xhtml#fn1">23</a></sup></p><div id="fn1" epub:type="footnote"><p>23 A note. Another one.</p></div>`,
+      new Intl.Locale("en"),
+    )
+
+    expect(before).toContain("The goal was clear. ")
+    expect(after).toEqual(before)
+  })
+
+  it("matches the original when inline text has a nested list as a sibling", async () => {
+    const { before, after } = await roundTrip(
+      `<ul><li>Rule: <b>more is true.</b> The goal was clear. <ul><li>Nested item.</li></ul></li></ul>`,
+      new Intl.Locale("en"),
+    )
+
+    expect(before).toContain("The goal was clear. ")
+    expect(after).toEqual(before)
   })
 })
