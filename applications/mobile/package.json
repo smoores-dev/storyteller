@@ -1,6 +1,6 @@
 {
   "name": "@storyteller/mobile",
-  "version": "2.13.1",
+  "version": "2.14.0",
   "main": "index.ts",
   "scripts": {
     "start:device": "APP_VARIANT=development expo start --dev-client",
