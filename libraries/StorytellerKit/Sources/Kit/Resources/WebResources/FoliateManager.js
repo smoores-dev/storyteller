@@ -2,6 +2,7 @@ import BookmarkManager from "./BookmarkManager.js"
 import "./foliate-js/view.js"
 import { debugLog } from "./DebugConfig.js"
 import { ReaderBridge } from "./ReaderBridge.js"
+import { ReaderImageClassifier } from "./ReaderImageClassifier.js"
 import { SpanHighlighter } from "./SpanHighlighter.js"
 import { Overlayer } from "./foliate-js/overlayer.js"
 
@@ -347,6 +348,7 @@ function directionVariant(doc, bookLanguage) {
  */
 class FoliateManager {
   #view
+  #imageFilter = new ReaderImageClassifier()
   #fontSize = 20
   #fontFamily = "System Default"
   #lineSpacing = 1.4
@@ -443,6 +445,7 @@ class FoliateManager {
     this.#view.addEventListener("load", ({ detail }) => {
       const { doc, index } = detail
       if (doc) {
+        this.#imageFilter.attach(doc)
         let isDragging = false
 
         doc.addEventListener(
@@ -1280,6 +1283,7 @@ class FoliateManager {
       this.#bookmarkManager.setHighlightMode(styles.userHighlightMode)
     }
 
+    this.#imageFilter.updateColors(this.#backgroundColor, this.#foregroundColor)
     this.#applyStylesToRenderer()
     this.#refreshReadaloudHighlight()
   }
@@ -1404,6 +1408,7 @@ class FoliateManager {
         `${Math.floor(window.innerWidth / 2)}px`,
       )
     }
+    requestAnimationFrame(() => this.#imageFilter.refresh())
   }
 
   #extractAnchorFromCFI(cfi) {

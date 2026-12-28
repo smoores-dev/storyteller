@@ -23,6 +23,9 @@ plugins {
 val developmentDebugging = providers.gradleProperty("storyteller.debugBuild")
     .map(String::toBoolean).getOrElse(false)
 
+val defaultAppIdSuffix = ".dev3"
+val appIdSuffix = System.getenv("STORYTELLER_ANDROID_APP_ID_SUFFIX") ?: defaultAppIdSuffix
+
 val ciSigningKeystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
 val ciSigningStorePassword = System.getenv("ANDROID_SIGNING_STORE_PASSWORD")
 val ciSigningKeyAlias = System.getenv("ANDROID_SIGNING_KEY_ALIAS")
@@ -39,6 +42,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        manifestPlaceholders["appLabel"] = "Storyteller v3"
         ndk {
             abiFilters += "arm64-v8a"
         }
@@ -53,7 +57,10 @@ android {
         getByName("debug") {
             // Keeps debug installs from colliding with the store app or the v2
             // app's .dev builds, which share the dev.smoores.Storyteller namespace.
-            applicationIdSuffix = ".dev3"
+            applicationIdSuffix = appIdSuffix
+            if (appIdSuffix != defaultAppIdSuffix) {
+                manifestPlaceholders["appLabel"] = "Storyteller v3 (${appIdSuffix.removePrefix(".")})"
+            }
             isDebuggable = developmentDebugging
             isJniDebuggable = developmentDebugging
             isMinifyEnabled = !developmentDebugging

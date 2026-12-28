@@ -34,7 +34,7 @@
         android:icon="@mipmap/app_icon"
         android:roundIcon="@mipmap/app_icon"
         android:name=".StorytellerApplication"
-        android:label="Storyteller v3"
+        android:label="${appLabel}"
         tools:ignore="MissingIntentFilterForMediaSearch">
 
         <provider

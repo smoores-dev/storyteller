@@ -1,7 +1,7 @@
 test-reader-browser:
   extends: .yarn_cache
   stage: check
-  image: mcr.microsoft.com/playwright:v1.62.1-noble
+  image: mcr.microsoft.com/playwright:v1.64.1-noble
   tags: [saas-linux-large-amd64]
   needs: []
   variables:
@@ -22,7 +22,10 @@ test-reader-browser:
     - apt-get update && apt-get install -y --no-install-recommends git-lfs
     - git lfs pull
       --include="libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts/Charis-Regular.ttf,libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts/OpenDyslexic-Regular.otf"
-    - npm install --global corepack
+    # Image already has yarn v1 at /usr/bin/yarn, which conflicts with corepack's
+    # shim. Install at a prefix and then add the prefix to the PATH
+    - npm install --prefix /tmp/corepack corepack
+    - export PATH="/tmp/corepack/node_modules/.bin:$PATH"
     - yarn workspaces focus storyteller
     - yarn types:reader:browser
     # GitLab resolves attachment paths from the project root.

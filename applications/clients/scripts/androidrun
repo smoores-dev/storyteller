@@ -17,4 +17,4 @@ fi
 "${ADB}" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
 
 "${ADB}" install -r "${APK}"
-"${ADB}" shell am start -n dev.smoores.Storyteller.dev3/dev.smoores.storyteller.MainActivity
+"${ADB}" shell am start -n "dev.smoores.Storyteller${STORYTELLER_ANDROID_APP_ID_SUFFIX:-.dev3}/dev.smoores.storyteller.MainActivity"

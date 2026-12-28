@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@dword-design/eslint-plugin-import-alias": "patch:@dword-design/eslint-plugin-import-alias@npm%3A5.1.2#~/.yarn/patches/@dword-design-eslint-plugin-import-alias-npm-5.1.2-1b47891395.patch",
-    "@playwright/test": "1.62.1",
+    "@playwright/test": "1.64.1",
     "@types/lint-staged": "^13.3.0",
     "@types/node": "catalog:",
     "@yarnpkg/cli": "^4.17.1",
