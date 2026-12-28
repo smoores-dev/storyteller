@@ -16,6 +16,7 @@
     "check:format": "yarn oxfmt --check .",
     "check:deps": "knip --dependencies",
     "types:reader:browser": "tsc --project libraries/StorytellerKit/Tests/Browser/tsconfig.json",
+    "vendor:readium-css": "node libraries/StorytellerKit/scripts/vendor-readium-css.mjs",
     "check:intl-messages": "yarn workspace @storyteller/intl check:messages",
     "check:lint": "yarn oxlint .",
     "check:types": "tsc --build",

@@ -47,6 +47,10 @@ const getReadaloudCSS = ({
   return rules.join("")
 }
 
+const isAppleWebKit =
+  navigator.userAgent.includes("AppleWebKit") &&
+  !/Chrome|Chromium|Android/.test(navigator.userAgent)
+
 const getCSS = ({
   lineSpacing = 1.4,
   textAlign = "justify",
@@ -71,28 +75,83 @@ const getCSS = ({
   readaloudTextBold = false,
 }) => {
   const activeClass = mediaActiveClass || "epub-media-overlay-active"
-  const resolvedFontFamily =
-    fontFamily === "System Default" ? "serif" : fontFamily
   const genericFamilies = ["serif", "sans-serif", "monospace"]
-  const fontFamilyCSS = resolvedFontFamily
-    ? genericFamilies.includes(resolvedFontFamily)
-      ? `font-family: ${resolvedFontFamily} !important;`
-      : `font-family: "${resolvedFontFamily}", serif !important;`
+  const picksFont = Boolean(fontFamily) && fontFamily !== "System Default"
+  const fontFamilyCSS = picksFont
+    ? `font-family: ${
+        genericFamilies.includes(fontFamily) ? fontFamily : `"${fontFamily}"`
+      }, var(--RS__baseFontFamily);`
     : ""
-  const marginLR = `${marginLeftRight}%`
+  const marginLR = `max(1px, ${marginLeftRight}%)`
+  const hyphenateMode = hyphenate ? "auto" : "manual"
+  const rootFontSize = isAppleWebKit ? `${fontSize}px` : "1rem"
+  const zoomCSS = isAppleWebKit
+    ? ""
+    : `:root.storyteller-reader body {
+        zoom: ${(fontSize / 16) * 100}% !important;
+    }`
 
   const backgroundColorCSS = backgroundColor
     ? `background-color: ${backgroundColor} !important;`
     : "background-color: transparent !important;"
-  const foregroundColorCSS = foregroundColor
-    ? `color: ${foregroundColor} !important;`
-    : ""
+  const backgroundGate = backgroundColor ? ":root.storyteller-user-bg" : ""
+  const foregroundGate = foregroundColor ? ":root.storyteller-user-fg" : ""
+  const fontGate = picksFont ? ":root.storyteller-user-font" : ""
+  const themeCSS = [
+    backgroundGate &&
+      `${backgroundGate} {
+        background-color: ${backgroundColor} !important;
+      }
+      ${backgroundGate} * {
+        background-color: transparent !important;
+      }`,
+    foregroundGate &&
+      `${foregroundGate} {
+        color: ${foregroundColor} !important;
+      }
+      ${foregroundGate} *:not(a) {
+        color: inherit !important;
+        background-color: transparent !important;
+        border-color: currentcolor !important;
+      }
+      ${foregroundGate} a {
+        color: inherit !important;
+      }
+      ${foregroundGate} a:any-link {
+        color: color-mix(in srgb, ${foregroundColor} 70%, transparent) !important;
+      }
+      ${foregroundGate} :is(h1, h2, h3, h4, h5, h6) a:any-link {
+        color: inherit !important;
+      }
+      ${foregroundGate} svg text {
+        fill: currentcolor !important;
+        stroke: none !important;
+      }`,
+    fontGate &&
+      `${fontGate} {
+        ${fontFamilyCSS}
+      }
+      ${fontGate} * {
+        font-family: revert !important;
+      }`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+  const root = ":root.storyteller-reader"
   const paragraphSpacingCSS =
     paragraphSpacing > 0
-      ? `p { margin-top: 0 !important; margin-bottom: ${paragraphSpacing}em !important; }`
+      ? `${root} p {
+        margin-top: ${paragraphSpacing}em !important;
+        margin-bottom: ${paragraphSpacing}em !important;
+      }`
       : ""
   const firstLineIndentCSS = firstLineIndent
-    ? "p { text-indent: 1.4em !important; }"
+    ? `${root} p:not(${EXCLUDED_PARAGRAPHS}) {
+        text-indent: 1.4em !important;
+      }
+      ${root} p * {
+        text-indent: 0 !important;
+      }`
     : ""
 
   return `
@@ -101,8 +160,8 @@ const getCSS = ({
         color-scheme: light dark;
         -webkit-text-size-adjust: 100% !important;
         text-size-adjust: 100% !important;
-        ${backgroundColor ? backgroundColorCSS : ""}
     }
+    ${themeCSS}
     @media (prefers-color-scheme: dark) {
         a:link {
             color: lightblue;
@@ -112,47 +171,66 @@ const getCSS = ({
         padding-left: ${marginLR} !important;
         padding-right: ${marginLR} !important;
         ${backgroundColorCSS}
-        ${foregroundColorCSS}
+    }
+    ${root} body > :is(div, section, article, main):only-child {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    ${root} {
+        font-size: ${rootFontSize} !important;
+        line-height: ${lineSpacing} !important;
+    }
+    ${root} :is(body, p, li, div) {
+        line-height: ${lineSpacing} !important;
+    }
+    ${root} :is(body, p, li, div, dd) {
+        -webkit-hyphens: ${hyphenateMode} !important;
+        -moz-hyphens: ${hyphenateMode} !important;
+        -ms-hyphens: ${hyphenateMode} !important;
+        -epub-hyphens: ${hyphenateMode} !important;
+        hyphens: ${hyphenateMode} !important;
+    }
+    ${root} :is(h1, h2, h3, h4, h5, h6, p, li, div, dt, dd) {
+        word-spacing: ${wordSpacing}em !important;
+        letter-spacing: ${letterSpacing}em !important;
     }
     p, li, blockquote, dd {
-        font-size: ${fontSize}px !important;
-        ${fontFamilyCSS}
-        line-height: ${lineSpacing} !important;
         text-align: ${textAlign};
-        -webkit-hyphens: ${hyphenate ? "auto" : "manual"};
-        hyphens: ${hyphenate ? "auto" : "manual"};
+    }
+    ${root} :is(p, li, blockquote, dd) {
         -webkit-hyphenate-limit-before: 3;
         -webkit-hyphenate-limit-after: 2;
         -webkit-hyphenate-limit-lines: 2;
         hanging-punctuation: allow-end last;
-        widows: 1 !important;
-        orphans: 1 !important;
-        word-spacing: ${wordSpacing}em !important;
-        letter-spacing: ${letterSpacing}em !important;
-        ${foregroundColorCSS}
+        widows: 2 !important;
+        orphans: 2 !important;
     }
-    div {
-        font-size: ${fontSize}px !important;
-        ${fontFamilyCSS}
-        line-height: ${lineSpacing} !important;
-        word-spacing: ${wordSpacing}em !important;
-        letter-spacing: ${letterSpacing}em !important;
-        ${foregroundColorCSS}
+    ${root} :is(p, li, div, pre, dd, h4, h5, h6) {
+        font-size: 1rem !important;
     }
-    span, font, em, strong, i, b {
-        font-size: inherit !important;
-        line-height: ${lineSpacing} !important;
-        ${fontFamilyCSS}
-        word-spacing: ${wordSpacing}em !important;
-        letter-spacing: ${letterSpacing}em !important;
-        ${foregroundColorCSS}
+    ${root} :is(h1, h2, h3, h4, h5, h6) {
+        margin-left: auto !important;
+        margin-right: auto !important;
     }
-    h1, h2, h3, h4, h5, h6 {
-        ${fontFamilyCSS}
-        word-spacing: ${wordSpacing}em !important;
-        letter-spacing: ${letterSpacing}em !important;
-        ${foregroundColorCSS}
+    ${root} h1 {
+        font-size: 1.728rem !important;
     }
+    ${root} h2 {
+        font-size: 1.44rem !important;
+    }
+    ${root} h3 {
+        font-size: 1.2rem !important;
+    }
+    ${root} :is(h1, h2, h3, h4, h5, h6) a:any-link {
+        text-decoration: none !important;
+    }
+    ${root} small {
+        font-size: smaller !important;
+    }
+    ${root} :is(sub, sup) {
+        font-size: 67.5% !important;
+    }
+    ${zoomCSS}
     .storyteller-align { text-align: ${textAlign} !important; }
     [align="left"] { text-align: left; }
     [align="right"] { text-align: right; }
@@ -191,6 +269,70 @@ const getCSS = ({
     ${firstLineIndentCSS}
     ${customCSS || ""}
 `
+}
+
+const SHEET_PATHS = [
+  "readium-css/ReadiumCSS-before.css",
+  "readium-css/ReadiumCSS-default.css",
+  "readium-css/rtl/ReadiumCSS-before.css",
+  "readium-css/rtl/ReadiumCSS-default.css",
+  "readium-css/cjk-horizontal/ReadiumCSS-before.css",
+  "readium-css/cjk-horizontal/ReadiumCSS-default.css",
+  "readium-css/cjk-vertical/ReadiumCSS-before.css",
+  "readium-css/cjk-vertical/ReadiumCSS-default.css",
+]
+
+const sheets = new Map()
+
+async function loadSheet(path) {
+  if (sheets.has(path)) return sheets.get(path)
+  const response = await fetch(new URL(path, import.meta.url))
+  if (!response.ok && response.status !== 0) {
+    throw new Error(`could not load ${path}: ${response.status}`)
+  }
+  const text = await response.text()
+  sheets.set(path, text)
+  return text
+}
+
+async function loadSheets() {
+  await Promise.all(SHEET_PATHS.map(loadSheet))
+}
+
+const EXCLUDED_PARAGRAPHS = "blockquote p, figcaption p, header p, hgroup p"
+
+const DEFAULTS_LAYER = "storyteller-epub-defaults"
+
+function layeredDefaults(css) {
+  const withoutNamespaces = css.replace(
+    /^(\s*\/\*[\s\S]*?\*\/)?(\s*@namespace[^;]*;)+/,
+    "",
+  )
+  return `@layer ${DEFAULTS_LAYER} {\n${withoutNamespaces}\n}\n`
+}
+
+function directionVariant(doc, bookLanguage) {
+  const el = doc.documentElement
+  const raw =
+    el.getAttribute("lang") ?? el.getAttribute("xml:lang") ?? bookLanguage
+  if (!raw) return null
+
+  let lang
+  try {
+    lang = new Intl.Locale(raw).language
+  } catch {
+    return null
+  }
+
+  const { writingMode } = doc.defaultView.getComputedStyle(doc.body)
+  const vertical =
+    writingMode === "vertical-rl" || writingMode === "vertical-lr"
+
+  if (["zh", "ja", "ko", "mn"].includes(lang)) {
+    return vertical ? "cjk-vertical" : "cjk-horizontal"
+  }
+  if (["ar", "fa", "he"].includes(lang)) return "rtl"
+  return null
 }
 
 /**
@@ -259,6 +401,7 @@ class FoliateManager {
   async open(file) {
     debugLog("FoliateManager", "open() called with file:", file.name)
 
+    await loadSheets()
     this.#view = document.createElement("foliate-view")
     this.#view.setAttribute("flow", "paginated")
 
@@ -372,6 +515,7 @@ class FoliateManager {
 
         this.#markAlignableText(doc)
         this.#bookmarkManager.setupSection(index, doc)
+        this.#applyStylesToRenderer()
       }
     })
 
@@ -1140,6 +1284,19 @@ class FoliateManager {
     this.#refreshReadaloudHighlight()
   }
 
+  #getBeforeStylesheet() {
+    const doc = this.#view?.renderer?.getContents?.()[0]?.doc
+    const variant = doc?.body
+      ? directionVariant(doc, this.#view?.book?.metadata?.language?.[0])
+      : null
+
+    const prefix = variant ? `readium-css/${variant}` : "readium-css"
+
+    const before = sheets.get(`${prefix}/ReadiumCSS-before.css`)
+    const defaults = sheets.get(`${prefix}/ReadiumCSS-default.css`)
+    return `${before}\n${layeredDefaults(defaults)}`
+  }
+
   #applyStylesToRenderer() {
     if (!this.#view.renderer) {
       console.warn("[FM2] No renderer found, cannot apply styles")
@@ -1156,7 +1313,26 @@ class FoliateManager {
       foregroundColor: this.#foregroundColor,
     })
 
-    this.#view.renderer.setStyles?.(
+    for (const { doc } of this.#view.renderer.getContents?.() || []) {
+      const rootEl = doc?.documentElement
+      if (!rootEl) continue
+      rootEl.classList.add("storyteller-reader")
+      rootEl.classList.toggle(
+        "storyteller-user-bg",
+        Boolean(this.#backgroundColor),
+      )
+      rootEl.classList.toggle(
+        "storyteller-user-fg",
+        Boolean(this.#foregroundColor),
+      )
+      rootEl.classList.toggle(
+        "storyteller-user-font",
+        Boolean(this.#fontFamily) && this.#fontFamily !== "System Default",
+      )
+    }
+
+    this.#view.renderer.setStyles?.([
+      this.#getBeforeStylesheet(),
       getCSS({
         lineSpacing: this.#lineSpacing,
         textAlign: this.#textAlign,
@@ -1179,7 +1355,7 @@ class FoliateManager {
         readaloudTextItalic: this.#readaloudTextItalic,
         readaloudTextBold: this.#readaloudTextBold,
       }),
-    )
+    ])
 
     const flow = this.#scrollingMode ? "scrolled" : "paginated"
     this.#view.renderer.setAttribute("flow", flow)

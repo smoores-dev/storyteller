@@ -675,6 +675,10 @@ class View {
     const { width, height, margin, marginBottom = margin } = this.#layout
     const vertical = this.#vertical
     const doc = this.document
+    const zoom =
+      parseFloat(doc.defaultView.getComputedStyle(doc.body).zoom) || 1
+    const pageHeight = (height - margin - marginBottom) / zoom
+    const pageWidth = (width - margin - marginBottom) / zoom
     for (const el of doc.body.querySelectorAll("img, svg, video")) {
       // preserve max size if they are already set
       const { maxHeight, maxWidth } = doc.defaultView.getComputedStyle(el)
@@ -683,9 +687,9 @@ class View {
           ? maxHeight !== "none" && maxHeight !== "0px"
             ? maxHeight
             : "100%"
-          : `${height - margin - marginBottom}px`,
+          : `${pageHeight}px`,
         "max-width": vertical
-          ? `${width - margin - marginBottom}px`
+          ? `${pageWidth}px`
           : maxWidth !== "none" && maxWidth !== "0px"
             ? maxWidth
             : "100%",

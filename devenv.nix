@@ -1,6 +1,14 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 let
+  linux = pkgs.stdenv.hostPlatform.isLinux;
+
+  playwrightFonts = pkgs.makeFontsConf {
+    fontDirectories = [
+      pkgs.noto-fonts
+      pkgs.dejavu_fonts
+    ];
+  };
 in
 {
   packages =
@@ -39,8 +47,21 @@ in
         vendorHash = "sha256-o4vUwITfdxsHEDgd6uGOkMZ96r51pdG8KO97Kge7K1w=";
         postInstall = "mv $out/bin/cmd $out/bin/readium";
       }))
+    ]
+    ++ lib.optionals linux [
+      mesa
+      playwright-driver.browsers
     ];
-  env.ORACLE_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
+
+  env = {
+    ORACLE_FONT = "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf";
+    PLAYWRIGHT_BROWSERS_PATH = lib.mkIf linux "${pkgs.playwright-driver.browsers}";
+    # Nothing to download once the browsers come from the store.
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = lib.mkIf linux "1";
+    # nixpkgs' libglvnd cannot see the host's EGL vendor configs.
+    __EGL_VENDOR_LIBRARY_DIRS = lib.mkIf linux "${pkgs.mesa}/share/glvnd/egl_vendor.d";
+    FONTCONFIG_FILE = lib.mkIf linux "${playwrightFonts}";
+  };
 
   languages.javascript = {
     enable = true;

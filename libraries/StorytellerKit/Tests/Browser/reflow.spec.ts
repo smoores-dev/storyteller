@@ -118,9 +118,7 @@ test("manual page turns preserve the user's visible text through reflow", async 
       (id) => window.reader.highlight(id, false),
       target,
     )
-    await reader.page.evaluate(() =>
-      window.reader.reflow({ css: "body { font-size: 28px !important; }" }),
-    )
+    await reader.page.evaluate(() => window.reader.fontSize(24))
     const text = await reader.page.evaluate(
       (range) => window.reader.geometry(range),
       savedText,

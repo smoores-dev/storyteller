@@ -102,6 +102,8 @@ interface ReaderHarness {
   afterRelocation(mark: number, reason: string): Promise<void>
   clearHighlight(): void
   highlight(id: string, seek?: boolean): Promise<void>
+  fontSize(fontSize: number): Promise<void>
+  theme(patch: Record<string, unknown>): Promise<void>
   reflow(options: {
     css?: string
     height?: number

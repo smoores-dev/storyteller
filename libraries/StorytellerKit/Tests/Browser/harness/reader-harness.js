@@ -98,7 +98,10 @@ function geometry(range) {
   const owner = range.startContainer.ownerDocument
   if (owner !== doc()) throw new Error("Range belongs to an inactive document")
   const frame = owner.defaultView.frameElement.getBoundingClientRect()
-  const bounds = renderer.getBoundingClientRect()
+  const bounds = shadowRoots
+    .get(renderer)
+    .getElementById("container")
+    .getBoundingClientRect()
   const clip = {
     left: Math.max(frame.left, bounds.left),
     right: Math.min(frame.right, bounds.right),
@@ -279,6 +282,15 @@ window.reader = {
           .some((m) => m.name === "ElementVisibility" && m.body.textId === id),
       "highlight visibility message",
     )
+    await settled()
+  },
+  async fontSize(fontSize) {
+    const mark = relocations.length
+    manager.updateStyles(JSON.stringify({ fontSize }))
+    await afterRelocation(mark, "anchor")
+  },
+  async theme(patch) {
+    manager.updateStyles(JSON.stringify(patch))
     await settled()
   },
   async reflow({ css, height, width }) {
