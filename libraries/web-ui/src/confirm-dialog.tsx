@@ -2,7 +2,7 @@
 
 import { type MouseEvent, useCallback, useState } from "react"
 
-import { useTranslation } from "@storyteller/intl"
+import { useCommon, useTranslation } from "@storyteller/intl"
 
 import { Button } from "./button.tsx"
 import {
@@ -32,12 +32,13 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  cancelLabel,
   variant = "default",
   onConfirm,
   isLoading = false,
 }: ConfirmDialogProps) {
   const t = useTranslation("EntityActions")
+  const c = useCommon()
 
   const handleConfirm = useCallback(async () => {
     await onConfirm()
@@ -64,7 +65,7 @@ export function ConfirmDialog({
             }}
             disabled={isLoading}
           >
-            {cancelLabel}
+            {cancelLabel ?? c("actions.cancel")}
           </Button>
 
           <Button

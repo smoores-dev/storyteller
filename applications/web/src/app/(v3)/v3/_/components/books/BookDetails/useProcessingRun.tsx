@@ -2,7 +2,7 @@
 
 import { type ReactNode, useCallback, useRef, useState } from "react"
 
-import { useCommon, useTranslation } from "@storyteller/intl"
+import { useTranslation } from "@storyteller/intl"
 import {
   ConfirmDialog,
   useConfirmAction,
@@ -142,7 +142,7 @@ export function useProcessingRun(books: BookWithRelations[]) {
   const canConfigure = usePermission("settingsUpdate")
   const [processBook] = useProcessBookMutation()
   const t = useTranslation("BookActions")
-  const c = useCommon()
+  const tProcessing = useTranslation("Processing")
 
   const [dialogRestart, setDialogRestart] = useState<ProcessRestart | null>(
     null,
@@ -162,7 +162,7 @@ export function useProcessingRun(books: BookWithRelations[]) {
     onConfirm: () => run(pendingRestart.current),
     title: t.plain("processTitle", { count: books.length }),
     description: t.plain("processDescription"),
-    confirmLabel: c.plain("states.processing"),
+    confirmLabel: tProcessing.plain("startProcessing"),
   })
 
   const single = books.length === 1 ? books[0] : undefined

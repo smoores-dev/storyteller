@@ -24,6 +24,10 @@ import {
 } from "@/announcement-builtins"
 import { useDismissAnnouncementMutation } from "@/store/api"
 
+type AnnouncementKey = Parameters<
+  ReturnType<typeof useTranslation<"Announcements">>["plain"]
+>[0]
+
 type AnnouncementMessage = { title: string } & Record<string, string>
 
 const code = (chunks: ReactNode) => (
@@ -53,7 +57,7 @@ export function AnnouncementModal({ pending }: { pending: Announcement[] }) {
   const paragraphs = Object.keys(content)
     .filter((key) => /^p\d+$/.test(key))
     .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
-    .map((key) => content[key])
+    .map((key) => t.plain(`${activeKey}.${key}` as AnnouncementKey))
 
   function handleDismiss() {
     void dismissAnnouncement({ key: activeKey })
@@ -82,7 +86,9 @@ export function AnnouncementModal({ pending }: { pending: Announcement[] }) {
         }
       >
         <DialogHeader>
-          <DialogTitle>{content.title}</DialogTitle>
+          <DialogTitle>
+            {t.plain(`${activeKey}.title` as AnnouncementKey)}
+          </DialogTitle>
         </DialogHeader>
         <div className="text-muted-foreground flex flex-col gap-2 text-xs/relaxed">
           {paragraphs.map((paragraph, i) => (

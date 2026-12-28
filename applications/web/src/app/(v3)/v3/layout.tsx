@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next"
 import { NextIntlClientProvider } from "next-intl"
-import { getTranslations } from "next-intl/server"
+import { getLocale, getTranslations } from "next-intl/server"
 import localFont from "next/font/local"
 import { cookies, headers } from "next/headers"
 import Script from "next/script"
@@ -21,6 +21,7 @@ import { DocumentTitleProvider } from "@v3/_/hooks/use-document-title"
 
 import { getSetting } from "@/database/settings"
 import { env } from "@/env"
+import { loadClientMessages } from "@/i18n/messages"
 import { AppRichTagsProvider } from "@/i18n/rich-tags"
 
 import "./globals.css"
@@ -100,6 +101,8 @@ export default async function RootLayout({
     getTranslations("Layout"),
     getSetting("libraryName"),
   ])
+  const locale = await getLocale()
+  const messages = await loadClientMessages(locale)
   const titleTemplate = `%s • ${libraryName || t("title")}`
   const isRewritten = reqHeaders.get("x-v3-rewritten") === "1"
   const basePath = isRewritten ? "" : "/v3"
@@ -116,7 +119,7 @@ export default async function RootLayout({
 
   return (
     <html
-      lang="en"
+      lang={locale}
       suppressHydrationWarning
       className={`${literata.variable} ${ibmPlexSans.variable} antialiased`}
     >
@@ -133,7 +136,7 @@ export default async function RootLayout({
         {/* <TweaksPanel /> */}
         <VersionProvider basePath={basePath}>
           <AppRichTagsProvider>
-            <NextIntlClientProvider>
+            <NextIntlClientProvider messages={messages}>
               <ReaderAudioProvider>
                 <StoreProvider initialUISettings={initialUISettings}>
                   <PiPProvider>

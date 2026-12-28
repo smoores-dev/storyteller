@@ -90,6 +90,7 @@ export function HeroSection({
   } = useBookForm()
   const t = useTranslation("BookDetailsPage")
   const tAlignment = useTranslation("BookDetailsPage.alignment")
+  const tHero = useTranslation("HomePage.hero")
   const c = useCommon()
 
   const permissions = usePermissions()
@@ -483,7 +484,7 @@ export function HeroSection({
                     render={
                       <V3Link href={`/books/${book.uuid}/read?mode=readaloud`}>
                         <icon.Readaloud className="h-4 w-4" />
-                        Read
+                        {tHero("read")}
                       </V3Link>
                     }
                   />
@@ -498,7 +499,7 @@ export function HeroSection({
                     render={
                       <V3Link href={`/books/${book.uuid}/read?mode=epub`}>
                         <icon.BookAlt className="mr-1 h-4 w-4" />
-                        Read
+                        {tHero("read")}
                       </V3Link>
                     }
                   />
@@ -513,7 +514,7 @@ export function HeroSection({
                     render={
                       <V3Link href={`/books/${book.uuid}/read?mode=audiobook`}>
                         <icon.Headphones className="mr-1 h-4 w-4" />
-                        Listen
+                        {tHero("listen")}
                       </V3Link>
                     }
                   />

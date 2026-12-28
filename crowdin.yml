@@ -27,12 +27,12 @@ files: [
       # Source files filter
       # e.g. "/resources/en/*.json"
       #
-      "source": "/web/messages/en.json",
+      "source": "/libraries/intl/messages/en.json",
 
       #
       # Translation files filter
       # e.g. "/resources/%two_letters_code%/%original_file_name%"
       #
-      "translation": "/web/messages/%locale%.json",
+      "translation": "/libraries/intl/messages/%two_letters_code%.json",
     },
   ]

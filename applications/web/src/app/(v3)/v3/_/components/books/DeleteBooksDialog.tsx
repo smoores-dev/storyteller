@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import { useCommon, useTranslation } from "@storyteller/intl"
 import { Button } from "@storyteller/web-ui/button"
 import { Checkbox } from "@storyteller/web-ui/checkbox"
 import {
@@ -29,6 +30,8 @@ export function DeleteBooksDialog({
   onConfirm: (preventReImport: boolean) => void | Promise<void>
   isLoading?: boolean
 }) {
+  const t = useTranslation("BookActions")
+  const c = useCommon()
   const [preventReImport, setPreventReImport] = useState(false)
   const [referencePaths, setReferencePaths] = useState<string[]>([])
 
@@ -51,42 +54,36 @@ export function DeleteBooksDialog({
   }, [open, books])
 
   const firstBook = books[0]
+  const author = firstBook?.authors[0]?.name ?? ""
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>
-            {count === 1 ? "Deleting book" : `Deleting ${count} books`}
-          </DialogTitle>
+          <DialogTitle>{t("deleteTitle", { count })}</DialogTitle>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <p className="text-sm">
-            {count === 1 && firstBook ? (
-              <>
-                Are you sure you want to delete{" "}
-                <strong>{firstBook.title}</strong>
-                {firstBook.authors[0] && <> by {firstBook.authors[0].name}</>}?
-              </>
-            ) : (
-              <>
-                Are you sure you want to delete these <strong>{count}</strong>{" "}
-                books?
-              </>
-            )}
+            {count === 1 && firstBook
+              ? t.rich(author ? "deleteConfirmByAuthor" : "deleteConfirm", {
+                  title: firstBook.title,
+                  author,
+                  strong: (chunks) => <strong>{chunks}</strong>,
+                })
+              : t.rich("deleteConfirmMany", {
+                  count,
+                  strong: (chunks) => <strong>{chunks}</strong>,
+                })}
           </p>
 
           <p className="text-muted-foreground text-sm">
-            Files in your assets folder will be deleted. Files in your watch
-            folders (reference imports) are left on disk.
+            {t("deleteDescription")} {t("deleteKeepsReferences")}
           </p>
 
           {referencePaths.length > 0 && (
             <div className="flex flex-col gap-1">
-              <p className="text-sm font-medium">
-                These files will remain on disk:
-              </p>
+              <p className="text-sm font-medium">{t("deleteRemainingFiles")}</p>
               <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
                 {referencePaths.map((path) => (
                   <li key={path}>
@@ -106,9 +103,7 @@ export function DeleteBooksDialog({
                 setPreventReImport(checked)
               }}
             />
-            {count === 1
-              ? "Prevent this book from being re-imported"
-              : "Prevent these books from being re-imported"}
+            {t("deletePreventReimport", { count })}
           </Label>
         </div>
 
@@ -120,14 +115,14 @@ export function DeleteBooksDialog({
             }}
             disabled={isLoading}
           >
-            Cancel
+            {c("actions.cancel")}
           </Button>
           <Button
             variant="destructive"
             onClick={() => void onConfirm(preventReImport)}
             disabled={isLoading}
           >
-            {isLoading ? "..." : "Delete"}
+            {isLoading ? "..." : c("actions.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

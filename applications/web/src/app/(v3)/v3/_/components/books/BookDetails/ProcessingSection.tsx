@@ -301,7 +301,7 @@ export function ProcessingSection({ book }: { book: BookWithRelations }) {
       {!readaloudStatus && canCreateReadaloud && (
         <Button
           size="sm"
-          className="bg-cover-header max-w-40"
+          className="bg-cover-header w-fit"
           onClick={(event) => {
             start(false, { shiftKey: event.shiftKey })
           }}

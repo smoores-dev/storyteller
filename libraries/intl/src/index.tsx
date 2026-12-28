@@ -89,6 +89,15 @@ export function IntlProvider({
   )
 }
 
+// put at the start of untranslated messages by the web app
+const FALLBACK_PREFIX = "__fallback__"
+
+function stripFallbackPrefix<T>(result: T): T {
+  return typeof result === "string" && result.startsWith(FALLBACK_PREFIX)
+    ? (result.slice(FALLBACK_PREFIX.length) as T)
+    : result
+}
+
 export function MissingMessageFallback({
   result,
   k,
@@ -135,14 +144,13 @@ export function useTranslation<
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     const result = (t as any).rich(key, withRichTags(richTags, values), formats)
 
-    if (typeof result === "string" && result.includes("__fallback__")) {
-      const [_key, ...rest] = result.split("__fallback__")
+    if (typeof result === "string" && result.startsWith(FALLBACK_PREFIX)) {
       const k = args[0] as string
       return (
         <MissingMessageFallback
           namespace={namespace}
           k={k}
-          result={rest.join("__fallback__")}
+          result={stripFallbackPrefix(result)}
         />
       )
     }
@@ -155,16 +163,22 @@ export function useTranslation<
     rich: (...args: Parameters<typeof t.rich>) => {
       const [key, values, formats] = args
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      return (t as any).rich(key, withRichTags(richTags, values), formats)
+      return stripFallbackPrefix(
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+        (t as any).rich(key, withRichTags(richTags, values), formats),
+      )
     },
-    markup: t.markup.bind(fn),
-    raw: t.raw.bind(fn),
+    markup: (...args: Parameters<typeof t.markup>) =>
+      stripFallbackPrefix(t.markup(...args)),
+    raw: (...args: Parameters<typeof t.raw>) =>
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+      stripFallbackPrefix(t.raw(...args)),
     has: t.has.bind(fn),
     plain: (
       key: NamespacedMessageKeys<Messages, NestedKey>,
       values?: Record<string, string | number>,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call
-    ) => (t as any)(key, values),
+    ) => stripFallbackPrefix((t as any)(key, values)),
   })
 }
 
