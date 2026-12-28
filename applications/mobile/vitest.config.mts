@@ -6,6 +6,7 @@ export default defineConfig({
   },
   test: {
     include: [
+      "database/**/*.test.ts",
       "store/**/*.test.ts",
       "modules/**/*.test.ts",
       "components/**/*.test.ts",

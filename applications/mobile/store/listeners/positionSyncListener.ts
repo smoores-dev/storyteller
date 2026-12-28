@@ -2,23 +2,53 @@ import { AppState } from "react-native"
 
 import { getBook } from "@/database/books"
 import { getDownloadedPositions } from "@/database/positions"
+import { type ProgressFormat } from "@/database/schema"
 import { getDirtyStatuses, setBookStatusClean } from "@/database/statuses"
 import { logger } from "@/logger"
 import { areLocatorsEqual } from "@/modules/readium"
-import { serverPositionUpdated } from "@/store/actions"
-import { type AppDispatch } from "@/store/appState"
+import { type ReadiumLocator } from "@/modules/readium/src/Readium.types"
+import { databaseReady, serverPositionUpdated } from "@/store/actions"
+import { type AppDispatch, type RootState } from "@/store/appState"
 import { localApi } from "@/store/localApi"
-import { serverApi } from "@/store/serverApi"
+import { getPositionFormat } from "@/store/locatorFormat"
+import {
+  isV2UploadBlocked,
+  syncProgressV3,
+  type ProgressSyncContext,
+} from "@/store/progressSync"
+import { getProgressSyncVersion, serverApi } from "@/store/serverApi"
+import { type UUID } from "@/uuid"
 
 import { startAppListening } from "./listenerMiddleware"
 
-export async function syncPositions(dispatch: AppDispatch) {
+async function getServerPositionFormat(
+  bookUuid: UUID,
+  locator: ReadiumLocator,
+  state?: RootState,
+): Promise<ProgressFormat | null> {
+  const currentBookUuid = state?.bookshelf.currentlyPlayingBookUuid
+  const currentFormat = state?.bookshelf.currentlyPlayingFormat
+  if (currentBookUuid === bookUuid && currentFormat) return currentFormat
+
+  return getPositionFormat(await getBook(bookUuid), locator)
+}
+
+export async function syncPositions(dispatch: AppDispatch, state?: RootState) {
   logger.debug("Syncing positions with server")
 
   const positions = await getDownloadedPositions()
 
   for (const position of positions) {
     const { bookUuid, timestamp, locator, serverUuid } = position
+    const format = await getServerPositionFormat(bookUuid, locator, state)
+    const version = await getProgressSyncVersion(dispatch, serverUuid!)
+
+    if (await isV2UploadBlocked(bookUuid, format ?? undefined)) continue
+    if (version === "v3") {
+      logger.debug(`Skipping v2 position upload for v3 progress`)
+      logger.debug({ bookUuid, format })
+      continue
+    }
 
     try {
       logger.debug(`Calling updatePosition`)
@@ -61,13 +91,29 @@ export async function syncPositions(dispatch: AppDispatch) {
             logger.debug(
               "Server position is different from local position, updating local position",
             )
-            dispatch(
-              serverPositionUpdated({
+            if (
+              (await getProgressSyncVersion(dispatch, serverUuid!)) === "v3"
+            ) {
+              logger.debug("Ignoring v2 position for a v3-capable server")
+            } else {
+              const format = await getServerPositionFormat(
                 bookUuid,
-                locator: serverLocator,
-                timestamp: serverTimestamp,
-              }),
-            )
+                serverLocator,
+                state,
+              )
+              if (format) {
+                dispatch(
+                  serverPositionUpdated({
+                    bookUuid,
+                    format,
+                    locator: serverLocator,
+                    timestamp: serverTimestamp,
+                  }),
+                )
+              } else {
+                logger.debug("Ignoring v2 position with an ambiguous format")
+              }
+            }
           } else {
             logger.debug("Ignoring server update, equal to local position")
             logger.debug(serverLocator)
@@ -83,7 +129,9 @@ export async function syncPositions(dispatch: AppDispatch) {
       }
     }
   }
+}
 
+export async function syncStatuses(dispatch: AppDispatch) {
   const statuses = await getDirtyStatuses()
 
   for (const status of statuses) {
@@ -124,15 +172,26 @@ export async function syncPositions(dispatch: AppDispatch) {
 }
 
 startAppListening({
-  predicate: () => true,
+  actionCreator: databaseReady,
   effect: async (_, listenerApi) => {
     listenerApi.unsubscribe()
 
     const { result } = listenerApi.fork(async (forkApi) => {
+      const context: ProgressSyncContext = {
+        dispatch: listenerApi.dispatch,
+        getState: () => listenerApi.getState(),
+      }
       // eslint-disable-next-line no-constant-condition
       while (true) {
         if (AppState.currentState === "active") {
-          await syncPositions(listenerApi.dispatch)
+          try {
+            await syncPositions(listenerApi.dispatch, listenerApi.getState())
+            await syncStatuses(listenerApi.dispatch)
+            await syncProgressV3(context)
+          } catch (e) {
+            logger.error("Failed to sync with server")
+            logger.error(e)
+          }
         }
 
         await forkApi.delay(3_000)
@@ -146,6 +205,6 @@ startAppListening({
 startAppListening({
   matcher: localApi.endpoints.updateStatus.matchFulfilled,
   effect: async (_, listenerApi) => {
-    await syncPositions(listenerApi.dispatch)
+    await syncStatuses(listenerApi.dispatch)
   },
 })

@@ -1,0 +1,30 @@
+name: Probe
+options:
+  bundleIdPrefix: dev.local
+  deploymentTarget:
+    iOS: "16.4"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  Probe:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/Probe
+      - path: Fixture
+        type: folder
+      - path: FixtureLong
+        type: folder
+      - path: FixtureLongFont
+        type: folder
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Readium Probe
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

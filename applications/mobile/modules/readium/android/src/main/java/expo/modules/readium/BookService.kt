@@ -4,12 +4,16 @@ package expo.modules.readium
 
 import android.net.Uri
 import kotlinx.coroutines.runBlocking
+import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.InternalReadiumApi
 import org.readium.r2.shared.publication.Href
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Manifest
+import org.readium.r2.shared.publication.epub.EpubLayout
+import org.readium.r2.shared.publication.epub.layoutOf
+import org.readium.r2.shared.publication.presentation.presentation
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.indexOfFirstWithHref
 import org.readium.r2.shared.publication.services.positions
@@ -30,6 +34,8 @@ import org.readium.r2.shared.util.fromEpubHref
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.shared.util.resource.Resource
+import org.readium.r2.shared.util.resource.TransformingContainer
+import org.readium.r2.shared.util.resource.TransformingResource
 import org.readium.r2.shared.util.toUri
 import org.readium.r2.shared.util.xml.ElementNode
 import org.readium.r2.streamer.PublicationOpener
@@ -39,6 +45,39 @@ import java.net.URL
 import java.util.zip.ZipFile
 
 object BookService {
+
+    private fun isUtf16(bytes: ByteArray): Boolean {
+        if (bytes.size >= 2) {
+            val first = bytes[0].toInt() and 0xff
+            val second = bytes[1].toInt() and 0xff
+            if ((first == 0xff && second == 0xfe) || (first == 0xfe && second == 0xff)) return true
+        }
+
+        if (bytes.size >= 4) {
+            val first = bytes[0].toInt() and 0xff
+            val second = bytes[1].toInt() and 0xff
+            val third = bytes[2].toInt() and 0xff
+            val fourth = bytes[3].toInt() and 0xff
+            if ((first == 0x3c && second == 0 && third == 0x3f && fourth == 0) ||
+                (first == 0 && second == 0x3c && third == 0 && fourth == 0x3f)
+            ) return true
+        }
+
+        return String(bytes, Charsets.ISO_8859_1).lineSequence().take(10).any {
+            it.contains("encoding", ignoreCase = true) && it.contains("utf-16", ignoreCase = true)
+        }
+    }
+
+    private fun injectReaderScript(bytes: ByteArray, scriptUrl: String): ByteArray {
+        if (isUtf16(bytes)) return bytes
+
+        val html = String(bytes, Charsets.ISO_8859_1)
+        val headEnd = Regex("</head\\s*>", RegexOption.IGNORE_CASE).find(html) ?: return bytes
+        val script = "<script type=\"text/javascript\" src=\"$scriptUrl\"></script>"
+        val insertionPoint = headEnd.range.first
+        val transformed = html.substring(0, insertionPoint) + script + html.substring(insertionPoint)
+        return transformed.toByteArray(Charsets.ISO_8859_1)
+    }
 
     /** Returns the resource data as an XML Document at the given [url], or null. */
     @OptIn(InternalReadiumApi::class)
@@ -239,6 +278,21 @@ object BookService {
         val publication =
             opener.open(asset, allowUserInteraction = false, onCreatePublication = { ->
                 val builder = this
+                val readerScriptUrl = EpubNavigatorFragment.assetUrl("storyteller-reader.js")?.toString()
+                builder.container = TransformingContainer(builder.container) { url, resource ->
+                    val link = manifest.linkWithHref(url)
+                    if (link?.mediaType?.isHtml != true ||
+                        (link != null && manifest.metadata.presentation.layoutOf(link) == EpubLayout.FIXED)
+                    ) {
+                        return@TransformingContainer resource
+                    }
+
+                    val scriptUrl = readerScriptUrl ?: return@TransformingContainer resource
+                    TransformingResource(resource) { bytes ->
+                        Try.success(injectReaderScript(bytes, scriptUrl))
+                    }
+                }
+
                 runBlocking {
                     val containerUrl = RelativeUrl("META-INF/container.xml") ?: return@runBlocking
                     val containerXml =

@@ -1,5 +1,6 @@
 import { isAnyOf } from "@reduxjs/toolkit"
 
+import { type ProgressFormat } from "@/database/schema"
 import {
   Storyteller,
   buildAudiobookLocator,
@@ -26,6 +27,7 @@ import {
   serverPositionUpdated,
 } from "@/store/actions"
 import { localApi } from "@/store/localApi"
+import { flushProgressUpload } from "@/store/progressSync"
 import {
   getCurrentlyPlayingBookUuid,
   getCurrentlyPlayingFormat,
@@ -51,14 +53,20 @@ startAppListening({
   matcher: matchReaderLocatorUpdate,
   effect: async (action, listenerApi) => {
     let bookUuid: UUID
+    let format: ProgressFormat
     let locator: ReadiumLocator
     let timestamp: number
 
     if (action.type === returnToPreviousPosition.type) {
-      const { bookUuid: uuid, timestamp: ts } = action.payload as ReturnType<
+      const {
+        bookUuid: uuid,
+        format: actionFormat,
+        timestamp: ts,
+      } = action.payload as ReturnType<
         typeof returnToPreviousPosition
       >["payload"]
       bookUuid = uuid
+      format = actionFormat
       timestamp = ts
       const returnPos = getReturnToPosition(
         listenerApi.getOriginalState(),
@@ -67,13 +75,14 @@ startAppListening({
       if (!returnPos) return
       locator = returnPos.locator
     } else {
-      ;({ bookUuid, locator, timestamp } = action.payload)
+      ;({ bookUuid, format, locator, timestamp } = action.payload)
     }
 
     const updatePositionPromise = listenerApi.dispatch(
       localApi.endpoints.updatePosition.initiate(
         {
           bookUuid,
+          format,
           locator,
           timestamp,
         },
@@ -96,9 +105,6 @@ startAppListening({
 
     const currentlyPlaying = getCurrentlyPlayingBookUuid(listenerApi.getState())
     if (bookUuid !== currentlyPlaying) return
-
-    const format = getCurrentlyPlayingFormat(listenerApi.getState())
-    if (!format) return
 
     let positions: ReadiumLocator[] | null = null
     if (format !== "audiobook") {
@@ -213,19 +219,15 @@ startAppListening({
       return
 
     listenerApi.unsubscribe()
+    const currentBookUuid = getCurrentlyPlayingBookUuid(listenerApi.getState())
+    const format = getCurrentlyPlayingFormat(listenerApi.getState())
     try {
       const currentTrack = await Storyteller.getCurrentTrack()
       if (!currentTrack) return
 
       const position = await Storyteller.getPosition()
 
-      const currentBookUuid = getCurrentlyPlayingBookUuid(
-        listenerApi.getState(),
-      )
-      if (!currentBookUuid) return
-
-      const format = getCurrentlyPlayingFormat(listenerApi.getState())
-      if (!format) return
+      if (!currentBookUuid || !format) return
 
       const locator = await getLocatorFromTrackPosition(
         currentBookUuid,
@@ -238,6 +240,7 @@ startAppListening({
 
       const payload = {
         bookUuid: currentBookUuid,
+        format,
         locator: locator,
         timestamp: Date.now(),
       }
@@ -248,6 +251,16 @@ startAppListening({
         )
         .unwrap()
     } finally {
+      if (currentBookUuid && format) {
+        flushProgressUpload(
+          {
+            dispatch: listenerApi.dispatch,
+            getState: () => listenerApi.getState(),
+          },
+          currentBookUuid,
+          format,
+        )
+      }
       listenerApi.subscribe()
     }
   },
@@ -264,10 +277,14 @@ startAppListening({
       )
       if (!currentBookUuid) return
 
+      const format = getCurrentlyPlayingFormat(listenerApi.getState())
+      if (!format) return
+
       const locator = clip.locator
 
       const payload = {
         bookUuid: currentBookUuid,
+        format,
         locator: locator,
         timestamp: Date.now(),
       }

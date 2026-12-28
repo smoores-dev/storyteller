@@ -35,6 +35,11 @@ android {
     lintOptions {
         abortOnError false
     }
+    sourceSets {
+        main {
+            assets.srcDir '../ios/Resources'
+        }
+    }
     compileOptions {
         coreLibraryDesugaringEnabled true
         targetCompatibility JavaVersion.VERSION_1_8

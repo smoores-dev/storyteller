@@ -17,6 +17,7 @@ export type ReadiumLocation = {
   progression?: number
   position?: number
   totalProgression?: number
+  charOffset?: number
   cssSelector?: string
   partialCfi?: string
   domRange?: {

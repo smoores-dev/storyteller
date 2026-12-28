@@ -3,10 +3,34 @@ import { Image } from "expo-image"
 import * as SecureStore from "expo-secure-store"
 
 import { getBookCoverShas, updateBook } from "@/database/books"
+import { databaseReady } from "@/store/actions"
 import { localApi } from "@/store/localApi"
-import { getCoverUrl } from "@/store/serverApi"
+import {
+  getCoverUrl,
+  invalidateProgressSyncCapabilities,
+  refreshProgressSyncCapabilities,
+} from "@/store/serverApi"
 
 import { startAppListening } from "./listenerMiddleware"
+
+startAppListening({
+  actionCreator: databaseReady,
+  effect: async (_, listenerApi) => {
+    await refreshProgressSyncCapabilities(listenerApi.dispatch)
+  },
+})
+
+startAppListening({
+  matcher: localApi.util.invalidateTags.match,
+  effect: (action) => {
+    const invalidatesServers = action.payload.some(
+      (tag) =>
+        tag === "Servers" ||
+        (tag !== null && typeof tag === "object" && tag.type === "Servers"),
+    )
+    if (invalidatesServers) invalidateProgressSyncCapabilities()
+  },
+})
 
 startAppListening({
   matcher: localApi.endpoints.deleteServer.matchFulfilled,

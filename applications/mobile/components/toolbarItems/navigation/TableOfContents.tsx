@@ -7,6 +7,7 @@ import { useReaderFormSheetScrollPaddingBottom } from "@/components/toolbarItems
 import { Button } from "@/components/ui/button"
 import { Text } from "@/components/ui/text"
 import { type BookWithRelations } from "@/database/books"
+import { type ProgressFormat } from "@/database/schema"
 import { cn } from "@/lib/utils"
 import { isSameChapter } from "@/links"
 import { locateLink } from "@/modules/readium"
@@ -88,6 +89,7 @@ export function TableOfContents({
           link={link}
           currentTocLink={currentTocLink}
           ref={currentItemRef}
+          format={format}
           onPress={onClose}
         />
       ))}
@@ -100,12 +102,14 @@ function TableOfContentsLink({
   link,
   currentTocLink,
   ref,
+  format,
   onPress,
 }: {
   book: BookWithRelations
   link: ReadiumLink
   currentTocLink: { href: string; title?: string } | null | undefined
   ref?: Ref<ViewInstance> | undefined
+  format: ProgressFormat | null | undefined
   onPress?: (() => void) | undefined
 }) {
   const dispatch = useAppDispatch()
@@ -121,11 +125,13 @@ function TableOfContentsLink({
       <Button
         variant="ghost"
         onPress={async () => {
+          if (!format) return
           const locator = await locateLink(book.uuid, link)
 
           dispatch(
             navItemPressed({
               bookUuid: book.uuid,
+              format,
               locator,
               timestamp: Date.now(),
               currentLocator: book.position?.locator,
@@ -150,6 +156,7 @@ function TableOfContentsLink({
             link={child}
             currentTocLink={currentTocLink}
             ref={ref}
+            format={format}
             onPress={onPress}
           />
         </View>

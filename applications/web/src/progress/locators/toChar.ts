@@ -14,6 +14,15 @@ export async function locatorToCharacterCount(
   strategy: "progression" | "fragments" = "progression",
 ): Promise<number | null> {
   const { href: resource, locations } = locator
+  const charOffset = locations?.charOffset
+  if (
+    typeof charOffset === "number" &&
+    Number.isSafeInteger(charOffset) &&
+    charOffset >= 0
+  ) {
+    return charOffset
+  }
+
   if (strategy === "fragments") {
     const fragment = locations?.fragments?.[0]
     if (fragment) {

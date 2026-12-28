@@ -1,5 +1,6 @@
 import { getPreferences } from "@/database/preferences"
 import { logger } from "@/logger"
+import { databaseReady } from "@/store/actions"
 import { localApi } from "@/store/localApi"
 
 import { startAppListening } from "./listenerMiddleware"
@@ -19,7 +20,7 @@ startAppListening({
 })
 
 startAppListening({
-  predicate: () => true,
+  actionCreator: databaseReady,
   effect: async (_, listenerApi) => {
     listenerApi.unsubscribe()
     const { logLevel } = await getPreferences()

@@ -122,7 +122,9 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
             return false
         }
 
-        return !change.enteredPageLayout && locator != view.navigator?.currentLocation
+        return !change.enteredPageLayout &&
+            !view.isLastEmittedLocator(locator) &&
+            locator != view.navigator?.currentLocation
     }
 
     func navigate(to locator: Locator, on view: EPUBView) {
@@ -318,6 +320,29 @@ class EPUBView: ExpoView {
         return string
     }
 
+    private func javascriptJsonLiteral(_ value: Any) -> String {
+        // JSONSerialization rejects top-level scalars, and it reports that by
+        // raising an ObjC exception that `try?` cannot catch, so wrap the value
+        // in an array to serialize it and strip the brackets back off.
+        let wrapped = [value]
+        guard JSONSerialization.isValidJSONObject(wrapped),
+              let data = try? JSONSerialization.data(withJSONObject: wrapped),
+              let string = String(data: data, encoding: .utf8),
+              string.count >= 2 else {
+            return "null"
+        }
+
+        return String(string.dropFirst().dropLast())
+    }
+
+    private func charOffset(_ locator: Locator?) -> Double? {
+        guard let number = locator?.locations.otherLocations["charOffset"] as? NSNumber else {
+            return nil
+        }
+
+        return number.doubleValue
+    }
+
     private func isSameLocatorPosition(_ lhs: Locator?, _ rhs: Locator?) -> Bool {
         guard let lhs, let rhs else {
             return lhs == nil && rhs == nil
@@ -325,6 +350,17 @@ class EPUBView: ExpoView {
 
         guard lhs.href.isEquivalentTo(rhs.href) else {
             return false
+        }
+
+        let lhsCharOffset = charOffset(lhs)
+        let rhsCharOffset = charOffset(rhs)
+        if lhsCharOffset != nil || rhsCharOffset != nil {
+            guard let lhsCharOffset, let rhsCharOffset else {
+                return false
+            }
+            if abs(lhsCharOffset - rhsCharOffset) >= 0.00001 {
+                return false
+            }
         }
 
         let lhsFragment = lhs.locations.fragments.first
@@ -343,6 +379,10 @@ class EPUBView: ExpoView {
         }
     }
 
+    fileprivate func isLastEmittedLocator(_ locator: Locator?) -> Bool {
+        isSameLocatorPosition(locator, lastEmittedLocator)
+    }
+
     private func emitLocatorChange(_ locator: Locator) {
         lastEmittedLocator = locator
         onLocatorChange(locator.json)
@@ -353,7 +393,9 @@ class EPUBView: ExpoView {
             return false
         }
 
-        return locator.locations.fragments.first != nil || locator.locations.progression != nil
+        return locator.locations.fragments.first != nil ||
+            locator.locations.progression != nil ||
+            charOffset(locator) != nil
     }
 
     private func emitInitialCurrentLocatorIfReady() async {
@@ -558,7 +600,7 @@ class EPUBView: ExpoView {
 
         guard let navigator = try? EPUBNavigatorViewController(
             publication: publication,
-            initialLocation: props!.locator,
+            initialLocation: props!.locator.map { forNavigation($0) },
             config: .init(
                 preferences: layoutPreferences(),
                 defaults: EPUBDefaults(
@@ -609,11 +651,9 @@ class EPUBView: ExpoView {
             return
         }
         Task {
-            await epubNav.evaluateJavaScript("""
-                (function() {
-                    document.body.style.setProperty('\(name)', '\(value)')
-                })();
-            """)
+            await epubNav.evaluateJavaScript(
+                "globalThis.storyteller?.setCssVar(\(javascriptStringLiteral(name)), \(javascriptStringLiteral(value)))"
+            )
         }
     }
 
@@ -622,15 +662,25 @@ class EPUBView: ExpoView {
         currentLocator: Locator,
         navigator epubNav: EPUBNavigatorViewController
     ) async -> Bool? {
+        if let offset = charOffset(propLocator) {
+            let result = await epubNav.evaluateJavaScript(
+                "globalThis.storyteller?.isCharOffsetOnPage(\(javascriptJsonLiteral(offset))) ?? null"
+            )
+
+            switch result {
+            case .failure(let e):
+                print(e)
+            case .success(let anyValue):
+                if let visible = anyValue as? Bool {
+                    return visible
+                }
+            }
+        }
+
         if let fragment = propLocator?.locations.fragments.first {
-            let result = await epubNav.evaluateJavaScript("""
-                (function() {
-                    if (!globalThis.storyteller || !storyteller.isFirstClientRectOnScreen) return null;
-                    const element = document.getElementById(\(javascriptStringLiteral(fragment)));
-                    if (!element || !element.getClientRects()[0]) return null;
-                    return storyteller.isFirstClientRectOnScreen(element);
-                })();
-            """)
+            let result = await epubNav.evaluateJavaScript(
+                "globalThis.storyteller?.fragmentVisibility(\(javascriptStringLiteral(fragment))) ?? null"
+            )
 
             switch result {
             case .failure(let e):
@@ -672,6 +722,7 @@ class EPUBView: ExpoView {
             currentLocator.copy(locations: {
                 $0.fragments = f.locations.fragments
                 $0.otherLocations["cssSelector"] = f.locations.cssSelector
+                $0.otherLocations["charOffset"] = f.locations.otherLocations["charOffset"]
             })
         }
 
@@ -686,8 +737,11 @@ class EPUBView: ExpoView {
 
         // If the locator specified by the prop is still on the page, don't emit
         // a change event. We haven't actually changed the page.
-        if merged == nil && !isPropLocatorOnPage {
-            emitLocatorChange(merged ?? currentLocator)
+        if merged == nil {
+            if isPropLocatorOnPage {
+                return
+            }
+            emitLocatorChange(currentLocator)
             return
         }
 
@@ -698,10 +752,25 @@ class EPUBView: ExpoView {
         // If the locator specified by the prop is still on the page,
         // we still need to emit if we're adding fragments that we didn't
         // have initially
-        if isPropLocatorOnPage && (props?.locator?.locations.fragments.count ?? 0) > 0 {
+        if isPropLocatorOnPage &&
+            ((props?.locator?.locations.fragments.count ?? 0) > 0 || charOffset(propLocator) != nil)
+        {
             return
         }
-        emitLocatorChange(merged ?? currentLocator)
+
+        if let merged {
+            emitLocatorChange(merged)
+        }
+    }
+
+    private func forNavigation(_ locator: Locator) -> Locator {
+        guard locator.locations.otherLocations["charOffset"] is NSNumber else {
+            return locator
+        }
+
+        return locator.copy(text: { text in
+            text.highlight = "\u{E000}"
+        })
     }
 
     func go(locator: Locator, scrollAfterNavigation: Bool = false) {
@@ -709,7 +778,7 @@ class EPUBView: ExpoView {
             changingResource = true
         }
         Task {
-            _ = await self.navigator!.go(to: locator, options: .animated)
+            _ = await self.navigator!.go(to: forNavigation(locator), options: .animated)
             if scrollAfterNavigation {
                 await self.scrollFragmentIntoView(locator: locator)
             }
@@ -760,35 +829,17 @@ class EPUBView: ExpoView {
             return
         }
 
-        _ = await navigator?.evaluateJavaScript("""
-            (function() {
-                if (!globalThis.storyteller || !storyteller.scrollElementIntoView) return false;
-                const element = document.getElementById(\(idJson));
-                return storyteller.scrollElementIntoView(element);
-            })();
-        """)
+        _ = await navigator?.evaluateJavaScript(
+            "globalThis.storyteller?.scrollFragmentIntoView(\(idJson)) ?? false"
+        )
     }
 
     func isAtScrollBoundary(end: Bool) async -> Bool {
         guard let navigator else { return false }
 
-        let boundaryCheck: String
-        if end {
-            boundaryCheck = "scroller.scrollTop >= maxScrollTop - tolerance"
-        } else {
-            boundaryCheck = "scroller.scrollTop <= tolerance"
-        }
-
-        let result = await navigator.evaluateJavaScript("""
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                const tolerance = 1;
-
-                return \(boundaryCheck);
-            })();
-        """)
+        let result = await navigator.evaluateJavaScript(
+            "globalThis.storyteller?.isAtScrollBoundary(\(javascriptJsonLiteral(end))) ?? false"
+        )
 
         switch result {
         case .success(let value):
@@ -803,45 +854,17 @@ class EPUBView: ExpoView {
         guard let navigator else { return }
 
         let direction = goForward ? 1 : -1
-        _ = await navigator.evaluateJavaScript("""
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                const delta = Math.max(96, viewportHeight * 0.65) * \(direction);
-                const targetScrollTop = Math.min(maxScrollTop, Math.max(0, scroller.scrollTop + delta));
-
-                if (Math.abs(targetScrollTop - scroller.scrollTop) < 1) return false;
-
-                try {
-                    scroller.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-                } catch (_) {
-                    scroller.scrollTop = targetScrollTop;
-                }
-
-                return true;
-            })();
-        """)
+        _ = await navigator.evaluateJavaScript(
+            "globalThis.storyteller?.scrollByViewport(\(javascriptJsonLiteral(direction))) ?? false"
+        )
     }
 
     fileprivate func isScrollProgressionVisible(progression: Double) async -> Bool? {
         guard let navigator else { return nil }
 
-        let result = await navigator.evaluateJavaScript("""
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const visibleTopProgression = scroller.scrollHeight > 0
-                    ? scroller.scrollTop / scroller.scrollHeight
-                    : 0;
-                const visibleBottomProgression = scroller.scrollHeight > 0
-                    ? (scroller.scrollTop + viewportHeight) / scroller.scrollHeight
-                    : 1;
-
-                return \(progression) >= visibleTopProgression &&
-                    \(progression) <= visibleBottomProgression;
-            })();
-        """)
+        let result = await navigator.evaluateJavaScript(
+            "globalThis.storyteller?.isScrollProgressionVisible(\(javascriptJsonLiteral(progression))) ?? null"
+        )
 
         switch result {
         case .success(let value):
@@ -858,25 +881,10 @@ class EPUBView: ExpoView {
     ) async -> Bool? {
         guard let navigator else { return nil }
 
-        let result = await navigator.evaluateJavaScript("""
-            (function() {
-                const maxScreenX = window.orientation === 0 || window.orientation == 180
-                        ? screen.width
-                        : screen.height;
-
-                function snapOffset(offset) {
-                    const value = offset + 1;
-
-                    return value - (value % maxScreenX);
-                }
-
-                const documentWidth = document.scrollingElement.scrollWidth;
-                const currentPageStart = snapOffset(documentWidth * \(currentLocator.locations.progression ?? 0.0));
-                const currentPageEnd = currentPageStart + maxScreenX;
-                return \(progression) * documentWidth >= currentPageStart &&
-                    \(progression) * documentWidth < currentPageEnd;
-            })();
-        """)
+        let currentProgression = javascriptJsonLiteral(currentLocator.locations.progression ?? 0.0)
+        let result = await navigator.evaluateJavaScript(
+            "globalThis.storyteller?.isPagedProgressionVisible(\(currentProgression), \(javascriptJsonLiteral(progression))) ?? null"
+        )
 
         switch result {
         case .success(let value):
@@ -890,11 +898,9 @@ class EPUBView: ExpoView {
     func getFragmentPageProportion(fragmentId: String) async -> [String: Any]? {
         guard let navigator = navigator else { return nil }
 
-        let result = await navigator.evaluateJavaScript("""
-            (function() {
-                return storyteller.getFragmentPageProportion("\(fragmentId)");
-            })();
-        """)
+        let result = await navigator.evaluateJavaScript(
+            "globalThis.storyteller?.getFragmentPageProportion(\(javascriptStringLiteral(fragmentId))) ?? null"
+        )
 
         switch result {
         case .success(let value):
@@ -984,50 +990,17 @@ class EPUBView: ExpoView {
             return candidate
         }
 
-        guard let bookmarksData = try? JSONSerialization.data(withJSONObject: bookmarkCandidates),
+        guard JSONSerialization.isValidJSONObject(bookmarkCandidates),
+              let bookmarksData = try? JSONSerialization.data(withJSONObject: bookmarkCandidates),
               let bookmarksJson = String(data: bookmarksData, encoding: .utf8) else {
             onBookmarksActivate(["activeBookmarks": []])
             return
         }
 
         Task {
-            let result = await epubNav.evaluateJavaScript("""
-                (function() {
-                    const bookmarks = \(bookmarksJson);
-                    const scroller = document.scrollingElement || document.documentElement;
-                    const viewportHeight = window.innerHeight;
-                    const visibleTopProgression = scroller.scrollHeight > 0
-                        ? scroller.scrollTop / scroller.scrollHeight
-                        : 0;
-                    const visibleBottomProgression = scroller.scrollHeight > 0
-                        ? (scroller.scrollTop + viewportHeight) / scroller.scrollHeight
-                        : 1;
-
-                    return bookmarks.filter((bookmark) => {
-                        if (bookmark.fragment) {
-                            const element = document.getElementById(bookmark.fragment);
-                            if (element) {
-                                const rects = Array.from(element.getClientRects());
-                                const visibleRects = rects.length > 0 ? rects : [element.getBoundingClientRect()];
-                                const isVisible = visibleRects.some((rect) => {
-                                    const isVerticallyVisible = rect.bottom >= 0 && rect.top <= viewportHeight;
-                                    const isHorizontallyVisible = rect.right >= 0 && rect.left <= window.innerWidth;
-                                    return isVerticallyVisible && isHorizontallyVisible;
-                                });
-
-                                if (isVisible) return true;
-                            }
-                        }
-
-                        if (typeof bookmark.progression === 'number') {
-                            return bookmark.progression >= visibleTopProgression &&
-                                bookmark.progression <= visibleBottomProgression;
-                        }
-
-                        return false;
-                    }).map((bookmark) => bookmark.index);
-                })();
-            """)
+            let result = await epubNav.evaluateJavaScript(
+                "globalThis.storyteller?.findVisibleBookmarks(\(bookmarksJson)) ?? []"
+            )
 
             switch result {
             case .failure(let e):
@@ -1058,36 +1031,16 @@ class EPUBView: ExpoView {
             return
         }
 
-        let joinedProgressions = props!.bookmarks
+        let progressions = props!.bookmarks
             .filter { $0.href.isEquivalentTo(locator.href) }
             .compactMap(\.locations.progression)
-            .map { "\($0)" }
-            .joined(separator: ",")
-
-        let jsProgressionsArray = "[\(joinedProgressions)]"
+        let jsProgressionsArray = javascriptJsonLiteral(progressions)
+        let currentProgressionJson = javascriptJsonLiteral(currentProgression)
 
         Task {
-            let result = await epubNav.evaluateJavaScript("""
-            (function() {
-                const maxScreenX = window.orientation === 0 || window.orientation == 180
-                        ? screen.width
-                        : screen.height;
-
-                function snapOffset(offset) {
-                    const value = offset + 1;
-
-                    return value - (value % maxScreenX);
-                }
-
-                const documentWidth = document.scrollingElement.scrollWidth;
-                const currentPageStart = snapOffset(documentWidth * \(currentProgression));
-                const currentPageEnd = currentPageStart + maxScreenX;
-                return \(jsProgressionsArray).filter((progression) =>
-                    progression * documentWidth >= currentPageStart &&
-                    progression * documentWidth < currentPageEnd
-                );
-            })();
-        """)
+            let result = await epubNav.evaluateJavaScript(
+                "globalThis.storyteller?.findBookmarksOnPage(\(currentProgressionJson), \(jsProgressionsArray)) ?? []"
+            )
             switch result {
             case .failure(let e):
                 print(e)
@@ -1158,272 +1111,29 @@ extension EPUBView: EPUBNavigatorDelegate {
     }
 
     func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
+        if let scriptURL = Bundle.main.url(forResource: "storyteller-reader", withExtension: "js"),
+           let scriptSource = try? String(contentsOf: scriptURL, encoding: .utf8) {
+            userContentController.addUserScript(
+                WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            )
+        }
 
         guard let currentLocator = props!.locator else {
             return
         }
 
         let fragments = BookService.shared.getFragments(for: props!.bookId, locator: currentLocator)
+        let setupOptions: [String: Any] = [
+            "fragmentIds": fragments.map(\.fragmentId),
+            "initialHref": currentLocator.href.string,
+            "platform": "ios",
+            "wideReadingColumns": traitCollection.userInterfaceIdiom == .phone
+        ]
+        let setupOptionsJson = javascriptJsonLiteral(setupOptions)
 
-        let jsFragmentsArray = javascriptStringArrayLiteral(fragments.map(\.fragmentId))
-        let initialLocatorHref = javascriptStringLiteral(currentLocator.href.string)
-
-        var scriptSource = """
-            globalThis.storyteller = {};
-            storyteller.doubleClickTimeout = null;
-            storyteller.touchMoved = false;
-
-            storyteller.touchStartHandler = (event) => {
-                storyteller.touchMoved = false;
-            }
-
-            storyteller.touchMoveHandler = (event) => {
-                storyteller.touchMoved = true;
-            }
-
-            storyteller.touchEndHandler = (event) => {
-                if (storyteller.touchMoved || !document.getSelection().isCollapsed || event.changedTouches.length !== 1) return;
-
-                event.bubbles = true
-                event.clientX = event.changedTouches[0].clientX
-                event.clientY = event.changedTouches[0].clientY
-                const clone = new MouseEvent('click', event);
-                event.stopImmediatePropagation();
-                event.preventDefault();
-
-                if (storyteller.doubleClickTimeout) {
-                    clearTimeout(storyteller.doubleClickTimeout);
-                    storyteller.doubleClickTimeout = null;
-                    window.webkit.messageHandlers.storytellerDoubleClick.postMessage(event.currentTarget.id);
-                    return
-                }
-
-                const element = event.currentTarget;
-
-                storyteller.doubleClickTimeout = setTimeout(() => {
-                    storyteller.doubleClickTimeout = null;
-                    element.parentElement.dispatchEvent(clone);
-                }, 350);
-            }
-
-            storyteller.observer = new IntersectionObserver((entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        entry.target.addEventListener('touchstart', storyteller.touchStartHandler)
-                        entry.target.addEventListener('touchmove', storyteller.touchMoveHandler)
-                        entry.target.addEventListener('touchend', storyteller.touchEndHandler)
-                    } else {
-                        entry.target.removeEventListener('touchstart', storyteller.touchStartHandler)
-                        entry.target.removeEventListener('touchmove', storyteller.touchMoveHandler)
-                        entry.target.removeEventListener('touchend', storyteller.touchEndHandler)
-                    }
-                })
-            }, {
-                threshold: [0],
-            })
-
-            document.addEventListener('click', (event) => {
-                if (event.target.closest('a')) return;
-                if (event.clientX <= window.innerWidth * 0.2) {
-                    window.webkit.messageHandlers.storytellerNavPrev.postMessage(null);
-                } else if (event.clientX >= window.innerWidth * 0.8) {
-                    window.webkit.messageHandlers.storytellerNavNext.postMessage(null);
-                } else {
-                    window.webkit.messageHandlers.storytellerMiddleTouch.postMessage(null);
-                }
-            })
-
-            document.addEventListener('selectionchange', () => {
-                if (document.getSelection().isCollapsed) {
-                    window.webkit.messageHandlers.storytellerSelectionCleared.postMessage(null);
-                }
-            });
-
-            storyteller.isEntirelyOnScreen = function isEntirelyOnScreen(element) {
-                const rects = element.getClientRects()
-                return Array.from(rects).every((rect) => {
-                    const isVerticallyWithin = rect.bottom >= 0 && rect.top <= window.innerHeight;
-                    const isHorizontallyWithin = rect.right >= 0 && rect.left <= window.innerWidth;
-                    return isVerticallyWithin && isHorizontallyWithin;
-                });
-            }
-
-            storyteller.isFirstClientRectOnScreen = function isFirstClientRectOnScreen(element) {
-                if (!element) return false;
-
-                const rect = element.getClientRects()[0];
-                if (!rect) return false;
-
-                const isVerticallyWithin = rect.bottom >= 0 && rect.top <= window.innerHeight;
-                const isHorizontallyWithin = rect.right >= 0 && rect.left <= window.innerWidth;
-                return isVerticallyWithin && isHorizontallyWithin;
-            }
-
-            storyteller.notifyInitialLocatorReady = function notifyInitialLocatorReady(expectedHref) {
-                let posted = false;
-
-                const decode = (value) => {
-                    try {
-                        return decodeURIComponent(value);
-                    } catch (_) {
-                        return value;
-                    }
-                };
-
-                const currentResourceMatches = () => {
-                    const expected = decode(expectedHref.split("#")[0]).replace(/^\\/+/, "");
-                    if (!expected) return true;
-
-                    const pageHref = decode(window.location.href.split("#")[0]);
-                    return pageHref.endsWith(expected) || pageHref.endsWith(`/${expected}`);
-                };
-
-                if (!currentResourceMatches()) return;
-
-                const post = () => {
-                    if (posted) return;
-                    posted = true;
-
-                    window.webkit.messageHandlers.storytellerInitialLocatorReady.postMessage(null);
-                };
-
-                // Readium's scrollTo* helpers mutate scroll state synchronously.
-                // Wait two frames so WebKit has a layout/paint opportunity before
-                // Swift measures whether the original prop locator is visible.
-                const postAfterLayout = () => requestAnimationFrame(() => requestAnimationFrame(post));
-
-                const wrapInitialNavigationFunction = (name) => {
-                    if (!globalThis.readium || typeof readium[name] !== "function") return;
-                    if (readium[name].storytellerInitialLocatorReadyWrapped) return;
-
-                    const original = readium[name];
-                    const wrapped = function(...args) {
-                        const result = original.apply(this, args);
-                        postAfterLayout();
-                        return result;
-                    };
-                    wrapped.storytellerInitialLocatorReadyWrapped = true;
-                    readium[name] = wrapped;
-                };
-
-                wrapInitialNavigationFunction("scrollToId");
-                wrapInitialNavigationFunction("scrollToLocator");
-                wrapInitialNavigationFunction("scrollToPosition");
-            }
-
-            storyteller.notifyInitialLocatorReady(\(initialLocatorHref));
-
-            storyteller.scrollElementIntoView = function scrollElementIntoView(element) {
-                if (!element) return false;
-
-                const rects = Array.from(element.getClientRects())
-                    .filter((rect) => rect.width > 0 && rect.height > 0);
-                if (rects.length === 0) return false;
-
-                const top = Math.min(...rects.map((rect) => rect.top));
-                const bottom = Math.max(...rects.map((rect) => rect.bottom));
-                const viewportHeight = window.innerHeight;
-                const viewportCenter = viewportHeight / 2;
-                const elementCenter = top + ((bottom - top) / 2);
-                const deadZone = Math.min(36, Math.max(16, viewportHeight * 0.04));
-                const delta = elementCenter - viewportCenter;
-
-                if (Math.abs(delta) < deadZone) return false;
-
-                const scroller = document.scrollingElement || document.documentElement;
-                const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                const targetScrollTop = Math.min(maxScrollTop, Math.max(0, scroller.scrollTop + delta));
-                if (Math.abs(targetScrollTop - scroller.scrollTop) < 1) return false;
-
-                try {
-                    scroller.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-                } catch (_) {
-                    scroller.scrollTop = targetScrollTop;
-                }
-                return true;
-            }
-
-            readium.findFirstVisibleLocator = function findFirstVisibleLocator() {
-                let firstVisibleFragmentId = null;
-
-                for (const fragmentId of storyteller.fragmentIds) {
-                    const element = document.getElementById(fragmentId);
-                    if (!element) continue;
-                    if (storyteller.isEntirelyOnScreen(element)) {
-                        firstVisibleFragmentId = fragmentId
-                        break
-                    }
-                }
-
-                if (firstVisibleFragmentId === null) return null;
-
-                return {
-                    href: "#",
-                    type: "application/xhtml+xml",
-                    locations: {
-                        cssSelector: `#${firstVisibleFragmentId}`,
-                        fragments: [firstVisibleFragmentId]
-                    },
-                    text: {
-                        highlight: document.getElementById(firstVisibleFragmentId).textContent,
-                    },
-                };
-            }
-
-            storyteller.fragmentIds = \(jsFragmentsArray);
-            storyteller.fragmentIds.map((id) => document.getElementById(id)).forEach((element) => {
-                storyteller.observer.observe(element)
-            })
-
-            storyteller.getFragmentPageProportion = function getFragmentPageProportion(fragmentId) {
-                const element = document.getElementById(fragmentId);
-                if (!element) return null;
-
-                const rects = Array.from(element.getClientRects());
-                if (rects.length === 0) return null;
-
-                const viewportWidth = window.innerWidth;
-                let visibleWidth = 0;
-                let totalWidth = 0;
-                let overflowsRight = false;
-
-                for (const rect of rects) {
-                    totalWidth += rect.width;
-
-                    if (rect.right > viewportWidth) {
-                        overflowsRight = true;
-                    }
-
-                    if (rect.left >= 0 && rect.right <= viewportWidth) {
-                        visibleWidth += rect.width;
-                    } else if (rect.left < viewportWidth && rect.right > 0) {
-                        const visibleLeft = Math.max(rect.left, 0);
-                        const visibleRight = Math.min(rect.right, viewportWidth);
-                        visibleWidth += visibleRight - visibleLeft;
-                    }
-                }
-
-                if (totalWidth === 0) return null;
-
-                const proportion = visibleWidth / totalWidth;
-                return { crossesPage: overflowsRight, proportionOnCurrentPage: proportion };
-            }
-
-            document.body.firstElementChild.style.paddingLeft = "var(--st-padding-left)";
-            document.body.firstElementChild.style.paddingRight = "var(--st-padding-right)";
-        """
-
-        if traitCollection.userInterfaceIdiom == .phone {
-            scriptSource += """
-
-                const wideReadingColumns = document.createElement("style");
-                wideReadingColumns.textContent = "@media screen and (min-width: 35em){html:root{--RS__colWidth:20em;--RS__colCount:2;}}";
-                document.head.appendChild(wideReadingColumns);
-
-                """
-        }
-
-        userContentController.addUserScript(WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        userContentController.addUserScript(WKUserScript(source: """
+            globalThis.storyteller?.setup(\(setupOptionsJson));
+        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         userContentController.add(self, name: "storytellerDoubleClick")
         userContentController.add(self, name: "storytellerNavPrev")
         userContentController.add(self, name: "storytellerNavNext")
@@ -1452,13 +1162,9 @@ extension EPUBView: EPUBNavigatorDelegate {
 
                 let jsFragmentsArray = javascriptStringArrayLiteral(fragments.map(\.fragmentId))
 
-
-                await navigator.evaluateJavaScript("""
-                storyteller.fragmentIds = \(jsFragmentsArray);
-                storyteller.fragmentIds.map((id) => document.getElementById(id)).forEach((element) => {
-                    storyteller.observer.observe(element)
-                });
-            """)
+                await navigator.evaluateJavaScript(
+                    "globalThis.storyteller?.setFragmentIds(\(jsFragmentsArray))"
+                )
                 if props!.isPlaying, props!.locator?.href == locator.href, let propLocator = props!.locator {
                     applyReadaloudDecoration(locator: propLocator)
                 }

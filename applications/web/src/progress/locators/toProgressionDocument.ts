@@ -32,10 +32,13 @@ export async function locatorToProgressionDocument(
     inputReference = `${locator.href}#${timeFragment}`
     inputFormat = "audiobook"
   } else {
-    inputFormat = locator.locations?.fragments?.length ? "readaloud" : "ebook"
-
     const readaloud = getAvailableAsset(book, "readaloud")
     const ebook = getAvailableAsset(book, "ebook")
+    const hasFragments = !!locator.locations?.fragments?.length
+    inputFormat = hasFragments && readaloud ? "readaloud" : "ebook"
+    if (!ebook && readaloud) {
+      inputFormat = "readaloud"
+    }
 
     const epubFilepath =
       inputFormat === "readaloud"

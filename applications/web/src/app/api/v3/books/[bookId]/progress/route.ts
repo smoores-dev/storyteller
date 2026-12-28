@@ -207,9 +207,13 @@ export const GET = withHasPermission<Params>("bookRead")(async (
       logger.debug({ msg: `Failed to save newly migrated v3`, err: e })
     }
 
-    progressionDocument = progressionResult[format] && {
-      ...progressionResult[format],
-      references: progressionResult[format].references.map((ref) => ref.href),
+    const requestedProgression = progressionResult[format]
+    if (!requestedProgression) {
+      return Response.json({ message: "No progression found" }, { status: 404 })
+    }
+    progressionDocument = {
+      ...requestedProgression,
+      references: requestedProgression.references.map((ref) => ref.href),
     }
   }
 

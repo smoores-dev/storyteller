@@ -1,5 +1,6 @@
 import { createAction } from "@reduxjs/toolkit"
 
+import { type ProgressFormat } from "@/database/schema"
 import {
   type ReadiumClip,
   type ReadiumLocator,
@@ -14,10 +15,23 @@ export const bookImported = createAction(
   (payload: { url: string; from: "home" | "open-with" }) => ({ payload }),
 )
 
+export const bookClosed = createAction(
+  "bookClosed",
+  (payload: { bookUuid: UUID; format: ProgressFormat; reader?: boolean }) => ({
+    payload,
+  }),
+)
+
+export const progressSyncRequested = createAction(
+  "progressSyncRequested",
+  (payload: { bookUuid: UUID; format: ProgressFormat }) => ({ payload }),
+)
+
 export const bookDoubleTapped = createAction(
   "bookDoubleTapped",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
   }) => ({
@@ -39,6 +53,7 @@ export const bookLocatorChanged = createAction(
   "bookLocatorChanged",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
   }) => ({
@@ -50,6 +65,7 @@ export const miniPlayerSliderChapterPositionChanged = createAction(
   "miniPlayerSliderChapterPositionChanged",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
   }) => ({
@@ -61,8 +77,29 @@ export const serverPositionUpdated = createAction(
   "serverPositionUpdated",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
+  }) => ({
+    payload,
+  }),
+)
+
+export type ProgressPlayback = {
+  audio?: { relativeUrl: string; position: number }
+  clipLocator?: ReadiumLocator
+}
+
+export const serverProgressApplied = createAction(
+  "serverProgressApplied",
+  (payload: {
+    bookUuid: UUID
+    format: ProgressFormat
+    locator: ReadiumLocator
+    readerLocator?: ReadiumLocator
+    timestamp: number
+    playback?: ProgressPlayback
+    updatePosition?: boolean
   }) => ({
     payload,
   }),
@@ -72,6 +109,7 @@ export const navItemPressed = createAction(
   "navitemPressed",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
     currentLocator?: ReadiumLocator | undefined
@@ -82,6 +120,7 @@ export const bookmarkPressed = createAction(
   "bookmarkPressed",
   (payload: {
     bookUuid: UUID
+    format: ProgressFormat
     locator: ReadiumLocator
     timestamp: number
     currentLocator?: ReadiumLocator | undefined
@@ -95,7 +134,7 @@ export const clearReturnPosition = createAction(
 
 export const returnToPreviousPosition = createAction(
   "returnToPreviousPosition",
-  (payload: { bookUuid: UUID; timestamp: number }) => ({
+  (payload: { bookUuid: UUID; format: ProgressFormat; timestamp: number }) => ({
     payload,
   }),
 )

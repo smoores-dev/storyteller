@@ -245,20 +245,13 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
         activity?.lifecycleScope?.launch {
             navigator?.evaluateJavascript(
-                """
-                (function() {
-                  var style = document.getElementById('storyteller-custom-fonts');
-                  if (!style) {
-                    style = document.createElement('style');
-                    style.id = 'storyteller-custom-fonts';
-                    document.head.appendChild(style);
-                  }
-                  style.textContent = ${JSONObject.quote(css)};
-                })();
-                """.trimIndent()
+                "globalThis.storyteller?.setCustomFontsCss(${JSONObject.quote(css)})"
             )
         }
     }
+
+    private fun charOffset(locator: Locator?): Double? =
+        (locator?.locations?.otherLocations?.get("charOffset") as? Number)?.toDouble()
 
     private fun isSameLocatorPosition(lhs: Locator?, rhs: Locator?): Boolean {
         if (lhs == null || rhs == null) {
@@ -266,6 +259,13 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
         }
 
         if (lhs.href != rhs.href) return false
+
+        val lhsCharOffset = charOffset(lhs)
+        val rhsCharOffset = charOffset(rhs)
+        if (lhsCharOffset != null || rhsCharOffset != null) {
+            if (lhsCharOffset == null || rhsCharOffset == null) return false
+            if (abs(lhsCharOffset - rhsCharOffset) >= 0.00001) return false
+        }
 
         val lhsFragment = lhs.locations.fragments.firstOrNull()
         val rhsFragment = rhs.locations.fragments.firstOrNull()
@@ -283,6 +283,9 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
         return true
     }
+
+    fun isLastEmittedLocator(locator: Locator?): Boolean =
+        isSameLocatorPosition(locator, lastEmittedLocator)
 
     private fun emitLocatorChange(locator: Locator) {
         lastEmittedLocator = locator
@@ -349,7 +352,9 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
         override fun shouldNavigateToLocator(view: EpubView, change: LayoutChange): Boolean {
             val currentLocator = view.navigator?.currentLocator?.value
             return change.finalProps.locator?.let { locator ->
-                !change.enteredPageLayout && locator != currentLocator
+                !change.enteredPageLayout &&
+                    !view.isLastEmittedLocator(locator) &&
+                    locator != currentLocator
             } ?: false
         }
 
@@ -735,11 +740,7 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
         activity?.lifecycleScope?.launch {
             navigator?.evaluateJavascript(
-                """
-                (function() {
-                  document.body.style.setProperty('${name}', '${value}')
-                })();
-            """.trimIndent()
+                "globalThis.storyteller?.setCssVar(${JSONObject.quote(name)}, ${JSONObject.quote(value)})"
             )
         }
     }
@@ -747,17 +748,17 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
     private suspend fun emitCurrentLocator() {
         val currentLocator = navigator!!.currentLocator.value
         val propLocator = props?.locator
-        val isPropLocatorOnPage = propLocator?.locations?.fragments?.firstOrNull()?.let {
+        val propCharOffset = charOffset(propLocator)
+        val isPropLocatorOnPage = propCharOffset?.let { charOffset ->
             val result = navigator?.evaluateJavascript(
-                """
-            (function() {
-                if (!globalThis.storyteller || !storyteller.isFirstClientRectOnScreen) return false;
-                const element = document.getElementById(${JSONObject.quote(it)});
-                return storyteller.isFirstClientRectOnScreen(element);
-            })();
-            """.trimIndent()
+                "globalThis.storyteller?.isCharOffsetOnPage($charOffset) ?? null"
             )
             result?.let { Json.decodeFromString<Boolean?>(it) }
+        } ?: propLocator?.locations?.fragments?.firstOrNull()?.let {
+            val result = navigator?.evaluateJavascript(
+                "globalThis.storyteller?.fragmentVisibility(${JSONObject.quote(it)}) ?? null"
+            )
+            result?.let { Json.decodeFromString<Boolean?>(it) } ?: false
         } ?: propLocator?.locations?.progression?.let {
             layoutBehavior().isProgressionVisible(this, currentLocator, it)
         } ?: false
@@ -777,22 +778,33 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
                 otherLocations = found.locations.otherLocations,
             ),
         )
-
         // If the locator specified by the prop is still on the page,
         // we still need to emit if we're adding fragments that we didn't
         // have initially
-        if (isPropLocatorOnPage && (props?.locator?.locations?.fragments?.size ?: 0) > 0) {
+        if (
+            isPropLocatorOnPage &&
+            ((props?.locator?.locations?.fragments?.size ?: 0) > 0 || propCharOffset != null)
+        ) {
             return
         }
 
         emitLocatorChange(merged)
     }
 
+    fun forNavigation(locator: Locator): Locator {
+        if (locator.locations.otherLocations["charOffset"] !is Number) {
+            return locator
+        }
+
+        // Trick Readium into calling readium.scrollToLocator, which we patched
+        return locator.copy(text = locator.text.copy(highlight = "\uE000"))
+    }
+
     fun go(locator: Locator, scrollAfterNavigation: Boolean = false) {
         if (locator.href != navigator?.currentLocator?.value?.href) {
             changingResource = true
         }
-        navigator!!.go(locator, true)
+        navigator!!.go(forNavigation(locator), true)
         val activity: FragmentActivity? = appContext.currentActivity as FragmentActivity?
         if (scrollAfterNavigation) {
             activity?.lifecycleScope?.launch {
@@ -804,32 +816,13 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
     private suspend fun scrollFragmentIntoView(locator: Locator) {
         val id = locator.locations.fragments.firstOrNull() ?: return
         navigator?.evaluateJavascript(
-            """
-            (function() {
-                if (!globalThis.storyteller || !storyteller.scrollElementIntoView) return false;
-                const element = document.getElementById(${JSONObject.quote(id)});
-                return storyteller.scrollElementIntoView(element);
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.scrollFragmentIntoView(${JSONObject.quote(id)}) ?? false"
         )
     }
 
     private suspend fun isAtScrollBoundary(end: Boolean): Boolean {
         val result = navigator?.evaluateJavascript(
-            """
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                const tolerance = 1;
-
-                return ${if (end) {
-                    "scroller.scrollTop >= maxScrollTop - tolerance"
-                } else {
-                    "scroller.scrollTop <= tolerance"
-                }};
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.isAtScrollBoundary($end) ?? false"
         ) ?: return false
 
         return Json.decodeFromString<Boolean?>(result) ?: false
@@ -853,25 +846,7 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
     private suspend fun scrollCurrentResource(goForward: Boolean): Boolean {
         val direction = if (goForward) 1 else -1
         val result = navigator?.evaluateJavascript(
-            """
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                const delta = Math.max(96, viewportHeight * 0.65) * $direction;
-                const targetScrollTop = Math.min(maxScrollTop, Math.max(0, scroller.scrollTop + delta));
-
-                if (Math.abs(targetScrollTop - scroller.scrollTop) < 1) return false;
-
-                try {
-                    scroller.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-                } catch (_) {
-                    scroller.scrollTop = targetScrollTop;
-                }
-
-                return true;
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.scrollByViewport($direction) ?? false"
         ) ?: return false
 
         return Json.decodeFromString<Boolean?>(result) ?: false
@@ -879,21 +854,7 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
     private suspend fun isScrollProgressionVisible(progression: Double): Boolean? {
         val result = navigator?.evaluateJavascript(
-            """
-            (function() {
-                const scroller = document.scrollingElement || document.documentElement;
-                const viewportHeight = window.innerHeight;
-                const visibleTopProgression = scroller.scrollHeight > 0
-                    ? scroller.scrollTop / scroller.scrollHeight
-                    : 0;
-                const visibleBottomProgression = scroller.scrollHeight > 0
-                    ? (scroller.scrollTop + viewportHeight) / scroller.scrollHeight
-                    : 1;
-
-                return $progression >= visibleTopProgression &&
-                    $progression <= visibleBottomProgression;
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.isScrollProgressionVisible($progression) ?? null"
         ) ?: return null
 
         return Json.decodeFromString<Boolean?>(result)
@@ -903,24 +864,9 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
         currentLocator: Locator,
         progression: Double
     ): Boolean? {
+        val currentProgression = currentLocator.locations.progression?.toString() ?: "null"
         val result = navigator?.evaluateJavascript(
-            """
-            (function() {
-                const width = Android.getViewportWidth();
-                const pageWidth = width / window.devicePixelRatio;
-
-                function snapOffset(offset) {
-                    const value = offset + 1;
-                    return value - (value % pageWidth);
-                }
-
-                const documentWidth = document.scrollingElement.scrollWidth;
-                const currentPageStart = snapOffset(documentWidth * ${currentLocator.locations.progression});
-                const currentPageEnd = currentPageStart + pageWidth;
-                return $progression * documentWidth >= currentPageStart &&
-                    $progression * documentWidth < currentPageEnd;
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.isPagedProgressionVisible($currentProgression, $progression) ?? null"
         ) ?: return null
 
         return Json.decodeFromString<Boolean?>(result)
@@ -929,11 +875,9 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
     suspend fun getFragmentPageProportion(fragmentId: String): Map<String, Any>? {
         val nav = navigator ?: return null
 
-        val result = nav.evaluateJavascript("""
-            (function() {
-                return storyteller.getFragmentPageProportion("$fragmentId");
-            })();
-        """.trimIndent()) ?: return null
+        val result = nav.evaluateJavascript(
+            "globalThis.storyteller?.getFragmentPageProportion(${JSONObject.quote(fragmentId)}) ?? null"
+        ) ?: return null
 
         return try {
             val json = JSONObject(result)
@@ -1054,43 +998,7 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
         val jsBookmarksArray = JSONArray(bookmarkCandidates).toString()
         val result = epubNav.evaluateJavascript(
-            """
-                (function() {
-                    const bookmarks = $jsBookmarksArray;
-                    const scroller = document.scrollingElement || document.documentElement;
-                    const viewportHeight = window.innerHeight;
-                    const visibleTopProgression = scroller.scrollHeight > 0
-                        ? scroller.scrollTop / scroller.scrollHeight
-                        : 0;
-                    const visibleBottomProgression = scroller.scrollHeight > 0
-                        ? (scroller.scrollTop + viewportHeight) / scroller.scrollHeight
-                        : 1;
-
-                    return bookmarks.filter((bookmark) => {
-                        if (bookmark.fragment) {
-                            const element = document.getElementById(bookmark.fragment);
-                            if (element) {
-                                const rects = Array.from(element.getClientRects());
-                                const visibleRects = rects.length > 0 ? rects : [element.getBoundingClientRect()];
-                                const isVisible = visibleRects.some((rect) => {
-                                    const isVerticallyVisible = rect.bottom >= 0 && rect.top <= viewportHeight;
-                                    const isHorizontallyVisible = rect.right >= 0 && rect.left <= window.innerWidth;
-                                    return isVerticallyVisible && isHorizontallyVisible;
-                                });
-
-                                if (isVisible) return true;
-                            }
-                        }
-
-                        if (typeof bookmark.progression === 'number') {
-                            return bookmark.progression >= visibleTopProgression &&
-                                bookmark.progression <= visibleBottomProgression;
-                        }
-
-                        return false;
-                    }).map((bookmark) => bookmark.index);
-                })();
-                """.trimIndent()
+            "globalThis.storyteller?.findVisibleBookmarks($jsBookmarksArray) ?? []"
         ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
 
         val activeIndexes = try {
@@ -1108,37 +1016,13 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
         val currentProgression = locator.locations.progression ?: return
 
-        val joinedProgressions =
-            props!!.bookmarks
-                .filter { it.href == locator.href }
-                .mapNotNull { it.locations.progression }
-                .joinToString { it.toString() }
-
-
-        val jsProgressionsArray = "[${joinedProgressions}]"
+        val progressions = props!!.bookmarks
+            .filter { it.href == locator.href }
+            .mapNotNull { it.locations.progression }
+        val jsProgressionsArray = JSONArray(progressions).toString()
 
         val result = epubNav.evaluateJavascript(
-            """
-            (function() {
-                const maxScreenX = window.orientation === 0 || window.orientation == 180
-                        ? screen.width
-                        : screen.height;
-
-                function snapOffset(offset) {
-                    const value = offset + 1;
-
-                    return value - (value % maxScreenX);
-                }
-
-                const documentWidth = document.scrollingElement.scrollWidth;
-                const currentPageStart = snapOffset(documentWidth * ${currentProgression});
-                const currentPageEnd = currentPageStart + maxScreenX;
-                return ${jsProgressionsArray}.filter((progression) =>
-                    progression * documentWidth >= currentPageStart &&
-                    progression * documentWidth < currentPageEnd
-                );
-            })();
-            """.trimIndent()
+            "globalThis.storyteller?.findBookmarksOnPage($currentProgression, $jsProgressionsArray) ?? []"
         ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
 
         val parsed = Json.decodeFromString<List<Double>>(result)
@@ -1154,192 +1038,11 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
         val activity: FragmentActivity? = appContext.currentActivity as FragmentActivity?
         activity?.lifecycleScope?.launch {
             val locator = props!!.locator ?: return@launch
-            val fragments =
-                BookService.getFragments(props!!.bookUuid, locator)
-
-            val joinedFragments = fragments.joinToString { "\"${it.fragmentId}\"" }
-            val jsFragmentsArray = "[${joinedFragments}]"
+            val fragments = BookService.getFragments(props!!.bookUuid, locator)
+            val jsFragmentsArray = JSONArray(fragments.map { it.fragmentId }).toString()
 
             navigator?.evaluateJavascript(
-                """
-                globalThis.storyteller = {};
-                storyteller.doubleClickTimeout = null;
-                storyteller.touchMoved = false;
-
-                storyteller.touchStartHandler = (event) => {
-                    storyteller.touchMoved = false;
-                }
-
-                storyteller.touchMoveHandler = (event) => {
-                    storyteller.touchMoved = true;
-                }
-
-                storyteller.touchEndHandler = (event) => {
-                    if (storyteller.touchMoved || !document.getSelection().isCollapsed || event.changedTouches.length !== 1) return;
-
-                    event.bubbles = true
-                    event.clientX = event.changedTouches[0].clientX
-                    event.clientY = event.changedTouches[0].clientY
-                    const clone = new MouseEvent('click', event);
-                    event.stopImmediatePropagation();
-                    event.preventDefault();
-
-                    if (storyteller.doubleClickTimeout) {
-                        clearTimeout(storyteller.doubleClickTimeout);
-                        storyteller.doubleClickTimeout = null;
-                        storytellerAPI.handleDoubleTap(event.currentTarget.id);
-                        return
-                    }
-
-                    const element = event.currentTarget;
-
-                    storyteller.doubleClickTimeout = setTimeout(() => {
-                        storyteller.doubleClickTimeout = null;
-                        element.parentElement.dispatchEvent(clone);
-                    }, 350);
-                }
-
-                storyteller.observer = new IntersectionObserver((entries) => {
-                    entries.forEach((entry) => {
-                        if (entry.isIntersecting) {
-                            entry.target.addEventListener('touchstart', storyteller.touchStartHandler)
-                            entry.target.addEventListener('touchmove', storyteller.touchMoveHandler)
-                            entry.target.addEventListener('touchend', storyteller.touchEndHandler)
-                        } else {
-                            entry.target.removeEventListener('touchstart', storyteller.touchStartHandler)
-                            entry.target.removeEventListener('touchmove', storyteller.touchMoveHandler)
-                            entry.target.removeEventListener('touchend', storyteller.touchEndHandler)
-                        }
-                    })
-                }, {
-                    threshold: [0],
-                })
-
-                document.addEventListener('selectionchange', () => {
-                    if (document.getSelection().isCollapsed) {
-                        storytellerAPI.handleSelectionCleared();
-                    }
-                });
-
-                storyteller.isEntirelyOnScreen = function isEntirelyOnScreen(element) {
-                    const rects = element.getClientRects()
-                    return Array.from(rects).every((rect) => {
-                        const isVerticallyWithin = rect.bottom >= 0 && rect.top <= window.innerHeight;
-                        const isHorizontallyWithin = rect.right >= 0 && rect.left <= window.innerWidth;
-                        return isVerticallyWithin && isHorizontallyWithin;
-                    });
-                }
-
-                storyteller.isFirstClientRectOnScreen = function isFirstClientRectOnScreen(element) {
-                    if (!element) return false;
-
-                    const rect = element.getClientRects()[0];
-                    if (!rect) return false;
-
-                    const isVerticallyWithin = rect.bottom >= 0 && rect.top <= window.innerHeight;
-                    const isHorizontallyWithin = rect.right >= 0 && rect.left <= window.innerWidth;
-                    return isVerticallyWithin && isHorizontallyWithin;
-                }
-
-                storyteller.scrollElementIntoView = function scrollElementIntoView(element) {
-                    if (!element) return false;
-
-                    const rects = Array.from(element.getClientRects())
-                        .filter((rect) => rect.width > 0 && rect.height > 0);
-                    if (rects.length === 0) return false;
-
-                    const top = Math.min(...rects.map((rect) => rect.top));
-                    const bottom = Math.max(...rects.map((rect) => rect.bottom));
-                    const viewportHeight = window.innerHeight;
-                    const viewportCenter = viewportHeight / 2;
-                    const elementCenter = top + ((bottom - top) / 2);
-                    const deadZone = Math.min(36, Math.max(16, viewportHeight * 0.04));
-                    const delta = elementCenter - viewportCenter;
-
-                    if (Math.abs(delta) < deadZone) return false;
-
-                    const scroller = document.scrollingElement || document.documentElement;
-                    const maxScrollTop = Math.max(0, scroller.scrollHeight - viewportHeight);
-                    const targetScrollTop = Math.min(maxScrollTop, Math.max(0, scroller.scrollTop + delta));
-                    if (Math.abs(targetScrollTop - scroller.scrollTop) < 1) return false;
-
-                    try {
-                        scroller.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
-                    } catch (_) {
-                        scroller.scrollTop = targetScrollTop;
-                    }
-                    return true;
-                }
-
-                readium.findFirstVisibleLocator = function findFirstVisibleLocator() {
-                    let firstVisibleFragmentId = null;
-
-                    for (const fragmentId of storyteller.fragmentIds) {
-                        const element = document.getElementById(fragmentId);
-                        if (!element) continue;
-                        if (storyteller.isEntirelyOnScreen(element)) {
-                            firstVisibleFragmentId = fragmentId
-                            break
-                        }
-                    }
-
-                    if (firstVisibleFragmentId === null) return null;
-
-                    return {
-                        href: "#",
-                        type: "application/xhtml+xml",
-                        locations: {
-                            cssSelector: "#" + firstVisibleFragmentId,
-                            fragments: [firstVisibleFragmentId]
-                        },
-                        text: {
-                            highlight: document.getElementById(firstVisibleFragmentId).textContent,
-                        },
-                    };
-                }
-
-                storyteller.fragmentIds = $jsFragmentsArray;
-                storyteller.fragmentIds.map((id) => document.getElementById(id)).forEach((element) => {
-                    storyteller.observer.observe(element)
-                })
-
-                storyteller.getFragmentPageProportion = function getFragmentPageProportion(fragmentId) {
-                    const element = document.getElementById(fragmentId);
-                    if (!element) return null;
-
-                    const rects = Array.from(element.getClientRects());
-                    if (rects.length === 0) return null;
-
-                    const viewportWidth = window.innerWidth;
-                    let visibleWidth = 0;
-                    let totalWidth = 0;
-                    let overflowsRight = false;
-
-                    for (const rect of rects) {
-                        totalWidth += rect.width;
-
-                        if (rect.right > viewportWidth) {
-                            overflowsRight = true;
-                        }
-
-                        if (rect.left >= 0 && rect.right <= viewportWidth) {
-                            visibleWidth += rect.width;
-                        } else if (rect.left < viewportWidth && rect.right > 0) {
-                            const visibleLeft = Math.max(rect.left, 0);
-                            const visibleRight = Math.min(rect.right, viewportWidth);
-                            visibleWidth += visibleRight - visibleLeft;
-                        }
-                    }
-
-                    if (totalWidth === 0) return null;
-
-                    const proportion = visibleWidth / totalWidth;
-                    return { crossesPage: overflowsRight, proportionOnCurrentPage: proportion };
-                };
-
-                document.body.firstElementChild.style.paddingLeft = "var(--st-padding-left)";
-                document.body.firstElementChild.style.paddingRight = "var(--st-padding-right)";
-                """.trimIndent()
+                "globalThis.storyteller?.setFragmentIds($jsFragmentsArray)"
             )
 
             setCssVar("--st-padding-left", "${props?.marginLeft ?: 0}px")
@@ -1375,16 +1078,10 @@ class EpubView(context: Context, appContext: AppContext) : ExpoView(context, app
 
             val fragments = BookService.getFragments(props!!.bookUuid, locator)
 
-            val joinedFragments = fragments.joinToString { "\"${it.fragmentId}\"" }
-            val jsFragmentsArray = "[${joinedFragments}]"
+            val jsFragmentsArray = JSONArray(fragments.map { it.fragmentId }).toString()
 
             navigator?.evaluateJavascript(
-                """
-                storyteller.fragmentIds = $jsFragmentsArray;
-                storyteller.fragmentIds.map((id) => document.getElementById(id)).forEach((element) => {
-                    storyteller.observer.observe(element)
-                })
-            """.trimIndent()
+                "globalThis.storyteller?.setFragmentIds($jsFragmentsArray)"
             )
             if (props!!.isPlaying && props!!.locator?.href == locator.href) {
                 applyReadaloudDecoration(props!!.locator!!)

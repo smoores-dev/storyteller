@@ -66,11 +66,11 @@ class EpubFragment(
                 ),
             ),
         ).createFragmentFactory(
-            listener.props!!.locator,
+            listener.props!!.locator?.let { listener.forNavigation(it) },
             listener = listener,
             paginationListener = listener,
             configuration = EpubNavigatorFragment.Configuration {
-                servedAssets = listOf("fonts/Literata_500Medium.ttf")
+                servedAssets = listOf("fonts/Literata_500Medium.ttf", "storyteller-reader.js")
                 shouldApplyInsetsPadding = false
                 disablePageTurnsWhileScrolling = true
 

@@ -6,7 +6,10 @@ import { Icon } from "@/components/ui/icon"
 import { Text } from "@/components/ui/text"
 import { clearReturnPosition, returnToPreviousPosition } from "@/store/actions"
 import { useAppDispatch, useAppSelector } from "@/store/appState"
-import { getReturnToPosition } from "@/store/selectors/bookshelfSelectors"
+import {
+  getCurrentlyPlayingFormat,
+  getReturnToPosition,
+} from "@/store/selectors/bookshelfSelectors"
 import { type UUID } from "@/uuid"
 
 export function NavigationReturnControl({
@@ -17,6 +20,7 @@ export function NavigationReturnControl({
   onReturn?: (() => void) | undefined
 }) {
   const dispatch = useAppDispatch()
+  const format = useAppSelector(getCurrentlyPlayingFormat)
   const returnPosition = useAppSelector((state) =>
     bookUuid ? getReturnToPosition(state, bookUuid) : null,
   )
@@ -29,9 +33,11 @@ export function NavigationReturnControl({
         accessibilityLabel="Back to previous position"
         className="h-9 flex-1 justify-start px-2"
         onPress={() => {
+          if (!format) return
           dispatch(
             returnToPreviousPosition({
               bookUuid,
+              format,
               timestamp: Date.now(),
             }),
           )

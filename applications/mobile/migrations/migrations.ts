@@ -53,6 +53,10 @@ import {
   down as insertDownloadNotificationsPreferenceDown,
   up as insertDownloadNotificationsPreferenceUp,
 } from "./1797089591401_insert_download_notifications_preference"
+import {
+  down as addProgressSyncDown,
+  up as addProgressSyncUp,
+} from "./1798345178337_add_progress_sync"
 
 export const migrations = {
   "1757893743063_init": {
@@ -112,5 +116,9 @@ export const migrations = {
   "1797089591401_insert_download_notifications_preference": {
     up: insertDownloadNotificationsPreferenceUp,
     down: insertDownloadNotificationsPreferenceDown,
+  },
+  "1798345178337_add_progress_sync": {
+    up: addProgressSyncUp,
+    down: addProgressSyncDown,
   },
 }

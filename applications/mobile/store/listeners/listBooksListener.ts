@@ -12,6 +12,7 @@ import {
   getBook,
   getBooksWithAnnotations,
 } from "@/database/books"
+import { hasProgressionRecord } from "@/database/progressions"
 import { getBookPosition } from "@/database/positions"
 import {
   createBookFromServer,
@@ -32,7 +33,11 @@ import {
   getLocalBookCoverUrl,
   getLocalBookExtractedUrl,
 } from "@/store/persistence/files"
-import { getCoverUrl, serverApi } from "@/store/serverApi"
+import {
+  getCoverUrl,
+  getProgressSyncVersion,
+  serverApi,
+} from "@/store/serverApi"
 import { type UUID } from "@/uuid"
 
 import { startAppListening } from "./listenerMiddleware"
@@ -53,6 +58,9 @@ startAppListening({
       const lastListBooksResponse = await getLastListBooksResponse(serverUuid)
 
       const serverBooks = action.payload
+      const useV3 =
+        (await getProgressSyncVersion(listenerApi.dispatch, serverUuid)) ===
+        "v3"
 
       if (lastListBooksResponse) {
         const lastResponseBookByUuid = new Map(
@@ -94,12 +102,16 @@ startAppListening({
         logger.debug(
           `Inserting ${newServerBooks.length} books newly added to server`,
         )
-        await upsertServerBooks(newServerBooks, serverUuid)
+        await upsertServerBooks(newServerBooks, serverUuid, undefined, {
+          useV3,
+        })
 
         logger.debug(
           `Updating ${updatedServerBooks.length} books updated on the server`,
         )
-        await upsertServerBooks(updatedServerBooks, serverUuid)
+        await upsertServerBooks(updatedServerBooks, serverUuid, undefined, {
+          useV3,
+        })
 
         await trimDeletedServerBooks(serverBooks, serverUuid)
 
@@ -191,15 +203,18 @@ startAppListening({
       logger.debug(
         `Inserting ${newServerBooks.length} books newly added to server`,
       )
-      await upsertServerBooks(newServerBooks, server.uuid)
+      await upsertServerBooks(newServerBooks, server.uuid, undefined, {
+        useV3,
+      })
 
       for (const book of patchedServerBooks) {
         const oldUuid = localBookIds.get(book.id!)!
         const position = await getBookPosition(oldUuid)
         const localBook = await getBook(oldUuid)
+        const hasV3Progress = useV3 && (await hasProgressionRecord(oldUuid))
         await deleteBook(oldUuid)
-        let serverPosition = { ...book.position }
-        if (position) {
+        let serverPosition = hasV3Progress ? null : { ...book.position }
+        if (!hasV3Progress && position) {
           serverPosition ??= {
             createdAt: position.createdAt,
             updatedAt: position.updatedAt,
@@ -220,6 +235,7 @@ startAppListening({
             },
           },
           localBook?.readaloud?.downloadStatus === "DOWNLOADED",
+          { useV3 },
         )
 
         const oldBookCover = new File(getLocalBookCoverUrl(oldUuid))
@@ -367,7 +383,9 @@ startAppListening({
       ).catch(() => {})
 
       logger.debug(`Updating ${existingBooks.length} books from server`)
-      await upsertServerBooks(existingBooks, server.uuid)
+      await upsertServerBooks(existingBooks, server.uuid, undefined, {
+        useV3,
+      })
 
       await trimDeletedServerBooks(serverBooks, serverUuid)
       await setLastListBooksResponse(serverUuid, serverBooks)

@@ -39,7 +39,7 @@ import type {
   ReadiumClip,
   ReadiumLocator,
 } from "@/modules/readium/src/Readium.types"
-import { databaseReady } from "@/store/actions"
+import { databaseReady, progressSyncRequested } from "@/store/actions"
 import { type AppDispatch } from "@/store/appState"
 import { localApi } from "@/store/localApi"
 import {
@@ -633,6 +633,7 @@ async function runDownload(
       downloadProgress: 100,
     })
     logger.debug(`Download complete for ${bookUuid} (${format})`)
+    dispatch(progressSyncRequested({ bookUuid, format }))
 
     // The readaloud is downloaded now, so a failure here mustn't undo it.
     if (format === "readaloud") {

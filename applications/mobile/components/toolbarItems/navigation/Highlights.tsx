@@ -130,9 +130,11 @@ export function Highlights({
         <View key={highlight.uuid} className="py-0.5">
           <Button
             onPress={async () => {
+              if (!format) return
               dispatch(
                 bookmarkPressed({
                   bookUuid,
+                  format,
                   locator: highlight.locator,
                   timestamp: Date.now(),
                   currentLocator: book?.position?.locator,

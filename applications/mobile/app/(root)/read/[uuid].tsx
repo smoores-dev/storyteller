@@ -7,6 +7,7 @@ import { LoadingView } from "@/components/LoadingView"
 import { useSpansFold } from "@/lib/pose"
 import { useIsFocused } from "@/hooks/useIsFocused"
 import { useIsNotBackground } from "@/hooks/useIsNotBackground"
+import { bookClosed } from "@/store/actions"
 import { useAppDispatch, useAppSelector } from "@/store/appState"
 import { useGetBookQuery } from "@/store/localApi"
 import { bookshelfSlice } from "@/store/slices/bookshelfSlice"
@@ -43,7 +44,16 @@ export default function BookScreen() {
     !isAudioLoading
 
   useEffect(() => {
-    dispatch(bookshelfSlice.actions.bookOpened({ bookUuid: uuid, format }))
+    dispatch(
+      bookshelfSlice.actions.bookOpened({
+        bookUuid: uuid,
+        format,
+        readerOpen: true,
+      }),
+    )
+    return () => {
+      dispatch(bookClosed({ bookUuid: uuid, format, reader: true }))
+    }
   }, [dispatch, format, uuid])
 
   useEffect(() => {

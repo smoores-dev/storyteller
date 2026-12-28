@@ -1,8 +1,10 @@
 import assert from "node:assert/strict"
-import { test } from "vitest"
+import { expect, test } from "vitest"
 
+import { type ReadiumManifest } from "@/modules/readium/src/Readium.types"
 import {
   firstClipInResource,
+  getPositionFormat,
   isStandaloneAudiobookLocator,
   normalizeResourceHref,
   positionForProgression,
@@ -62,6 +64,35 @@ test("recognizes a position saved by the standalone audiobook", () => {
     ),
     true,
   )
+})
+
+test("does not guess a format for ambiguous aligned books", () => {
+  const locator = position("OPS/c01.xhtml", 0.2)
+  expect(getPositionFormat({ ebook: {}, readaloud: {} }, locator)).toBeNull()
+  expect(getPositionFormat({ ebook: {} }, locator)).toBe("ebook")
+  expect(getPositionFormat({ readaloud: {} }, locator)).toBe("readaloud")
+  expect(getPositionFormat(null, locator)).toBeNull()
+})
+
+test("uses manifests to disambiguate aligned book resources", () => {
+  const manifest = (hrefs: string[]) =>
+    ({
+      readingOrder: hrefs.map((href) => ({
+        href,
+        type: "application/xhtml+xml",
+      })),
+    }) as ReadiumManifest
+  const book = {
+    ebook: {
+      manifest: manifest(["OPS/ebook.xhtml", "OPS/shared.xhtml"]),
+    },
+    readaloud: { epubManifest: manifest(["OPS/shared.xhtml"]) },
+  }
+
+  expect(getPositionFormat(book, position("OPS/ebook.xhtml", 0.2))).toBe(
+    "ebook",
+  )
+  expect(getPositionFormat(book, position("OPS/shared.xhtml", 0.2))).toBeNull()
 })
 
 test("leaves text locators alone", () => {

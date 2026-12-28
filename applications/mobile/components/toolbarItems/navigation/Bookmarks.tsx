@@ -156,9 +156,11 @@ export function Bookmarks({
           <View className="bg-background py-0.5">
             <Button
               onPress={() => {
+                if (!format) return
                 dispatch(
                   bookmarkPressed({
                     bookUuid,
+                    format,
                     locator: bookmark.locator,
                     timestamp: Date.now(),
                     currentLocator: book?.position?.locator,

@@ -47,6 +47,7 @@ export async function locatorFromCharacterCount(
     locations: {
       progression,
       totalProgression,
+      charOffset: chars,
       cssSelector,
     },
   }

@@ -6,6 +6,7 @@ import {
   type StorytellerTrack,
 } from "@/modules/readium/src/Readium.types"
 import {
+  bookClosed,
   bookmarkPressed,
   clearReturnPosition,
   navItemPressed,
@@ -26,6 +27,8 @@ export type BookshelfState = {
   tracks: StorytellerTrack[]
   position: number
   isPlaying: boolean
+  readerOpen: boolean
+  readerLocator: ReadiumLocator | null
   currentTrack: StorytellerTrack | null
   currentTrackIndex: number
   currentSearchQuery: string | null
@@ -41,6 +44,8 @@ const initialState: BookshelfState = {
   tracks: [],
   position: 0,
   isPlaying: false,
+  readerOpen: false,
+  readerLocator: null,
   currentTrack: null,
   currentTrackIndex: 0,
   currentSearchQuery: null,
@@ -57,13 +62,20 @@ export const bookshelfSlice = createSlice({
       action: PayloadAction<{
         bookUuid: UUID
         format: "readaloud" | "ebook" | "audiobook"
+        readerOpen?: boolean
       }>,
     ) {
       const { bookUuid, format } = action.payload
+      if (action.payload.readerOpen !== undefined) {
+        state.readerOpen = action.payload.readerOpen
+      }
 
       const openingSameBookFormat =
         state.currentlyPlayingBookUuid === bookUuid &&
         state.currentlyPlayingFormat === format
+      if (action.payload.readerOpen === true || !openingSameBookFormat) {
+        state.readerLocator = null
+      }
 
       state.isAudioLoading = !openingSameBookFormat
       state.currentlyPlayingBookUuid = bookUuid
@@ -74,6 +86,21 @@ export const bookshelfSlice = createSlice({
         state.position = 0
         state.currentTrack = null
         state.currentTrackIndex = 0
+      }
+    },
+    readerLocatorChanged(
+      state,
+      action: PayloadAction<{
+        bookUuid: UUID
+        format: "readaloud" | "ebook" | "audiobook"
+        locator: ReadiumLocator
+      }>,
+    ) {
+      if (
+        state.currentlyPlayingBookUuid === action.payload.bookUuid &&
+        state.currentlyPlayingFormat === action.payload.format
+      ) {
+        state.readerLocator = action.payload.locator
       }
     },
     playerQueued(state, action: PayloadAction<{ tracks: StorytellerTrack[] }>) {
@@ -112,6 +139,8 @@ export const bookshelfSlice = createSlice({
       state.currentlyPlayingFormat = action.payload.format
       state.tracks = action.payload.tracks
       state.isAudioLoading = false
+      state.readerOpen = false
+      state.readerLocator = null
       state.playbackSpeedContext = "listening"
     },
     audioPositionChanged(state, action: PayloadAction<{ position: number }>) {
@@ -156,6 +185,8 @@ export const bookshelfSlice = createSlice({
         state.tracks = []
         state.position = 0
         state.isPlaying = false
+        state.readerOpen = false
+        state.readerLocator = null
         state.currentTrack = null
         state.currentTrackIndex = 0
       }
@@ -168,6 +199,8 @@ export const bookshelfSlice = createSlice({
       state.tracks = []
       state.position = 0
       state.isPlaying = false
+      state.readerOpen = false
+      state.readerLocator = null
       state.currentlyPlayingBookUuid = null
       state.currentlyPlayingFormat = null
       state.playbackSpeedContext = "listening"
@@ -185,6 +218,12 @@ export const bookshelfSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
+    builder.addCase(bookClosed, (state, action) => {
+      if (action.payload.reader) {
+        state.readerOpen = false
+        state.readerLocator = null
+      }
+    })
     builder.addMatcher(
       localApi.endpoints.deleteBook.matchFulfilled,
       (state, action) => {
@@ -199,6 +238,8 @@ export const bookshelfSlice = createSlice({
           state.tracks = []
           state.position = 0
           state.isPlaying = false
+          state.readerOpen = false
+          state.readerLocator = null
           state.currentTrack = null
           state.currentTrackIndex = 0
         }

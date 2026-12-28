@@ -1,0 +1,57 @@
+import { AudiobookEntry } from "./entry.ts";
+import { type AttachedPic } from "./ffmpeg.ts";
+import { type AudiobookChapter, type AudiobookResource } from "./resources.ts";
+export { canCopyCodec, outputContainer } from "./containers.ts";
+export { AUDIO_ENCODERS, type AudioEncoder, audioTypeForCodec, imageTypeForCodec, } from "./codecs.ts";
+export type { AudiobookChapter };
+export interface AudiobookMetadata {
+    title?: string | null;
+    subtitle?: string | null;
+    description?: string | null;
+    coverArt?: AttachedPic | null;
+    chapters?: AudiobookChapter[] | null;
+    resources?: AudiobookResource[] | null;
+    authors?: string[] | null;
+    narrators?: string[] | null;
+    publisher?: string | null;
+    releaseDate?: Date | null;
+}
+export type AudiobookInputs = [string, ...string[]];
+export declare class Audiobook {
+    protected metadata: AudiobookMetadata;
+    private inputs;
+    private entries;
+    private extractPath;
+    private isZip;
+    private constructor();
+    static from(...inputs: AudiobookInputs): Promise<Audiobook>;
+    private getEntries;
+    protected getFirstValue<T>(getter: (entry: AudiobookEntry) => Promise<T>): Promise<T | null>;
+    protected setValue(setter: (entry: AudiobookEntry) => void | Promise<void>): Promise<void>;
+    getTitle(): Promise<string | null>;
+    setTitle(title: string): Promise<void>;
+    getSubtitle(): Promise<string | null>;
+    setSubtitle(subtitle: string): Promise<void>;
+    getDescription(): Promise<string | null>;
+    setDescription(description: string): Promise<void>;
+    getAuthors(): Promise<string[]>;
+    setAuthors(authors: string[]): Promise<void>;
+    getNarrators(): Promise<string[]>;
+    setNarrators(narrators: string[]): Promise<void>;
+    getCoverArt(): Promise<AttachedPic | null>;
+    setCoverArt(picture: AttachedPic): Promise<void>;
+    getPublisher(): Promise<string | null>;
+    setPublisher(publisher: string): Promise<void>;
+    getReleaseDate(): Promise<Date | null>;
+    setReleaseDate(date: Date): Promise<void>;
+    getDuration(): Promise<number>;
+    getRawTags(): Promise<Record<string, string>>;
+    getRawTag(name: string): Promise<string | null>;
+    getChapters(): Promise<AudiobookChapter[]>;
+    setChapters(chapters: AudiobookChapter[]): Promise<void>;
+    getResources(): Promise<AudiobookResource[]>;
+    saveAndClose(): Promise<void>;
+    discardAndClose(): void;
+    [Symbol.dispose](): void;
+}
+export declare function getAttachedImageFromPath(path: string, kind?: AttachedPic["kind"], description?: string): Promise<AttachedPic>;

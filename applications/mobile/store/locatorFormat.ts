@@ -1,6 +1,8 @@
+import { type ProgressFormat } from "@/database/schema"
 import {
   type ReadiumClip,
   type ReadiumLocator,
+  type ReadiumManifest,
 } from "@/modules/readium/src/Readium.types"
 
 const AUDIO_HREF_PATTERN =
@@ -25,6 +27,41 @@ export function normalizeResourceHref(href: string | null | undefined): string {
   }
 
   return decoded.replace(/^\.\//, "").replace(/^\/+/, "").toLowerCase()
+}
+
+export function getPositionFormat(
+  book: {
+    ebook?: { manifest?: ReadiumManifest | null } | null
+    readaloud?: { epubManifest?: ReadiumManifest | null } | null
+    audiobook?: { manifest?: ReadiumManifest | null } | null
+  } | null,
+  locator: ReadiumLocator,
+): ProgressFormat | null {
+  if (!book) return null
+  if (
+    book.audiobook &&
+    isStandaloneAudiobookLocator(
+      locator,
+      book.audiobook.manifest?.readingOrder.map(({ href }) => href) ?? [],
+    )
+  ) {
+    return "audiobook"
+  }
+
+  const resource = normalizeResourceHref(locator.href)
+  const inEbook = book.ebook?.manifest?.readingOrder.some(
+    ({ href }) => normalizeResourceHref(href) === resource,
+  )
+  const inReadaloud = book.readaloud?.epubManifest?.readingOrder.some(
+    ({ href }) => normalizeResourceHref(href) === resource,
+  )
+  if (inEbook !== inReadaloud) {
+    if (inEbook) return "ebook"
+    if (inReadaloud) return "readaloud"
+  }
+  if (book.ebook && !book.readaloud) return "ebook"
+  if (book.readaloud && !book.ebook) return "readaloud"
+  return null
 }
 
 export function isStandaloneAudiobookLocator(

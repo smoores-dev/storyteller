@@ -1,0 +1,22 @@
+source 'https://github.com/readium/podspecs'
+source 'https://cdn.cocoapods.org/'
+
+platform :ios, '16.4'
+
+target 'Probe' do
+  use_frameworks! :linkage => :static
+
+  # Same versions the app resolves to (applications/mobile/ios/Podfile.lock).
+  pod 'ReadiumShared', '3.6.0'
+  pod 'ReadiumNavigator', '3.6.0'
+  pod 'ReadiumStreamer', '3.6.0'
+  pod 'ReadiumAdapterGCDWebServer', '3.6.0'
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each do |c|
+      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
+    end
+  end
+end

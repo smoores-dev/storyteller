@@ -1,6 +1,7 @@
 import { File } from "expo-file-system"
 
 import { db } from "@/database/db"
+import { getProgression } from "@/database/progressions"
 import { describeError } from "@/describeError"
 import { logger } from "@/logger"
 import {
@@ -14,6 +15,7 @@ import {
   type ReadiumLocator,
   type StorytellerTrack,
 } from "@/modules/readium/src/Readium.types"
+import { progressSyncRequested } from "@/store/actions"
 import { localApi } from "@/store/localApi"
 import {
   firstClipInResource,
@@ -79,10 +81,16 @@ startAppListening({
 
     listenerApi.throwIfCancelled()
 
+    const progression = book.position
+      ? undefined
+      : await getProgression(book.uuid, format)
+    const shouldStartAtBeginning =
+      !progression || progression.locator.type?.startsWith("audio/") === true
+
     let clips: ReadiumClip[] = []
 
     if (format === "audiobook") {
-      if (!book.position) {
+      if (!book.position && shouldStartAtBeginning) {
         logger.debug(
           "No local position for this audiobook, starting at beginning",
         )
@@ -149,7 +157,7 @@ startAppListening({
         }
       }
 
-      if (!book.position) {
+      if (!book.position && shouldStartAtBeginning) {
         logger.debug("No local position for this book, starting at beginning")
 
         const positions = await listenerApi
@@ -212,6 +220,7 @@ startAppListening({
             localApi.endpoints.updatePosition.initiate(
               {
                 bookUuid,
+                format,
                 locator: remapped,
                 timestamp: book.position.timestamp,
               },
@@ -304,6 +313,7 @@ startAppListening({
       listenerApi.dispatch(bookshelfSlice.actions.playerQueued({ tracks }))
     }
 
+    listenerApi.dispatch(progressSyncRequested({ bookUuid, format }))
     logger.debug(`Book opened`)
   },
 })

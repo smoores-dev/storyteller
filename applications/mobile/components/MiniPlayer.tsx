@@ -227,6 +227,7 @@ export function MiniPlayer({ book, format, hidden, floatingToolbar }: Props) {
                         dispatch(
                           miniPlayerSliderChapterPositionChanged({
                             bookUuid: book.uuid,
+                            format,
                             locator: nextLocator,
                             timestamp: Date.now(),
                           }),

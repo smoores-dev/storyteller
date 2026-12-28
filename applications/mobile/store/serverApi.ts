@@ -7,16 +7,23 @@ import * as SecureStore from "expo-secure-store"
 
 import { type BookWithRelations } from "@storyteller/web/src/database/books"
 import { type Position } from "@storyteller/web/src/database/positions"
+import { type PublicServerInfo } from "@storyteller/web/src/database/servers"
 import { type Status } from "@storyteller/web/src/database/statuses"
+import { type ProgressionDocument } from "@storyteller/web/src/schemas/v3/progress"
 
 import { upsertServerBooks } from "@/database/serverBooks"
 import { type ReadiumLocator } from "@/modules/readium/src/Readium.types"
+import { type AppDispatch } from "@/store/appState"
 import { type UUID } from "@/uuid"
 
 import { localApi } from "./localApi"
 
+export type ServerApiVersion = "v2" | "v3"
+export type ProgressFormat = "ebook" | "audiobook" | "readaloud"
+
 interface FetchArgs extends BaseFetchArgs {
   serverUuid: UUID
+  apiVersion?: ServerApiVersion
 }
 
 export const serverApi = createApi({
@@ -26,7 +33,7 @@ export const serverApi = createApi({
     baseQueryApi,
     extraOptions?: { auth?: boolean },
   ) {
-    const serverUuid = args.serverUuid
+    const { serverUuid, apiVersion = "v2", ...requestArgs } = args
 
     const { data: servers = [] } = await baseQueryApi.dispatch(
       localApi.endpoints.listServers.initiate(undefined, { subscribe: false }),
@@ -39,7 +46,7 @@ export const serverApi = createApi({
     }
 
     const makeRequest = fetchBaseQuery({
-      baseUrl: new URL("/api/v2", server.baseUrl).toString(),
+      baseUrl: new URL(`/api/${apiVersion}`, server.baseUrl).toString(),
       async prepareHeaders(headers) {
         if (extraOptions?.auth === false) return
 
@@ -60,9 +67,43 @@ export const serverApi = createApi({
       credentials: "omit",
     })
 
-    return makeRequest(args, baseQueryApi, extraOptions ?? {})
+    return makeRequest(requestArgs, baseQueryApi, extraOptions ?? {})
   },
   endpoints: (build) => ({
+    getServerInfo: build.query<PublicServerInfo, { serverUuid: UUID }>({
+      query: ({ serverUuid }) => ({
+        url: "/server/public",
+        serverUuid,
+      }),
+      extraOptions: { auth: false },
+    }),
+    getProgressV3: build.query<
+      ProgressionDocument,
+      { bookUuid: UUID; serverUuid: UUID; format: ProgressFormat }
+    >({
+      query: ({ bookUuid, serverUuid, format }) => ({
+        url: `/books/${bookUuid}/progress?format=${format}`,
+        serverUuid,
+        apiVersion: "v3",
+      }),
+    }),
+    updateProgressV3: build.mutation<
+      ProgressionDocument,
+      {
+        bookUuid: UUID
+        serverUuid: UUID
+        format: ProgressFormat
+        document: ProgressionDocument
+      }
+    >({
+      query: ({ bookUuid, serverUuid, format, document }) => ({
+        url: `/books/${bookUuid}/progress?format=${format}`,
+        serverUuid,
+        apiVersion: "v3",
+        method: "POST",
+        body: document,
+      }),
+    }),
     listBooks: build.query<BookWithRelations[], { serverUuid: UUID }>({
       query: ({ serverUuid }) => ({ url: "/books", serverUuid }),
     }),
@@ -97,7 +138,9 @@ export const serverApi = createApi({
           ),
         )
 
-        await upsertServerBooks([book], serverUuid)
+        const useV3 =
+          (await getProgressSyncVersion(dispatch, serverUuid)) === "v3"
+        await upsertServerBooks([book], serverUuid, undefined, { useV3 })
       },
     }),
     updatePosition: build.mutation<
@@ -146,6 +189,118 @@ export const serverApi = createApi({
     }),
   }),
 })
+
+const PROGRESS_SYNC_CACHE_MS = 60_000
+
+type CachedProgressSyncVersion = {
+  baseUrl: string
+  expiresAt: number
+  version: ServerApiVersion
+}
+
+const progressSyncCache = new Map<UUID, CachedProgressSyncVersion>()
+const progressSyncProbes = new Map<UUID, Promise<ServerApiVersion>>()
+let progressSyncCacheGeneration = 0
+
+export function invalidateProgressSyncCapabilities() {
+  progressSyncCacheGeneration += 1
+  progressSyncCache.clear()
+  progressSyncProbes.clear()
+}
+
+export async function getProgressSyncVersion(
+  dispatch: AppDispatch,
+  serverUuid: UUID,
+  { force = false }: { force?: boolean } = {},
+): Promise<ServerApiVersion> {
+  try {
+    const servers = await dispatch(
+      localApi.endpoints.listServers.initiate(undefined, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    ).unwrap()
+    const server = servers.find((server) => server.uuid === serverUuid)
+    if (!server) return "v2"
+
+    const cached = progressSyncCache.get(serverUuid)
+    if (
+      !force &&
+      cached?.baseUrl === server.baseUrl &&
+      cached.expiresAt > Date.now()
+    ) {
+      return cached.version
+    }
+
+    if (force) progressSyncCache.delete(serverUuid)
+
+    const pending = progressSyncProbes.get(serverUuid)
+    if (pending) return pending
+
+    const generation = progressSyncCacheGeneration
+    const probe = (async () => {
+      try {
+        const info = await dispatch(
+          serverApi.endpoints.getServerInfo.initiate(
+            { serverUuid },
+            { forceRefetch: true, subscribe: false },
+          ),
+        ).unwrap()
+        const version: ServerApiVersion = info.capabilities.includes(
+          "progress-sync/v3",
+        )
+          ? "v3"
+          : "v2"
+
+        if (generation === progressSyncCacheGeneration) {
+          progressSyncCache.set(serverUuid, {
+            baseUrl: server.baseUrl,
+            expiresAt: Date.now() + PROGRESS_SYNC_CACHE_MS,
+            version,
+          })
+        }
+
+        return version
+      } catch {
+        return "v2"
+      }
+    })()
+
+    progressSyncProbes.set(serverUuid, probe)
+    try {
+      return await probe
+    } finally {
+      if (progressSyncProbes.get(serverUuid) === probe) {
+        progressSyncProbes.delete(serverUuid)
+      }
+    }
+  } catch {
+    return "v2"
+  }
+}
+
+export async function refreshProgressSyncCapabilities(
+  dispatch: AppDispatch,
+): Promise<void> {
+  invalidateProgressSyncCapabilities()
+
+  try {
+    const { data: servers = [] } = await dispatch(
+      localApi.endpoints.listServers.initiate(undefined, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    )
+
+    await Promise.all(
+      servers.map(({ uuid }) =>
+        getProgressSyncVersion(dispatch, uuid, { force: true }),
+      ),
+    )
+  } catch {
+    return
+  }
+}
 
 export const { useListBooksQuery, useLazyGetBookQuery } = serverApi
 

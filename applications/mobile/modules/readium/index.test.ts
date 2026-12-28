@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test, vi } from "vitest"
+import { expect, test, vi } from "vitest"
 
 import { type ReadiumLocalizedString } from "./src/Readium.types"
 
@@ -7,8 +7,48 @@ import { type ReadiumLocalizedString } from "./src/Readium.types"
 vi.mock("./src/ReadiumModule", () => ({ default: {} }))
 vi.mock("./src/ReadiumView", () => ({ default: () => null }))
 
-const { parseLocalizedString, readiumToStorytellerAuthors } =
+const { areLocatorsEqual, parseLocalizedString, readiumToStorytellerAuthors } =
   await import("./index")
+
+test("compares char offsets without changing legacy locator comparison", () => {
+  const locator = {
+    href: "chapter.xhtml",
+    type: "application/xhtml+xml",
+    locations: { fragments: ["sentence"], progression: 0.25 },
+  }
+
+  expect(areLocatorsEqual(locator, { ...locator })).toBe(true)
+  expect(
+    areLocatorsEqual(locator, {
+      ...locator,
+      locations: { ...locator.locations, charOffset: 12 },
+    }),
+  ).toBe(false)
+  expect(
+    areLocatorsEqual(
+      {
+        ...locator,
+        locations: { ...locator.locations, charOffset: 12 },
+      },
+      {
+        ...locator,
+        locations: { ...locator.locations, charOffset: 12 },
+      },
+    ),
+  ).toBe(true)
+  expect(
+    areLocatorsEqual(
+      {
+        ...locator,
+        locations: { ...locator.locations, charOffset: 12 },
+      },
+      {
+        ...locator,
+        locations: { ...locator.locations, charOffset: 13 },
+      },
+    ),
+  ).toBe(false)
+})
 
 test("parses a plain string", () => {
   assert.equal(parseLocalizedString("Moby Dick"), "Moby Dick")
