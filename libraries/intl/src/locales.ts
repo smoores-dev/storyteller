@@ -1,1 +1,1 @@
-export type LocaleCode = "en" | "nl"
+export type LocaleCode = "en" | "fr" | "nl"

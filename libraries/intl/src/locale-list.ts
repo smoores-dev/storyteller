@@ -14,6 +14,11 @@ export const locales = {
     value: "en",
     flag: "🇺🇸",
   },
+  fr: {
+    label: "Français",
+    value: "fr",
+    flag: "🇫🇷",
+  },
   nl: {
     label: "Nederlands",
     value: "nl",

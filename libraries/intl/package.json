@@ -20,6 +20,10 @@
       "default": "./messages/en.json",
       "types": "./messages/en.d.json.ts"
     },
+    "./messages/fr.json": {
+      "default": "./messages/fr.json",
+      "types": "./messages/en.d.json.ts"
+    },
     "./messages/nl.json": {
       "default": "./messages/nl.json",
       "types": "./messages/en.d.json.ts"
@@ -65,6 +69,10 @@
       "./messages/en.json": {
         "types": "./messages/en.d.json.ts",
         "default": "./messages/en.json"
+      },
+      "./messages/fr.json": {
+        "types": "./messages/en.d.json.ts",
+        "default": "./messages/fr.json"
       },
       "./messages/nl.json": {
         "types": "./messages/en.d.json.ts",

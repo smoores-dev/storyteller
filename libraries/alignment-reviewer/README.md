@@ -323,8 +323,9 @@ instead of loading `style.css`, by adding the package's `src` folder as an
 
 ## Translations
 
-`locale` is `"en"` (the default) or `"nl"`. `messages` overrides any of the
-reviewer's strings, by key, under the `AlignmentReport` and `Player` namespaces:
+`locale` is `"en"` (the default), `"fr"` or `"nl"`. `messages` overrides any of
+the reviewer's strings, by key, under the `AlignmentReport` and `Player`
+namespaces:
 
 ```tsx
 <AlignmentReviewer

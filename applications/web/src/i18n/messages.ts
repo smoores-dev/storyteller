@@ -12,6 +12,7 @@ const translations: Record<
   Exclude<LocaleCode, "en">,
   () => Promise<{ default: object }>
 > = {
+  fr: () => import("@storyteller/intl/messages/fr.json"),
   nl: () => import("@storyteller/intl/messages/nl.json"),
 }
 

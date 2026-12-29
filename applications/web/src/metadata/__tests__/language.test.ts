@@ -19,6 +19,11 @@ describe("normalizeLanguage", () => {
 
   it("understands endonyms", () => {
     assert.strictEqual(normalizeLanguage("Nederlands"), "nl")
+    assert.strictEqual(normalizeLanguage("Français"), "fr")
+  })
+
+  it("understands French language names", () => {
+    assert.strictEqual(normalizeLanguage("Allemand"), "de")
   })
 
   it("canonicalizes tags that are already codes", () => {

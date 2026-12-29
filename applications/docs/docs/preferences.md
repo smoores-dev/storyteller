@@ -75,7 +75,7 @@ will be signed out.
 ### General
 
 At this time, the only setting on the General preferences page is language
-preference. Currently, you may choose English, Dutch, or system default.
+preference. Currently, you may choose English, French, Dutch, or system default.
 
 We welcome any contributors that are interested in helping us add more languages
 to this list!

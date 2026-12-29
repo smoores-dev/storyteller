@@ -1816,6 +1816,7 @@ declare const messages: {
     "language": "Language",
     "localeChanger": {
       "en": "English",
+      "fr": "French",
       "nl": "Dutch"
     },
     "switchToNew": "Try new interface",

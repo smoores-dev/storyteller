@@ -2,6 +2,7 @@ import { type Messages } from "use-intl"
 
 import { type LocaleCode } from "@storyteller/intl"
 import en from "@storyteller/intl/messages/en.json"
+import fr from "@storyteller/intl/messages/fr.json"
 import nl from "@storyteller/intl/messages/nl.json"
 
 export type ReviewerMessages = Pick<Messages, "AlignmentReport" | "Player">
@@ -35,6 +36,7 @@ const english: ReviewerMessages = {
 
 const translations: Record<LocaleCode, MessageTree> = {
   en: english,
+  fr: { AlignmentReport: fr.AlignmentReport, Player: fr.Player },
   nl: { AlignmentReport: nl.AlignmentReport, Player: nl.Player },
 }
 

@@ -91,7 +91,7 @@ const COMMON_LOCALES = [
   "sr-Cyrl",
 ]
 
-const DISPLAY_LOCALES = ["en", "nl"]
+const DISPLAY_LOCALES = ["en", "fr", "nl"]
 
 let reverseIndex: Map<string, string> | null = null
 
