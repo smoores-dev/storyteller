@@ -385,6 +385,25 @@ struct ProtocolTestSession {
 @StorytellerUIActor
 @Suite("Session navigation receipts")
 struct SessionNavigationReceiptTests {
+    @Test(arguments: [false, true])
+    func failedProjectionWaitsForNewReaderStateWithoutConfirming(audio: Bool) async throws {
+        let h = try await ProtocolTestSession.make(audio: audio)
+        if audio { h.view.playheadVisible = false }
+        h.session.navigation.confirmed = nil
+        h.view.status = "failed"
+        #expect(await h.session.ensureSynced() == .failed("No target"))
+        if audio { #expect(h.view.commands.first?.kind == "anchor") }
+        #expect(await h.session.ensureSynced() == .failed("No target"))
+        #expect(h.view.commands.count == 1)
+        #expect(h.session.navigation.confirmed == nil)
+
+        h.view.sequence += 1
+        h.view.status = "completed"
+        #expect(await h.session.ensureSynced() == .synced)
+        #expect(h.view.commands.count == 2)
+        await h.close()
+    }
+
     @Test func restoringOntoASplitSentenceAlsoSchedulesItsPageTurn() async throws {
         let h = try await ProtocolTestSession.make(audio: true)
         h.view.playheadVisible = false

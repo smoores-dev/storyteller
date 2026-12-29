@@ -1073,6 +1073,48 @@ struct ReadingSessionBrowserTests {
         #expect(reader.errors.isEmpty)
         await h.close()
     }
+
+    /// A part opener that is only a full-page image, sized in `vh` as in the book that exposed
+    /// the bug. Its location's CFI covers nothing visible, so projecting it back fails, and each
+    /// failure's relocation used to start the projection again. Turning onto it from the
+    /// narrated chapter, by swipe or by tap (a page-turn command), must land there and settle.
+    @Test(arguments: ["swipe", "tap"], [false, true])
+    func turningOntoAnImageOnlyChapterSettlesThere(input: String, playing: Bool) async throws {
+        let h = try await ProtocolTestSession.make(audio: true)
+        let reader = try SessionBrowser(browser: "chromium", fixture: "image-chapter")
+        defer {
+            reader.close()
+            Task { await h.close() }
+        }
+        try await reader.waitUntil("browser loads") { reader.ready }
+        let bridge = ReaderBridge(js: reader)
+        reader.bridge = bridge
+        h.session.attachBridge(bridge)
+        #expect(await h.session.ensureSynced(reason: "browser setup") == .synced)
+        await h.session.installPlaybackObservation()
+        if playing { try await h.session.play() }
+        try await reader.waitUntil("session settles on the narrated chapter") {
+            h.session.readerLocation?.sectionIndex == 0 && h.session.navigation.pending == nil
+                && h.session.navigation.syncTask == nil
+        }
+
+        if input == "swipe" { try await reader.swipe(1) } else { h.session.turnPageRight() }
+        try await reader.waitUntil("\(input) settles on the image chapter") {
+            let snapshot = try await bridge.readingSnapshot()
+            return snapshot.gesture == nil && h.session.readerLocation?.sectionIndex == 1
+                && h.session.navigation.pending == nil && h.session.navigation.syncTask == nil
+        }
+        // A snap back or a projection retry loop keeps relocating the reader.
+        let relocations = "window.reader.snapshot().relocations.length"
+        let settled = try await reader.evaluate(relocations)
+        try await Task.sleep(for: .seconds(1))
+        #expect(try await reader.evaluate(relocations) == settled)
+        #expect(h.session.readerLocation?.sectionIndex == 1)
+        #expect(h.session.lastSyncResult == .synced)
+        #expect(h.session.navigation.pending == nil)
+        #expect(reader.errors.isEmpty)
+        await h.close()
+    }
 }
 
 @StorytellerUIActor

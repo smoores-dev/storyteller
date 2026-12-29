@@ -413,34 +413,54 @@ test("a completed scroll receipt survives dropped events, following, and a later
   expect(final.gesture?.location?.cfi).toBe(afterScroll.gesture?.location?.cfi)
 })
 
-test("a chapter href without a fragment produces a verified receipt", async ({
-  reader,
-}) => {
-  await reader.open({ book: reflowBook({ chapterCount: 2 }) })
-  const documentID = await reader.page.evaluate(
-    () => window.reader.readingSnapshot().documentID,
-  )
-  await reader.page.evaluate(
-    (documentID) =>
+for (const href of ["chapter-2.xhtml", "chapter-2.xhtml#empty"]) {
+  test(`a chapter link to ${href} produces a verified receipt`, async ({
+    reader,
+  }) => {
+    const book = reflowBook({ chapterCount: 2 })
+    book.sections[1]!.html = '<span id="empty"></span><h1>Chapter two</h1>'
+    await reader.open({ book })
+    await reader.page.evaluate((value) => {
+      const { documentID } = window.reader.readingSnapshot()
       window.reader.readingCommand({
         documentID,
         id: "chapter",
         kind: "href",
-        value: "chapter-2.xhtml",
-      }),
-    documentID,
-  )
+        value,
+      })
+    }, href)
+    await expect
+      .poll(() =>
+        reader.page.evaluate(() => window.reader.readingSnapshot().command),
+      )
+      .toMatchObject({ status: "completed", location: { sectionIndex: 1 } })
+  })
+}
+
+test("restoring page two ignores text ending at the page boundary", async ({
+  reader,
+}) => {
+  const html = `<style>body { margin: 0; font: 20px/30px monospace }
+    p { margin: 0; text-align: justify; text-align-last: justify }</style>
+    <p>Some text on the first page.</p><p>More text.</p>
+    <p style="break-before: column">The second page.</p>`
+  await reader.open({ book: { sections: [{ id: "chapter.xhtml", html }] } })
+  await reader.page.evaluate(() => window.reader.turnPage())
+  expect((await reader.snapshot()).page).toBe(2)
+  await reader.page.evaluate(() => {
+    const { documentID, location } = window.reader.readingSnapshot()
+    window.reader.readingCommand({
+      documentID,
+      id: "restore",
+      kind: "cfi",
+      value: location?.cfi,
+    })
+  })
   await expect
     .poll(() =>
-      reader.page.evaluate(
-        () => window.reader.readingSnapshot().command?.status,
-      ),
+      reader.page.evaluate(() => window.reader.readingSnapshot().command),
     )
-    .toBe("completed")
-  expect(
-    (await reader.page.evaluate(() => window.reader.readingSnapshot())).command
-      ?.location?.sectionIndex,
-  ).toBe(1)
+    .toMatchObject({ status: "completed", location: { pageIndex: 2 } })
 })
 
 test("a page gesture retains its final destination across a chapter boundary", async ({

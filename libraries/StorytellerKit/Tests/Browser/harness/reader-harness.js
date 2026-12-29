@@ -233,8 +233,8 @@ window.reader = {
   },
   navigate,
   flick,
-  async scrollingMode() {
-    manager.updateStyles(JSON.stringify({ scrollingMode: true }))
+  async scrollingMode(enabled = true) {
+    manager.updateStyles(JSON.stringify({ scrollingMode: enabled }))
     await settled()
   },
   readingSnapshot(playhead = null) {

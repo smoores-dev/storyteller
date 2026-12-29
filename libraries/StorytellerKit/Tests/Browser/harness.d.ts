@@ -73,7 +73,7 @@ export interface ReadingSnapshot {
   playhead: { visible: boolean | null } | null
 }
 interface ReaderHarness {
-  scrollingMode(): Promise<void>
+  scrollingMode(enabled?: boolean): Promise<void>
   readingSnapshot(playhead?: {
     sectionIndex: number
     textId: string

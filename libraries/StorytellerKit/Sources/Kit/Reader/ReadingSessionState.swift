@@ -48,6 +48,7 @@ final class ReadingNavigation {
     var freeBrowseExplicit = false
     var returnToPlayheadRequested = false
     var confirmed: (documentID: String, target: ReaderTarget)?
+    var failedProjection: (documentID: String, sequence: UInt64, target: ReaderTarget, error: String)?
     var audioOperation: UInt64?
     var revision: UInt64 = 0
     var lastChapterRestart: Date?

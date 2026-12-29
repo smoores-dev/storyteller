@@ -1007,10 +1007,7 @@ class FoliateManager {
       if (
         anchor == null ||
         (typeof anchor !== "number" &&
-          !(
-            this.#getElementPageInfo(anchor, content.doc, renderer)
-              ?.visibleArea > 0
-          ))
+          !this.#isTargetVisible(anchor, content.doc, renderer))
       )
         throw new Error("Target is not visible")
     }
@@ -2018,6 +2015,20 @@ class FoliateManager {
       return
     }
     await this.#view.goTo(cfi)
+  }
+
+  #isTargetVisible(anchor, doc, renderer) {
+    if (!anchor.getClientRects().length) return false
+
+    const rect = anchor.getBoundingClientRect()
+    const frame = doc.defaultView.frameElement.getBoundingClientRect()
+    const view = renderer.getBoundingClientRect()
+    const overlaps = (pos, size, start, end) =>
+      pos < end && (size ? pos + size > start : pos >= start)
+    return (
+      overlaps(frame.left + rect.left, rect.width, view.left, view.right) &&
+      overlaps(frame.top + rect.top, rect.height, view.top, view.bottom)
+    )
   }
 
   #getElementPageInfo(el, doc, renderer) {

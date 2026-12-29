@@ -18,6 +18,10 @@ page.on("pageerror", (error) => send({ error: String(error) }))
 await page.goto(`http://127.0.0.1:${server.address().port}/harness/reader.html`)
 await page.waitForFunction(() => Boolean(window.reader))
 const fixture = process.argv[3]
+// The part opener's `vh` box only overflows a page shorter than the window.
+if (fixture === "image-chapter") {
+  await page.setViewportSize({ width: 800, height: 1000 })
+}
 const book = reflowBook({
   writingMode: fixture === "vertical" ? "vertical-rl" : "horizontal-tb",
   chapterCount: fixture === "bookmark" ? 13 : 1,
@@ -71,11 +75,13 @@ await page.evaluate(
     // The harness forwards these methods directly to the shipped FoliateManager.
     window.foliateManager = window.reader
   },
-  fixture === "chapters"
-    ? chapterBook
-    : ["page-turns", "vertical", "bookmark"].includes(fixture)
-      ? book
-      : null,
+  fixture === "image-chapter"
+    ? "/fixtures/image-chapter.epub"
+    : fixture === "chapters"
+      ? chapterBook
+      : ["page-turns", "vertical", "bookmark"].includes(fixture)
+        ? book
+        : null,
 )
 send({ ready: true })
 

@@ -426,7 +426,7 @@ const getVisibleRange = (doc, start, end, mapRect) => {
       range.selectNodeContents(node)
       const { left, right } = mapRect(range.getBoundingClientRect())
       // it's visible if any part of it is in view
-      if (right >= start && left <= end) return FILTER_ACCEPT
+      if (right > start + 1 && left < end - 1) return FILTER_ACCEPT
     }
     return FILTER_SKIP
   }
@@ -518,6 +518,12 @@ const makeMarginals = (length, part) =>
     child.setAttribute("part", part)
     return div
   })
+
+// A section's `vh` is the page's height, not the window's: the margins sit
+// outside the page, so a full-page image sized in window `vh` overflows into a
+// blank extra page. Each layout sets this property, so the value follows margin,
+// flow, and size changes after the stylesheet has loaded.
+const VH_PROPERTY = "--storyteller-vh"
 
 const setStylesImportant = (el, styles) => {
   const { style } = el
@@ -612,10 +618,11 @@ class View {
     if (this.#column) this.columnize(layout)
     else this.scrolled(layout)
   }
-  scrolled({ gap, columnWidth }) {
+  scrolled({ gap, columnWidth, vh }) {
     const vertical = this.#vertical
     const doc = this.document
     setStylesImportant(doc.documentElement, {
+      [VH_PROPERTY]: `${vh}px`,
       "box-sizing": "border-box",
       padding: vertical ? `${gap}px 0` : `0 ${gap}px`,
       "column-width": "auto",
@@ -623,13 +630,16 @@ class View {
       width: "auto",
     })
     setStylesImportant(doc.body, {
+      // The body gets zoomed on Chromium to scale font size,
+      // and vh is unscaled pixels
+      [VH_PROPERTY]: `${vh / this.#bodyZoom}px`,
       [vertical ? "max-height" : "max-width"]: `${columnWidth}px`,
       margin: "auto",
     })
     this.setImageSize()
     this.expand()
   }
-  columnize({ width, height, gap, columnWidth }) {
+  columnize({ width, height, gap, columnWidth, vh }) {
     const vertical = this.#vertical
     this.#size = vertical ? height : width
 
@@ -643,6 +653,7 @@ class View {
 
     const doc = this.document
     setStylesImportant(doc.documentElement, {
+      [VH_PROPERTY]: `${vh}px`,
       "box-sizing": "border-box",
       "column-width": `${Math.trunc(columnWidth)}px`,
       "column-gap": `${gap}px`,
@@ -664,6 +675,9 @@ class View {
       "-webkit-line-box-contain": "block glyphs replaced",
     })
     setStylesImportant(doc.body, {
+      // The body gets zoomed on Chromium to scale font size,
+      // and vh is unscaled pixels
+      [VH_PROPERTY]: `${vh / this.#bodyZoom}px`,
       "max-height": "none",
       "max-width": "none",
       margin: "0",
@@ -671,12 +685,15 @@ class View {
     this.setImageSize()
     this.expand()
   }
+  get #bodyZoom() {
+    const { body, defaultView } = this.document
+    return parseFloat(defaultView.getComputedStyle(body).zoom) || 1
+  }
   setImageSize() {
     const { width, height, margin, marginBottom = margin } = this.#layout
     const vertical = this.#vertical
     const doc = this.document
-    const zoom =
-      parseFloat(doc.defaultView.getComputedStyle(doc.body).zoom) || 1
+    const zoom = this.#bodyZoom
     const pageHeight = (height - margin - marginBottom) / zoom
     const pageWidth = (width - margin - marginBottom) / zoom
     for (const el of doc.body.querySelectorAll("img, svg, video")) {
@@ -1123,7 +1140,6 @@ export class Paginator extends HTMLElement {
     book.transformTarget?.addEventListener("data", ({ detail }) => {
       if (detail.type !== "text/css") return
       const w = innerWidth
-      const h = innerHeight
       detail.data = Promise.resolve(detail.data).then((data) =>
         data
           // unprefix as most of the props are (only) supported unprefixed
@@ -1134,8 +1150,8 @@ export class Paginator extends HTMLElement {
             (_, d) => (parseFloat(d) * w) / 100 + "px",
           )
           .replace(
-            /(\d*\.?\d+)vh/gi,
-            (_, d) => (parseFloat(d) * h) / 100 + "px",
+            /([+-]?\d*\.?\d+)vh/gi,
+            (_, d) => `calc(${d} * var(${VH_PROPERTY}, 1vh))`,
           )
           // `page-break-*` unsupported in columns; replace with `column-break-*`
           .replace(
@@ -1223,7 +1239,7 @@ export class Paginator extends HTMLElement {
       this.#header.replaceChildren()
       this.#footer.replaceChildren()
 
-      return { flow, margin, marginBottom, gap, columnWidth }
+      return { flow, margin, marginBottom, gap, columnWidth, vh: height / 100 }
     }
 
     const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
@@ -1247,7 +1263,9 @@ export class Paginator extends HTMLElement {
     this.#header.replaceChildren(...heads)
     this.#footer.replaceChildren(...feet)
 
-    return { height, width, margin, marginBottom, gap, columnWidth }
+    // A vertical page's height is one column's length, not the spread's.
+    const vh = (vertical ? columnWidth : height) / 100
+    return { height, width, margin, marginBottom, gap, columnWidth, vh }
   }
   render() {
     if (!this.#view) return

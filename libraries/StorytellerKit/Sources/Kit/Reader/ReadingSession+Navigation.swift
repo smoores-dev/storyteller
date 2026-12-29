@@ -232,6 +232,12 @@ extension ReadingSession {
                     scheduleSplitSentenceFollow(snapshot: snapshot)
                     return await settledResult()
                 }
+                if let failure = navigation.failedProjection,
+                    failure.documentID == snapshot.documentID, failure.sequence == snapshot.sequence,
+                    failure.target == target
+                {
+                    return .failed(failure.error)
+                }
                 navigation.pending = ReaderOperation(
                     target: target,
                     purpose: .projection,
@@ -322,11 +328,17 @@ extension ReadingSession {
                         return await settledResult()
                     }
                     navigation.pending = nil
+                    let error = receipt.error ?? "Navigation \(receipt.status)"
+                    if case .projection = pending.purpose, receipt.status == "failed" {
+                        navigation.failedProjection = (
+                            snapshot.documentID, snapshot.sequence, pending.target, error
+                        )
+                    }
                     try await bridge.acknowledgeReading(
                         documentID: snapshot.documentID,
                         commandID: pending.id,
                     )
-                    return .failed(receipt.error ?? "Navigation \(receipt.status)")
+                    return .failed(error)
                 }
                 try await Task.sleep(for: .milliseconds(50))
             }

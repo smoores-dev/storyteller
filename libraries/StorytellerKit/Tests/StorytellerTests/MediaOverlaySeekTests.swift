@@ -162,6 +162,7 @@ struct SessionReadingAuthorityTests {
         #expect(
             !h.view.scripts.contains { $0.contains("highlightFragment") && $0.contains(", true)") }
         )
+        h.view.sequence += 1
         h.view.status = "completed"
         #expect(await h.session.ensureSynced() == .synced)
         await h.close()
