@@ -1,3 +1,10 @@
+spec:
+  inputs:
+    release_schedule:
+      description: Release schedule mode
+      default: nightly
+      options: [nightly, stable]
+---
 stages: # List of stages for jobs, and their order of execution
   - check
   - prepare
@@ -14,6 +21,8 @@ include:
   - local: ".gitlab/ci/base-images.yml"
   - local: ".gitlab/ci/prerelease.yml"
   - local: ".gitlab/ci/bump-versions.yml"
+    inputs:
+      schedule_mode: $[[ inputs.release_schedule ]]
   - local: ".gitlab/ci/publish-web.yml"
   - local: ".gitlab/ci/publish-estie.yml"
   - local: ".gitlab/ci/publish-tauri.yml"

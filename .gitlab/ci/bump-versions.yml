@@ -1,5 +1,11 @@
+spec:
+  inputs:
+    schedule_mode:
+      default: nightly
+      options: [nightly, stable]
+---
 # Create schedules in GitLab under Build > Pipeline schedules, targeting main
-# and setting RELEASE_SCHEDULE to nightly or stable:
+# and setting the release_schedule pipeline input to nightly or stable:
 #   nightly:   0 0 * * *
 #   stable:    0 0 1,15 * * (twice-monthly approximation)
 .scheduled-release-base:
@@ -18,14 +24,18 @@
 nightly-release:
   extends: .scheduled-release-base
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RELEASE_SCHEDULE == "nightly"'
+    - if:
+        '"$[[ inputs.schedule_mode ]]" == "nightly" && $CI_PIPELINE_SOURCE ==
+        "schedule"'
   script:
     - yarn node ./scripts/scheduledReleases.mts nightly
 
 stable-release:
   extends: .scheduled-release-base
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RELEASE_SCHEDULE == "stable"'
+    - if:
+        '"$[[ inputs.schedule_mode ]]" == "stable" && $CI_PIPELINE_SOURCE ==
+        "schedule"'
   script:
     - yarn node ./scripts/scheduledReleases.mts stable
 
