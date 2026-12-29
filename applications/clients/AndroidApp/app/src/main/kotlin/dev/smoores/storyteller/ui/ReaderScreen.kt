@@ -1041,25 +1041,25 @@ private fun shareSelection(context: Context, text: String) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
-private fun processTextIntent(text: String) = Intent(Intent.ACTION_PROCESS_TEXT).apply {
+internal fun processTextIntent(text: String) = Intent(Intent.ACTION_PROCESS_TEXT).apply {
     type = "text/plain"
     putExtra(Intent.EXTRA_PROCESS_TEXT, text)
     putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
 }
 
-private fun defineSelection(context: Context, text: String) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        val define = Intent(Intent.ACTION_DEFINE).putExtra(Intent.EXTRA_TEXT, text)
-        val handler = define.resolveActivity(context.packageManager)
-        if (handler != null && handler.packageName != "com.google.android.googlequicksearchbox") {
-            context.startActivity(define)
-            return
-        }
+private fun tryStartDictionary(context: Context, intent: Intent): Boolean =
+    try {
+        context.startActivity(intent)
+        true
+    } catch (e: SecurityException) {
+        Log.w("Storyteller", "Not allowed to open dictionary for ${intent.action}", e)
+        false
     }
-    openWebSheet(
-        context,
-        "https://en.wiktionary.org/w/index.php?go=Go&search=" + Uri.encode(text.trim()),
-    )
+
+private fun defineSelection(context: Context, text: String) {
+    val lookup = dictionaryLookup(context, text)
+    val opened = lookup.appIntents.any { tryStartDictionary(context, it) }
+    if (!opened) openWebSheet(context, lookup.webUrl)
 }
 
 private fun translateSelection(context: Context, text: String) {
