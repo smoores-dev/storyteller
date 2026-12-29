@@ -86,6 +86,7 @@ struct EbookDockIos: View {
                     display: display,
                     actions: actions,
                     style: .dock(transparency: dockTransparency),
+                    editingPreview: editing != nil,
                     iconTrailing: alignment == .trailing,
                 )
                 .slotEditable(SlotRef(region: region, index: index), editing)
@@ -94,8 +95,10 @@ struct EbookDockIos: View {
     }
 
     private var centerControls: some View {
-        HStack(spacing: editing != nil ? 22 : 16) {
-            ForEach(visibleCenter, id: \.0) { index, comp in
+        let slots = visibleCenter
+        let spacing: CGFloat = slots.count == 4 ? (editing == nil ? 8 : 4) : 16
+        return HStack(spacing: spacing) {
+            ForEach(slots, id: \.0) { index, comp in
                 PlayerComplicationView(
                     complication: comp,
                     display: display,

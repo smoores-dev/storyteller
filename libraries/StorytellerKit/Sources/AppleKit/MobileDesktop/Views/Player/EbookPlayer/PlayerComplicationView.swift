@@ -654,6 +654,7 @@ struct PlayerComplicationView: View {
         guard let current = display.currentPage, let total = display.totalPages, total > 0 else {
             return "Page - of -"
         }
+        if case .dock = style, editingPreview { return "\(current)/\(total)" }
         return "Page \(current) of \(total)"
     }
 

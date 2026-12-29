@@ -105,6 +105,7 @@ class CustomizationJsonTest {
                 PlayerComplication.PLAY_PAUSE,
                 PlayerComplication.SKIP_FORWARD,
                 PlayerComplication.PLAYBACK_SPEED,
+                PlayerComplication.FREE_BROWSE_LOCK,
             ),
             transparency = 0.45,
             progressIndicator = false,
@@ -123,6 +124,7 @@ class CustomizationJsonTest {
             listOf(
                 PlayerComplication.NONE,
                 PlayerComplication.PLAY_PAUSE,
+                PlayerComplication.NONE,
                 PlayerComplication.NONE,
             ),
             parsed.centerSlots,

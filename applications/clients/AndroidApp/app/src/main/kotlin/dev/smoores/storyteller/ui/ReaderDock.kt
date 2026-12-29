@@ -83,7 +83,13 @@ internal fun ReaderDock(
     val hasStats = visibleLeading.isNotEmpty() || visibleTrailing.isNotEmpty()
     val hasPlaybackControls = visibleCenter.isNotEmpty()
     val hasContent = hasStats || hasPlaybackControls
-    val style = ComplicationStyle.Dock(transparency)
+    val style = ComplicationStyle.Dock(transparency, compactPage = visibleCenter.size >= 3)
+    val edgePadding = if (editing != null) 10.dp else 20.dp
+    val controlSpacing = when {
+        visibleCenter.size < 4 -> 16.dp
+        editing != null -> 4.dp
+        else -> 8.dp
+    }
 
     if (positionAtTop) {
         // Side stacks only; the miniplayer owns the bottom edge.
@@ -126,12 +132,12 @@ internal fun ReaderDock(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp)
+                    .padding(start = edgePadding, end = edgePadding, top = 8.dp, bottom = 22.dp)
                     .height(
-                        if (hasPlaybackControls) {
-                            DockMetrics.controlsContentHeight
-                        } else {
-                            DockMetrics.statsContentHeight
+                        when {
+                            editing != null -> Dp.Unspecified
+                            hasPlaybackControls -> DockMetrics.controlsContentHeight
+                            else -> DockMetrics.statsContentHeight
                         }
                     ),
             ) {
@@ -145,7 +151,7 @@ internal fun ReaderDock(
                 }
                 if (hasPlaybackControls) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(controlSpacing),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         visibleCenter.forEach { (index, comp) ->

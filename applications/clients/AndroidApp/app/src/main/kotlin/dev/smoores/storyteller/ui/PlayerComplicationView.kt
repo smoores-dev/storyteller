@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.SlotRef
+import dev.smoores.storyteller.model.SlotRegion
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -216,7 +217,7 @@ internal sealed class ComplicationStyle {
     data class MiniRow(val compact: Boolean) : ComplicationStyle()
     data object ScrubRow : ComplicationStyle()
     data object StatBand : ComplicationStyle()
-    data class Dock(val transparency: Double) : ComplicationStyle()
+    data class Dock(val transparency: Double, val compactPage: Boolean = false) : ComplicationStyle()
     data object PickerThumb : ComplicationStyle()
     data class MenuBar(val tint: Color) : ComplicationStyle()
     data class FullPlayer(val tint: Color) : ComplicationStyle()
@@ -301,7 +302,7 @@ internal fun Modifier.slotEditable(ref: SlotRef, editing: MutableState<SlotRef?>
                 ),
             )
         }
-        .padding(horizontal = 5.dp, vertical = 7.dp)
+        .padding(horizontal = if (ref.region == SlotRegion.DOCK_CENTER) 0.dp else 5.dp, vertical = 7.dp)
         .sizeIn(minWidth = 26.dp, minHeight = 22.dp)
 }
 
@@ -345,7 +346,8 @@ internal fun PlayerComplicationView(
             style, iconTrailing, contentColor,
         )
         PlayerComplication.STAT_PAGE -> Stat(
-            Icons.Filled.Bookmark, pageText(display),
+            Icons.Filled.Bookmark,
+            pageText(display, compact = style is ComplicationStyle.Dock && style.compactPage),
             style, iconTrailing, contentColor,
         )
         PlayerComplication.STAT_TIME_IN_BOOK -> Stat(
@@ -918,12 +920,12 @@ private fun percentText(display: PlayerDisplayModel): String {
     return "${(fraction.coerceIn(0.0, 1.0) * 100).roundToInt()}%"
 }
 
-private fun pageText(display: PlayerDisplayModel): String {
+private fun pageText(display: PlayerDisplayModel, compact: Boolean): String {
     display.scrollingPageText?.let { return it }
     val current = display.currentPage
     val total = display.totalPages
     if (current == null || total == null || total <= 0) return "Page - of -"
-    return "Page $current of $total"
+    return if (compact) "$current/$total" else "Page $current of $total"
 }
 
 private fun pagesLeftText(display: PlayerDisplayModel): String {

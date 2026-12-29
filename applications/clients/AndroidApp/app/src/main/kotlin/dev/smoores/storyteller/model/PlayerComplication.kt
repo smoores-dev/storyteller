@@ -231,7 +231,7 @@ object SlotLayout {
         SlotRegion.MINI_EXTRA_ROW -> 4
         SlotRegion.DOCK_LEADING -> 2
         SlotRegion.DOCK_TRAILING -> 2
-        SlotRegion.DOCK_CENTER -> 3
+        SlotRegion.DOCK_CENTER -> 4
         SlotRegion.MENU_BAR -> null
         SlotRegion.FULL_PLAYER_STATS -> 6
         SlotRegion.FULL_PLAYER_CONTROLS -> 6
@@ -510,6 +510,7 @@ data class DockCustomization(
         PlayerComplication.SKIP_BACKWARD,
         PlayerComplication.PLAY_PAUSE,
         PlayerComplication.SKIP_FORWARD,
+        PlayerComplication.NONE,
     ),
     val transparency: Double = 0.8,
     val progressIndicator: Boolean = true,
