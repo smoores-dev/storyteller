@@ -42,12 +42,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -105,6 +106,7 @@ import org.json.JSONObject
 private const val READER_ORIGIN = "https://appassets.androidplatform.net"
 private const val READER_PAGE_URL = "$READER_ORIGIN/reader/foliate_wrap.html"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderScreen(
     book: Book,
@@ -260,13 +262,9 @@ internal fun ReaderScreen(
     // WKWebView shrinks its layout viewport by the safe area, so on iOS the
     // page's top margin starts below the status bar. Android's WebView gets
     // the raw window; without this inset the toolbar lands on the first line
-    // of text. Sticky maximum so hiding the bars doesn't re-paginate.
+    // of text. Ignores visibility so hiding the bars doesn't re-paginate.
     val density = LocalDensity.current
-    val statusBarTop = WindowInsets.statusBars.getTop(density)
-    var webViewTopInset by remember(book.id, mode) { mutableIntStateOf(0) }
-    LaunchedEffect(statusBarTop) {
-        if (statusBarTop > webViewTopInset) webViewTopInset = statusBarTop
-    }
+    val webViewTopInset = WindowInsets.statusBarsIgnoringVisibility.getTop(density)
 
     val overlayOptions = readerState?.overlay ?: ReaderOverlayOptions()
     val hasAudioNarration = readerState?.hasAudioNarration == true

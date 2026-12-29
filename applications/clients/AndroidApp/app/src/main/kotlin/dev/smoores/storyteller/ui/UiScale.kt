@@ -52,27 +52,20 @@ internal object UiScale {
     fun scaledContext(base: Context): Context {
         val scale = effective(base)
         if (scale == 1f) return base
-        val config = Configuration(base.resources.configuration)
-        config.densityDpi = (config.densityDpi * scale).roundToInt()
-        if (config.screenWidthDp > 0) {
-            config.screenWidthDp = (config.screenWidthDp / scale).roundToInt()
-        }
-        if (config.screenHeightDp > 0) {
-            config.screenHeightDp = (config.screenHeightDp / scale).roundToInt()
-        }
-        if (config.smallestScreenWidthDp > 0) {
-            config.smallestScreenWidthDp = (config.smallestScreenWidthDp / scale).roundToInt()
-        }
-        return base.createConfigurationContext(config)
+        val densityDpi = base.resources.configuration.densityDpi
+        return densityContext(base, (densityDpi * scale).roundToInt())
     }
 
     fun unscaledContext(context: Context): Context {
         val deviceDensity = context.applicationContext.resources.configuration.densityDpi
         if (context.resources.configuration.densityDpi == deviceDensity) return context
-        val config = Configuration(context.resources.configuration)
-        config.densityDpi = deviceDensity
-        return context.createConfigurationContext(config)
+        return densityContext(context, deviceDensity)
     }
+
+    private fun densityContext(context: Context, densityDpi: Int): Context =
+        context.createConfigurationContext(
+            Configuration().apply { this.densityDpi = densityDpi },
+        )
 
     private fun plausibleDpi(reported: Float, densityDpi: Float): Float =
         if (reported in 40f..1000f) reported else densityDpi

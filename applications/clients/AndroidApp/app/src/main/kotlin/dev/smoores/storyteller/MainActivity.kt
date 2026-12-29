@@ -99,6 +99,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        viewModel.appDidEnterBackground()
+        // Being recreated is not leaving the app. Swift can also handle this after
+        // the new activity's foreground events, which leaves the reader blank.
+        if (!isChangingConfigurations) viewModel.appDidEnterBackground()
     }
 }
