@@ -692,6 +692,8 @@ final class AndroidReaderSession {
                 highlights = await session.toggleCurrentPageBookmark()
             case "toggleFreeBrowse":
                 await session.toggleFreeBrowse()
+            case "disableFreeBrowse":
+                await session.disableFreeBrowse(complicationRemoved: true)
             case "returnToPlayhead":
                 await session.returnToPlayhead()
             case "togglePlayPause":

@@ -393,7 +393,7 @@ struct PlayerComplicationView: View {
                 }
             }
         )
-        .accessibilityLabel(browsing ? "Snap back to audio" : "Free browse")
+        .accessibilityLabel(browsing ? "Turn off free browse" : "Free browse")
     }
 
     #if os(iOS)

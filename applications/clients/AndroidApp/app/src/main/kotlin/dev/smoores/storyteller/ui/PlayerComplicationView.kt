@@ -782,7 +782,7 @@ private fun FreeBrowseLockButton(
     ) {
         Icon(
             Icons.Filled.Link,
-            contentDescription = if (browsing) "Snap back to audio" else "Free browse",
+            contentDescription = if (browsing) "Turn off free browse" else "Free browse",
             tint = if (browsing) accent else style.controlColor(contentColor),
             modifier = Modifier.size(style.controlGlyphSize),
         )

@@ -450,7 +450,7 @@ private fun ReaderShortcuts(
     var locked by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf(false) }
     ReaderEditors(
-        state = if (browsing) state.copy(playbackModes = state.playbackModes.copy(freeBrowseMode = "always")) else state,
+        state = state.copy(freeBrowseIndicatorActive = browsing),
         customizeCard = card,
         displaySettings = display,
         onPreview = { display = it },

@@ -35,10 +35,12 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import dev.smoores.storyteller.model.MiniPlayerSize
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
@@ -64,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -149,10 +152,6 @@ internal fun ReaderScreen(
     var displaySettings by remember(book.id, mode) { mutableStateOf(ReaderDisplaySettings()) }
     var settingsInitialized by remember(book.id, mode) { mutableStateOf(false) }
     var chromeVisible by remember(book.id, mode) { mutableStateOf(true) }
-    var snapbackDismissed by remember(book.id, mode) { mutableStateOf(false) }
-    LaunchedEffect(readerState?.isPlaying == true) {
-        if (readerState?.isPlaying == true) snapbackDismissed = false
-    }
     var lastToggleCount by remember(book.id, mode) { mutableIntStateOf(0) }
     var showToc by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
@@ -321,9 +320,22 @@ internal fun ReaderScreen(
         readerControl("updateReaderSettings", 0.0, updated.toUpdateJson())
     }
 
-    // "always" is only reachable through the freeBrowseLock complication.
+    val freeBrowse = PlayerComplication.FREE_BROWSE_LOCK
+    val hasFreeBrowseComplication = hasAudioNarration && (
+        freeBrowse in menuBarConfig.slots || freeBrowse in dockConfig.leadingSlots ||
+            freeBrowse in dockConfig.trailingSlots || freeBrowse in dockConfig.centerSlots ||
+            freeBrowse in miniConfig.contentRowSlots ||
+            (miniConfig.size != MiniPlayerSize.COMPACT && freeBrowse in miniConfig.scrubRowSlots) ||
+            (miniConfig.size == MiniPlayerSize.LARGE && freeBrowse in miniConfig.extraSlots)
+        )
+    LaunchedEffect(hasFreeBrowseComplication, readerState?.freeBrowseIndicatorActive) {
+        if (!hasFreeBrowseComplication && readerState?.freeBrowseIndicatorActive == true) {
+            readerControl("disableFreeBrowse", 0.0, "")
+        }
+    }
+
     fun toggleFreeBrowse() {
-        readerControl("toggleFreeBrowse", 0.0, "")
+        if (hasFreeBrowseComplication) readerControl("toggleFreeBrowse", 0.0, "")
     }
 
     val playerActions = PlayerActions(
@@ -453,22 +465,25 @@ internal fun ReaderScreen(
             )
         }
 
-        val hasFreeBrowseComplication = (menuBarConfig.slots + dockConfig.leadingSlots + dockConfig.trailingSlots +
-            dockConfig.centerSlots + miniConfig.contentRowSlots + miniConfig.scrubRowSlots + miniConfig.extraSlots)
-            .contains(PlayerComplication.FREE_BROWSE_LOCK)
-        if (chromeVisible && readerState?.canSnapBack == true && !hasFreeBrowseComplication && !snapbackDismissed) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = reservedBottomInset + 70.dp)
-                    .background(chromeBg, RoundedCornerShape(24.dp)),
+        if (hasFreeBrowseComplication && readerState?.canSnapBack == true) {
+            val onLeft = miniConfig.mirrored
+            IconButton(
+                onClick = { readerControl("returnToPlayhead", 0.0, "") },
+                modifier = Modifier
+                    .align(if (onLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+                    .size(width = 48.dp, height = 56.dp)
+                    .background(
+                        chromeBg.copy(alpha = 0.88f),
+                        if (onLeft) AbsoluteRoundedCornerShape(topRight = 28.dp, bottomRight = 28.dp)
+                        else AbsoluteRoundedCornerShape(topLeft = 28.dp, bottomLeft = 28.dp),
+                    ),
             ) {
-                TextButton(onClick = { readerControl("returnToPlayhead", 0.0, "") }) {
-                    Text("Snap back", color = chromeFg)
-                }
-                IconButton(onClick = { snapbackDismissed = true }) {
-                    Icon(Icons.Default.Close, contentDescription = "Dismiss snapback", tint = chromeFg)
-                }
+                Icon(
+                    Icons.Filled.Link,
+                    contentDescription = "Return to audio",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
 
@@ -845,7 +860,7 @@ internal fun ReaderEditors(
             alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
             hasAudioNarration = hasAudioNarration,
             isScrollingMode = displaySettings.scrollingMode,
-            freeBrowseMode = playbackModes.freeBrowseMode,
+            freeBrowseMode = if (state.freeBrowseIndicatorActive) "always" else "never",
             isOrientationLocked = isOrientationLocked,
             backgroundColor = chromeBg,
             foregroundColor = chromeFg,
@@ -876,7 +891,7 @@ internal fun ReaderEditors(
             alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
             hasAudioNarration = hasAudioNarration,
             isScrollingMode = displaySettings.scrollingMode,
-            freeBrowseMode = playbackModes.freeBrowseMode,
+            freeBrowseMode = if (state.freeBrowseIndicatorActive) "always" else "never",
             isOrientationLocked = isOrientationLocked,
             backgroundColor = chromeBg,
             foregroundColor = chromeFg,

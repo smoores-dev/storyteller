@@ -84,24 +84,10 @@ public final class ReadingSession {
     var isEnded = false
     var bookmarkToggleInFlight = false
     public var isBrowsing: Bool { navigation.browseLocation != nil }
-    public var isFreeBrowsing: Bool { navigation.freeBrowseExplicit || navigation.freeBrowseFromScroll }
-    public var freeBrowseIndicatorActive: Bool {
-        isFreeBrowsing || canSnapBack(in: navigation.settledSnapshot)
-    }
-    public var canSnapBack: Bool { canSnapBack(in: navigation.snapshot) }
-
-    private func canSnapBack(in snapshot: ReaderSnapshot?) -> Bool {
-        let target = isAudioPlaying ? playback.accepted : navigation.lastPlayedLocator
-        guard let saved = target, isFreeBrowsing || saved != playback.accepted,
-            let snapshot, snapshot.ready, !snapshot.navigationBlocked,
-            let visibleSection = snapshot.location?.sectionIndex,
-            let savedSection = findSectionIndex(for: saved.href, in: bookStructure)
-        else { return false }
-        if savedSection != visibleSection { return true }
-        guard let fragment = saved.locations?.fragments?.first,
-            let visibleIDs = snapshot.visibleIDs
-        else { return false }
-        return !visibleIDs.contains(fragment)
+    public var isFreeBrowsing: Bool { navigation.freeBrowseExplicit }
+    public var freeBrowseIndicatorActive: Bool { isFreeBrowsing }
+    public var canSnapBack: Bool {
+        isFreeBrowsing && navigation.settledSnapshot?.playhead?.visible == false
     }
     public var offeredProgress: IncomingServerPosition? { playback.offered }
     public internal(set) var lastSyncResult: ReadingSyncResult = .deferred("Not prepared")
@@ -227,7 +213,6 @@ public final class ReadingSession {
                 self.navigation.revision &+= 1
                 self.navigation.pending = nil
                 self.navigation.followTimer?.cancel()
-                self.navigation.freeBrowseCooldown?.cancel()
             }
             self.navigation.snapshot = state
             self.scheduleReconciliation(reason: "reader event")
@@ -347,7 +332,6 @@ public final class ReadingSession {
         }
         isEnded = true
         printChapterTask?.cancel()
-        navigation.freeBrowseCooldown?.cancel()
         navigation.revision &+= 1
         let task = Task { @StorytellerUIActor in
             nativeLoadingTask?.cancel()

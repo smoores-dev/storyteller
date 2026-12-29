@@ -33,7 +33,8 @@ final class ReadingNavigation {
             }
             if let snapshot, snapshot.ready, !snapshot.navigationBlocked,
                 snapshot.gesture?.active != true, snapshot.location?.sectionIndex != nil,
-                snapshot.visibleIDs != nil
+                // Only requested snapshots measure the local audio playhead.
+                snapshot.playhead?.visible != nil
             {
                 settledSnapshot = snapshot
             }
@@ -45,9 +46,7 @@ final class ReadingNavigation {
     var pending: ReaderOperation?
     var browseLocation: BookLocator?
     var freeBrowseExplicit = false
-    var freeBrowseFromScroll = false
-    var freeBrowseCooldown: Task<Void, Never>?
-    var lastPlayedLocator: BookLocator?
+    var returnToPlayheadRequested = false
     var confirmed: (documentID: String, target: ReaderTarget)?
     var audioOperation: UInt64?
     var revision: UInt64 = 0

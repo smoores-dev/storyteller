@@ -58,7 +58,6 @@ public struct EbookPlayerView: View {
     @State private var viewModel: EbookPlayerViewModel
     @State private var isComicScrubberVisible = false
     @State private var sessionStart = Date()
-    @State private var snapbackDismissed = false
     @AppStorage("ReaderThemeMode") private var readerThemeMode = "device"
     @AppStorage("ReaderKeepAwake") private var readerKeepAwake = true
 
@@ -69,7 +68,9 @@ public struct EbookPlayerView: View {
             settings.dockCenterSlots,
         ]
         #if os(iOS)
-        rows.append(contentsOf: [settings.miniPlayerContentRowSlots, settings.miniPlayerScrubRowSlots, settings.miniPlayerExtraSlots])
+        rows.append(settings.miniPlayerContentRowSlots)
+        if settings.miniPlayerSize != .compact { rows.append(settings.miniPlayerScrubRowSlots) }
+        if settings.miniPlayerSize == .large { rows.append(settings.miniPlayerExtraSlots) }
         #endif
         return rows.contains { $0.contains(.freeBrowseLock) }
     }
@@ -116,14 +117,9 @@ public struct EbookPlayerView: View {
             ScreenWakeLock.shared.set(value, reason: .bookOpen)
             ScreenWakeLock.shared.set(value && (viewModel.session?.audioState?.isPlaying ?? false), reason: .playback)
         }
-        #if os(macOS)
-        .overlay(alignment: .bottomTrailing) {
-            if viewModel.session?.canSnapBack == true, !hasFreeBrowseComplication,
-                !snapbackDismissed {
-                snapbackControls.padding(16)
-            }
+        .task(id: !hasFreeBrowseComplication && viewModel.session?.isFreeBrowsing == true) {
+            if !hasFreeBrowseComplication { await viewModel.session?.disableFreeBrowse(complicationRemoved: true) }
         }
-        #endif
     }
 
     public var body: some View {
@@ -296,7 +292,6 @@ public struct EbookPlayerView: View {
         }
         .onChange(of: isAudioPlaying) { _, playing in
             if playing {
-                snapbackDismissed = false
                 viewModel.dismissTimelineBreadcrumbs()
             }
         }
@@ -427,8 +422,7 @@ public struct EbookPlayerView: View {
                 ),
             )
         }
-        .onChange(of: bookData) { oldData, newData in
-            if oldData?.metadata.id != newData?.metadata.id { snapbackDismissed = false }
+        .onChange(of: bookData) { _, newData in
             switchBook(to: newData)
         }
         .task(id: viewModel.session?.originalEbookURL) {
@@ -899,14 +893,6 @@ public struct EbookPlayerView: View {
                 ReaderPlaybackContent { playbackProgressBar }
             }
 
-            if viewModel.hasAudioNarration,
-                viewModel.session?.canSnapBack == true, !hasFreeBrowseComplication,
-                !snapbackDismissed, viewModel.isMenuBarVisible
-            {
-                returnToPlayheadButton
-                    .transition(.opacity)
-            }
-
             if viewModel.timelineBackLocator != nil || viewModel.timelineForwardLocator != nil {
                 timelineBreadcrumbPills
                     .transition(.opacity)
@@ -937,6 +923,34 @@ public struct EbookPlayerView: View {
                     .transition(.opacity)
             }
             #endif
+        }
+        .overlay {
+            if hasFreeBrowseComplication, let session = viewModel.session, session.canSnapBack {
+                #if os(iOS)
+                let onLeft = viewModel.settingsVM.miniPlayerMirrored
+                #else
+                let onLeft = false
+                #endif
+                Button {
+                    Task { await viewModel.session?.returnToPlayhead() }
+                } label: {
+                    Image(systemName: "link")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 56)
+                        .background(.regularMaterial, in: UnevenRoundedRectangle(
+                            topLeadingRadius: onLeft ? 0 : 28,
+                            bottomLeadingRadius: onLeft ? 0 : 28,
+                            bottomTrailingRadius: onLeft ? 28 : 0,
+                            topTrailingRadius: onLeft ? 28 : 0
+                        ))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Return to audio")
+                .frame(maxWidth: .infinity, alignment: onLeft ? .leading : .trailing)
+                .environment(\.layoutDirection, .leftToRight)
+            }
         }
     }
 
@@ -1003,39 +1017,6 @@ public struct EbookPlayerView: View {
         .background(.regularMaterial, in: Capsule())
         .frame(maxWidth: 240, alignment: .leading)
     }
-
-    private var snapbackControls: some View {
-        HStack(spacing: 0) {
-            Button {
-                Task { await viewModel.session?.returnToPlayhead() }
-            } label: {
-                Label("Snap back", systemImage: "link")
-                    .font(.footnote.weight(.medium))
-                    .padding(.horizontal, 12)
-                    .frame(height: 44)
-            }
-            Button { snapbackDismissed = true } label: {
-                Image(systemName: "xmark")
-                    .font(.footnote)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Dismiss snapback")
-        }
-        .buttonStyle(.plain)
-        .background(.regularMaterial, in: Capsule())
-    }
-
-    #if os(iOS)
-    private var returnToPlayheadButton: some View {
-        HStack {
-            Spacer()
-            snapbackControls.padding(.trailing, 16)
-        }
-        .padding(.bottom, webViewBottomInset + 70)
-    }
-
-    #endif
 
     @ViewBuilder
     private var readingTimelineSheet: some View {
@@ -1209,6 +1190,7 @@ public struct EbookPlayerView: View {
                 settings.save()
             },
             onToggleFreeBrowse: {
+                guard hasFreeBrowseComplication else { return }
                 Task { await viewModel.session?.toggleFreeBrowse() }
             },
             onToggleOrientationLock: {

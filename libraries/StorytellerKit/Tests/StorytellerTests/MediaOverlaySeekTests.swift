@@ -49,8 +49,9 @@ struct SessionReadingAuthorityTests {
 
     @Test(arguments: [false, true])
     func freeBrowsePageTurnDoesNotSeekToTheFirstWholeSentence(playing: Bool) async throws {
-        let h = try await ProtocolTestSession.make(audio: true, freeBrowse: "always")
+        let h = try await ProtocolTestSession.make(audio: true)
         if playing { try await h.engine.play() }
+        await h.session.toggleFreeBrowse()
         h.view.playheadVisible = false
         h.view.visibleIDs = ["s1"]
         h.view.fullyVisibleIDs = ["s1"]
@@ -65,8 +66,9 @@ struct SessionReadingAuthorityTests {
         await h.close()
     }
 
-    @Test func pausedBrowseRejoinsAudioAfterNativePlayAndDocumentReplacement() async throws {
-        let h = try await ProtocolTestSession.make(audio: true, freeBrowse: "paused")
+    @Test func pausedBrowseSurvivesNativePlayAndDocumentReplacement() async throws {
+        let h = try await ProtocolTestSession.make(audio: true)
+        await h.session.toggleFreeBrowse()
         var browse = h.view.location
         browse.sectionIndex = 1
         browse.href = "chapter-1.xhtml"
@@ -77,27 +79,13 @@ struct SessionReadingAuthorityTests {
         #expect(await h.progress.writes.isEmpty)
         await h.session.handleSceneEnteredBackground()
         try await h.session.play()
-        #expect(!h.session.isBrowsing)
-        let replacement = ProtocolTestView()
-        let bridge = ReaderBridge(js: replacement)
-        h.session.attachBridge(bridge)
-        await h.session.handleSceneBecameActive()
-        #expect(replacement.commands.contains { $0.kind == "anchor" && $0.textId == "s0" })
-        await h.close()
-    }
-    @Test func alwaysBrowseSurvivesPlayAndReplacement() async throws {
-        let h = try await ProtocolTestSession.make(audio: true, freeBrowse: "always")
-        var browse = h.view.location
-        browse.cfi = "independent"
-        h.view.userGesture(at: browse)
-        _ = await h.session.ensureSynced()
-        try await h.session.play()
         #expect(h.session.isBrowsing)
         let replacement = ProtocolTestView()
         let bridge = ReaderBridge(js: replacement)
         h.session.attachBridge(bridge)
-        _ = await h.session.ensureSynced()
-        #expect(replacement.commands.contains { $0.kind == "cfi" && $0.value == "independent" })
+        await h.session.handleSceneBecameActive()
+        #expect(replacement.commands.contains { $0.kind == "cfi" && $0.value == "browse" })
+        #expect(await h.engine.getBackgroundSyncData()?.fragment == "s0")
         await h.close()
     }
     @Test func userScrollKeepsVisibleAudioButSeeksWhenItLeavesTheViewport() async throws {
@@ -178,6 +166,37 @@ struct SessionReadingAuthorityTests {
         #expect(await h.session.ensureSynced() == .synced)
         await h.close()
     }
+    @Test func relinkUsesResolvedAudioAfterPercentageOnlyRestore() async throws {
+        let h = try await ProtocolTestSession.make(audio: true)
+        let remote = BookLocator(
+            href: "chapter-0.xhtml", type: "application/xhtml+xml", title: nil,
+            locations: .init(
+                fragments: nil, progression: nil, position: nil, totalProgression: 0.6,
+                cssSelector: nil, partialCfi: nil, domRange: nil,
+            ),
+            text: nil,
+        )
+        await h.session.applyIncomingPosition(
+            IncomingServerPosition(locator: remote, timestamp: 100), accepted: true
+        )
+        _ = await h.session.ensureSynced()
+        #expect(await h.engine.getBackgroundSyncData()?.fragment == "s1")
+        await h.session.toggleFreeBrowse()
+        #expect(!h.session.canSnapBack)
+        h.view.playheadVisible = false
+        h.view.visibleIDs = ["s0"]
+        h.view.fullyVisibleIDs = ["s0"]
+        h.session.turnPageLeft()
+        _ = await h.session.ensureSynced()
+        #expect(h.session.canSnapBack)
+        await h.session.returnToPlayhead()
+        #expect(h.view.commands.last?.textId == "s1")
+        #expect(h.session.playback.accepted == remote)
+        #expect(h.session.playback.acceptedAt == 100)
+        #expect(await h.progress.writes.isEmpty)
+        await h.close()
+    }
+
     @Test func acceptedRemotePositionKeepsItsTimestampWhenTheViewReturns() async throws {
         let h = try await ProtocolTestSession.make(audio: true)
         h.session.readerUnavailable()
@@ -447,6 +466,22 @@ struct SessionReadingAuthorityTests {
         #expect(await h.factory.player.playing)
         #expect(h.session.navigation.peer == nil)
         #expect(h.session.playback.accepted?.locations?.fragments == ["s1"])
+        await h.close()
+    }
+
+    @Test func relinkDismissesPeerPreviewBeforePlayback() async throws {
+        let h = try await ProtocolTestSession.make(audio: true)
+        await h.session.receivePeerPosition(peerPacket(for: h.session))
+        h.view.visibleIDs = ["s1"]
+        h.view.playheadVisible = false
+        await h.session.toggleFreeBrowse()
+        _ = await h.session.ensureSynced()
+        #expect(h.session.canSnapBack)
+        await h.session.returnToPlayhead()
+        #expect(h.view.commands.last?.textId == "s0")
+        #expect(await h.progress.writes.isEmpty)
+        try await h.session.play()
+        #expect(await h.engine.getBackgroundSyncData()?.fragment == "s0")
         await h.close()
     }
 
