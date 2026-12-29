@@ -46,47 +46,54 @@ internal enum class LibraryCategoryKind(val label: String) {
     Ratings("User Ratings");
 
     val icon: ImageVector
-        get() = when (this) {
-            Series -> Icons.AutoMirrored.Filled.MenuBook
-            Authors -> Icons.Filled.People
-            Narrators -> Icons.Filled.Mic
-            Tags -> Icons.Filled.Tag
-            Collections, Shelves -> Icons.Filled.CollectionsBookmark
-            Years -> Icons.Filled.CalendarMonth
-            Ratings -> Icons.Filled.Star
+        get() =
+            when (this) {
+                Series -> Icons.AutoMirrored.Filled.MenuBook
+                Authors -> Icons.Filled.People
+                Narrators -> Icons.Filled.Mic
+                Tags -> Icons.Filled.Tag
+                Collections,
+                Shelves -> Icons.Filled.CollectionsBookmark
+                Years -> Icons.Filled.CalendarMonth
+                Ratings -> Icons.Filled.Star
+            }
+
+    fun groupValues(book: Book): List<String> =
+        when (this) {
+            Series -> book.series.map { it.name }
+            Authors -> book.authorNames
+            Narrators -> book.narrators.ifEmpty { listOf(UNKNOWN_NARRATOR) }
+            Tags -> book.tags
+            Collections -> book.collections
+            Shelves -> emptyList()
+            Years -> listOf(book.publicationYear.ifEmpty { UNKNOWN_VALUE })
+            Ratings -> listOf(ratingFilterLabel(book.ratingFilterValue()))
         }
 
-    fun groupValues(book: Book): List<String> = when (this) {
-        Series -> book.series.map { it.name }
-        Authors -> book.authorNames
-        Narrators -> book.narrators.ifEmpty { listOf(UNKNOWN_NARRATOR) }
-        Tags -> book.tags
-        Collections -> book.collections
-        Shelves -> emptyList()
-        Years -> listOf(book.publicationYear.ifEmpty { UNKNOWN_VALUE })
-        Ratings -> listOf(ratingFilterLabel(book.ratingFilterValue()))
-    }
-
-    fun sortedGroupNames(names: Set<String>): List<String> = when (this) {
-        Years -> names.sortedWith(
-            compareByDescending<String> { it != UNKNOWN_VALUE }.thenByDescending { it },
-        )
-        Ratings -> names.sortedWith(
-            compareByDescending { name ->
-                name.substringBefore(" ").toIntOrNull() ?: -1
-            },
-        )
-        else -> names.sortedWith(String.CASE_INSENSITIVE_ORDER)
-    }
+    fun sortedGroupNames(names: Set<String>): List<String> =
+        when (this) {
+            Years ->
+                names.sortedWith(
+                    compareByDescending<String> { it != UNKNOWN_VALUE }.thenByDescending { it }
+                )
+            Ratings ->
+                names.sortedWith(
+                    compareByDescending { name ->
+                        name.substringBefore(" ").toIntOrNull() ?: -1
+                    }
+                )
+            else -> names.sortedWith(String.CASE_INSENSITIVE_ORDER)
+        }
 
     fun booksIn(group: String, books: List<Book>): List<Book> {
         val matching = books.filter { group in groupValues(it) }
         return if (this == Series) {
             matching.sortedWith(
                 compareBy<Book> {
-                    it.series.firstOrNull { entry -> entry.name == group }?.position
-                        ?: Double.MAX_VALUE
-                }.thenBy { book -> book.sortTitle.lowercase() },
+                        it.series.firstOrNull { entry -> entry.name == group }?.position
+                            ?: Double.MAX_VALUE
+                    }
+                    .thenBy { book -> book.sortTitle.lowercase() }
             )
         } else {
             matching.sortedBy { it.sortTitle.lowercase() }
@@ -118,9 +125,10 @@ internal fun CategoryBrowserScreen(
         return
     }
     if (group != null) {
-        val groupBooks = remember(books, kind, group, libraryGroups) {
-            libraryGroups?.get(group)?.books ?: kind.booksIn(group, books)
-        }
+        val groupBooks =
+            remember(books, kind, group, libraryGroups) {
+                libraryGroups?.get(group)?.books ?: kind.booksIn(group, books)
+            }
         if (groupBooks.isEmpty()) {
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No books here yet.")
@@ -140,18 +148,20 @@ internal fun CategoryBrowserScreen(
         return
     }
 
-    val groups = remember(books, kind, libraryGroups) {
-        if (libraryGroups != null) return@remember libraryGroups.map { (id, group) ->
-            CategoryGroup(group.name, group.books.size, id)
-        }
-        val counts = mutableMapOf<String, Int>()
-        books.forEach { book ->
-            kind.groupValues(book).toSet().forEach { name ->
-                counts[name] = (counts[name] ?: 0) + 1
+    val groups =
+        remember(books, kind, libraryGroups) {
+            if (libraryGroups != null)
+                return@remember libraryGroups.map { (id, group) ->
+                    CategoryGroup(group.name, group.books.size, id)
+                }
+            val counts = mutableMapOf<String, Int>()
+            books.forEach { book ->
+                kind.groupValues(book).toSet().forEach { name ->
+                    counts[name] = (counts[name] ?: 0) + 1
+                }
             }
+            kind.sortedGroupNames(counts.keys).map { CategoryGroup(it, counts.getValue(it)) }
         }
-        kind.sortedGroupNames(counts.keys).map { CategoryGroup(it, counts.getValue(it)) }
-    }
 
     if (groups.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -172,10 +182,10 @@ internal fun CategoryBrowserScreen(
         items(groups, key = CategoryGroup::id) { entry ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { selectGroup(entry.id) }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .clickable { selectGroup(entry.id) }
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Icon(
                     kind.icon,

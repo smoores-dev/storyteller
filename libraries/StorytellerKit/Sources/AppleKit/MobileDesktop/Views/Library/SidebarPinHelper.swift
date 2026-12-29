@@ -12,9 +12,10 @@ enum HomeSectionConfigHelper {
     static let groupIDs = ["collections", "shelves"]
     static let builtInIds = Set(HomeSectionKind.allCases.map(\.rawValue) + groupIDs)
 
-    static let defaultConfig = HomeSectionKind.allCases.map {
-        HomeSectionConfigItem(id: $0.rawValue, visible: true)
-    } + groupIDs.map { HomeSectionConfigItem(id: $0, visible: true) }
+    static let defaultConfig =
+        HomeSectionKind.allCases.map {
+            HomeSectionConfigItem(id: $0.rawValue, visible: true)
+        } + groupIDs.map { HomeSectionConfigItem(id: $0, visible: true) }
 
     static var config: [HomeSectionConfigItem] {
         guard let json = UserDefaults.standard.string(forKey: key),
@@ -24,7 +25,8 @@ enum HomeSectionConfigHelper {
         else {
             return defaultConfig
         }
-        return items + groupIDs.filter { id in !items.contains { $0.id == id } }
+        return items
+            + groupIDs.filter { id in !items.contains { $0.id == id } }
             .map { HomeSectionConfigItem(id: $0, visible: true) }
     }
 
@@ -53,10 +55,9 @@ enum HomeSectionConfigHelper {
         current.removeAll { staleIds.contains($0.id) }
         for pinId in newIds {
             let visible = current.contains { item in
-                item.visible && (
-                    (item.id == "collections" && pinId.hasPrefix("pin.serverCollection:"))
-                    || (item.id == "shelves" && pinId.hasPrefix("pin.staticShelf:"))
-                )
+                item.visible
+                    && ((item.id == "collections" && pinId.hasPrefix("pin.serverCollection:"))
+                        || (item.id == "shelves" && pinId.hasPrefix("pin.staticShelf:")))
             }
             current.append(HomeSectionConfigItem(id: pinId, visible: visible))
         }
@@ -105,7 +106,9 @@ enum HomeSectionConfigHelper {
     }
 
     private static func pinSystemImage(for id: String) -> String? {
-        if SidebarPinHelper.staticShelfPin(id) != nil || id.hasPrefix("pin.serverCollection:") { return "rectangle.stack" }
+        if SidebarPinHelper.staticShelfPin(id) != nil || id.hasPrefix("pin.serverCollection:") {
+            return "rectangle.stack"
+        }
         if id.hasPrefix("pin.sidebar:") {
             let stableId = String(id.dropFirst("pin.sidebar:".count))
             return SidebarConfigHelper.defaultItemLookup[stableId]?.systemImage

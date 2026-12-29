@@ -7,9 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,11 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Replay
@@ -46,21 +42,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -121,10 +117,12 @@ internal fun AudiobookPlayerScreen(
     },
 ) {
     var artwork by remember(player) { mutableStateOf(player.mediaMetadata.artworkData) }
-    val fullPlayer by produceState(FullPlayerCustomization(), book.id) {
-        value = runCatching { loadFullPlayerCustomization() }
-            .getOrDefault(FullPlayerCustomization())
-    }
+    val fullPlayer by
+        produceState(FullPlayerCustomization(), book.id) {
+            value =
+                runCatching { loadFullPlayerCustomization() }
+                    .getOrDefault(FullPlayerCustomization())
+        }
     var scrubbedProgress by remember(book.id) { mutableStateOf<Double?>(null) }
     var pendingSeekProgress by remember(book.id) { mutableStateOf<Double?>(null) }
     var showSpeed by remember { mutableStateOf(false) }
@@ -133,11 +131,12 @@ internal fun AudiobookPlayerScreen(
     var showSleepTimer by remember { mutableStateOf(false) }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-                artwork = mediaMetadata.artworkData
+        val listener =
+            object : Player.Listener {
+                override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                    artwork = mediaMetadata.artworkData
+                }
             }
-        }
         player.addListener(listener)
         artwork = player.mediaMetadata.artworkData
         onDispose { player.removeListener(listener) }
@@ -145,9 +144,7 @@ internal fun AudiobookPlayerScreen(
 
     LaunchedEffect(state, pendingSeekProgress) {
         val pending = pendingSeekProgress ?: return@LaunchedEffect
-        if (state == null ||
-            abs(state.chapterElapsed - pending * state.chapterDuration) < 3.0
-        ) {
+        if (state == null || abs(state.chapterElapsed - pending * state.chapterDuration) < 3.0) {
             pendingSeekProgress = null
         }
     }
@@ -163,13 +160,15 @@ internal fun AudiobookPlayerScreen(
             onDismissRequest = declineServerPosition,
             title = { Text("Server Has Newer Position") },
             text = {
-                val location = listOfNotNull(
-                    position.title,
-                    position.totalProgression?.let { "${(it * 100).roundToInt()}%" },
-                ).joinToString(", ")
+                val location =
+                    listOfNotNull(
+                            position.title,
+                            position.totalProgression?.let { "${(it * 100).roundToInt()}%" },
+                        )
+                        .joinToString(", ")
                 Text(
                     "Another device has synced a more recent reading position" +
-                        if (location.isBlank()) "." else " ($location).",
+                        if (location.isBlank()) "." else " ($location)."
                 )
             },
             confirmButton = {
@@ -227,9 +226,10 @@ internal fun AudiobookPlayerScreen(
     }
 
     val darkTheme = LocalAppDark.current
-    val coverBitmap = remember(artwork) {
-        artwork?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-    }
+    val coverBitmap =
+        remember(artwork) {
+            artwork?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
     val palette = rememberCoverBackgroundPalette(coverBitmap, darkTheme, book = book, audio = true)
 
     Box(
@@ -237,8 +237,7 @@ internal fun AudiobookPlayerScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
-            Modifier
-                .widthIn(max = 600.dp)
+            Modifier.widthIn(max = 600.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
@@ -249,10 +248,7 @@ internal fun AudiobookPlayerScreen(
                 coverRevision = coverRevision,
                 cover = cover,
                 cachedCover = cachedCover,
-                modifier = Modifier
-                    .widthIn(max = 400.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
+                modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
             )
             Spacer(Modifier.height(20.dp))
             Text(
@@ -291,18 +287,19 @@ internal fun AudiobookPlayerScreen(
                     palette = palette,
                     sleepLabel = sleepTimerLabel(state),
                     sleepActive = state.sleepTimerMode != null,
-                    callbacks = FullPlayerControlCallbacks(
-                        onSpeed = { showSpeed = true },
-                        onChapters = { showChapters = true },
-                        onVolume = { showVolume = true },
-                        onSleepTimer = {
-                            if (state.sleepTimerMode == null) {
-                                showSleepTimer = true
-                            } else {
-                                cancelSleepTimer()
-                            }
-                        },
-                    ),
+                    callbacks =
+                        FullPlayerControlCallbacks(
+                            onSpeed = { showSpeed = true },
+                            onChapters = { showChapters = true },
+                            onVolume = { showVolume = true },
+                            onSleepTimer = {
+                                if (state.sleepTimerMode == null) {
+                                    showSleepTimer = true
+                                } else {
+                                    cancelSleepTimer()
+                                }
+                            },
+                        ),
                     modifier = Modifier.padding(top = 24.dp),
                 )
             }
@@ -317,21 +314,19 @@ private fun audiobookDisplayModel(
     val playbackRate = state.playbackRate.coerceAtLeast(0.01)
     return PlayerDisplayModel(
         bookTitle = state.title,
-        chapterTitle = state.currentChapterIndex
-            ?.let { state.chapters.getOrNull(it)?.title },
+        chapterTitle = state.currentChapterIndex?.let { state.chapters.getOrNull(it)?.title },
         isPlaying = state.isPlaying,
         playbackRate = state.playbackRate,
         volume = state.volume,
         chapterProgress = state.chapterProgress.coerceIn(0.0, 1.0),
         chapterElapsedSeconds = elapsedOverride ?: state.chapterElapsed,
         chapterTotalSeconds = state.chapterDuration,
-        bookTimeRemaining = (state.duration - state.currentTime).coerceAtLeast(0.0) /
-            playbackRate,
+        bookTimeRemaining = (state.duration - state.currentTime).coerceAtLeast(0.0) / playbackRate,
         bookFraction = state.bookProgress,
         chapterIndex = state.currentChapterIndex,
         chapterCount = state.chapters.size,
-        sleepTimerRemaining = state.sleepTimerRemaining
-            ?.takeIf { state.sleepTimerMode == "duration" },
+        sleepTimerRemaining =
+            state.sleepTimerRemaining?.takeIf { state.sleepTimerMode == "duration" },
         sleepTimerEndOfChapter = state.sleepTimerMode == "endOfChapter",
         hasAudioNarration = true,
     )
@@ -366,18 +361,20 @@ private fun PlayerControls(
         onValueChange = { updateScrubbedProgress(it.toDouble()) },
         onValueChangeFinished = finishScrubbing,
         valueRange = 0f..1f,
-        colors = SliderDefaults.colors(
-            thumbColor = palette.controlTint,
-            activeTrackColor = palette.controlTint,
-            inactiveTrackColor = palette.controlTint.copy(alpha = 0.3f),
-        ),
+        colors =
+            SliderDefaults.colors(
+                thumbColor = palette.controlTint,
+                activeTrackColor = palette.controlTint,
+                inactiveTrackColor = palette.controlTint.copy(alpha = 0.3f),
+            ),
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )
-    val displayedElapsed = if (scrubbedProgress == null) {
-        state.chapterElapsed
-    } else {
-        state.chapterDuration * scrubbedProgress
-    }
+    val displayedElapsed =
+        if (scrubbedProgress == null) {
+            state.chapterElapsed
+        } else {
+            state.chapterDuration * scrubbedProgress
+        }
     val playbackRate = state.playbackRate.coerceAtLeast(0.01)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
@@ -417,7 +414,9 @@ private fun PlayerControls(
             onClick = skipBackward,
         )
         TransportButton(
-            icon = if (state.isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline,
+            icon =
+                if (state.isPlaying) Icons.Outlined.PauseCircleOutline
+                else Icons.Outlined.PlayCircleOutline,
             contentDescription = if (state.isPlaying) "Pause" else "Play",
             size = 72.dp,
             iconSize = 42.dp,
@@ -465,9 +464,8 @@ internal fun SecondaryControl(
 ) {
     val accent = palette.controlTint
     Column(
-        modifier = modifier
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 6.dp),
+        modifier =
+            modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -482,14 +480,15 @@ internal fun SecondaryControl(
         }
         Text(
             label,
-            style = if (compactLabel) {
-                MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                )
-            } else {
-                MaterialTheme.typography.bodySmall
-            },
+            style =
+                if (compactLabel) {
+                    MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                    )
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
             color = palette.controlTintSecondary,
             textAlign = TextAlign.Center,
             maxLines = if (compactLabel) compactLabelLines else Int.MAX_VALUE,
@@ -572,17 +571,18 @@ internal fun PlaybackSpeedDialog(
                             OutlinedTextField(
                                 value = editText,
                                 onValueChange = { editText = it },
-                                modifier = Modifier
-                                    .widthIn(max = 96.dp)
-                                    .focusRequester(focusRequester),
-                                textStyle = MaterialTheme.typography.headlineSmall.copy(
-                                    textAlign = TextAlign.Center,
-                                ),
+                                modifier =
+                                    Modifier.widthIn(max = 96.dp).focusRequester(focusRequester),
+                                textStyle =
+                                    MaterialTheme.typography.headlineSmall.copy(
+                                        textAlign = TextAlign.Center
+                                    ),
                                 singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    keyboardType = KeyboardType.Decimal,
-                                    imeAction = ImeAction.Done,
-                                ),
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        keyboardType = KeyboardType.Decimal,
+                                        imeAction = ImeAction.Done,
+                                    ),
                                 keyboardActions = KeyboardActions(onDone = { commitEdit() }),
                             )
                             LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -623,26 +623,30 @@ internal fun PlaybackSpeedDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val chosen = if (editing) {
-                        editText.toDoubleOrNull()?.let(::snapPlaybackRate) ?: rate
-                    } else {
-                        rate
-                    }
+                    val chosen =
+                        if (editing) {
+                            editText.toDoubleOrNull()?.let(::snapPlaybackRate) ?: rate
+                        } else {
+                            rate
+                        }
                     select(chosen)
-                },
-            ) { Text("Done") }
+                }
+            ) {
+                Text("Done")
+            }
         },
         dismissButton = {
             Row {
                 if (!editing) {
                     TextButton(
                         onClick = {
-                            editText = String.format(Locale.US, "%.2f", rate)
-                                .trimEnd('0')
-                                .trimEnd('.')
+                            editText =
+                                String.format(Locale.US, "%.2f", rate).trimEnd('0').trimEnd('.')
                             editing = true
-                        },
-                    ) { Text("Custom") }
+                        }
+                    ) {
+                        Text("Custom")
+                    }
                 }
                 TextButton(onClick = dismiss) { Text("Cancel") }
             }
@@ -667,7 +671,10 @@ internal fun VolumeDialog(
         title = { Text("Volume") },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${(volume * 100).roundToInt()}%", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "${(volume * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
                 Slider(
                     value = volume.toFloat(),
                     onValueChange = { volume = it.toDouble() },
@@ -688,9 +695,8 @@ private fun ChaptersDialog(
     select: (String) -> Unit,
 ) {
     val currentChapterIndex = chapters.indexOfFirst { it.id == currentChapterID }
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = currentChapterIndex.coerceAtLeast(0),
-    )
+    val listState =
+        rememberLazyListState(initialFirstVisibleItemIndex = currentChapterIndex.coerceAtLeast(0))
     LaunchedEffect(currentChapterIndex) {
         if (currentChapterIndex >= 0) {
             listState.scrollToItem(currentChapterIndex)
@@ -721,11 +727,12 @@ private fun ChaptersDialog(
                             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                                 Text(
                                     chapter.title,
-                                    fontWeight = if (chapter.id == currentChapterID) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Normal
-                                    },
+                                    fontWeight =
+                                        if (chapter.id == currentChapterID) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
                                 )
                                 Text(
                                     formatPlaybackTime(chapter.duration),
@@ -751,12 +758,13 @@ internal fun SleepTimerDialog(
     selectDuration: (Double) -> Unit,
     selectEndOfChapter: () -> Unit,
 ) {
-    val options = listOf(
-        "10 minutes" to 10 * 60.0,
-        "15 minutes" to 15 * 60.0,
-        "30 minutes" to 30 * 60.0,
-        "1 hour" to 60 * 60.0,
-    )
+    val options =
+        listOf(
+            "10 minutes" to 10 * 60.0,
+            "15 minutes" to 15 * 60.0,
+            "30 minutes" to 30 * 60.0,
+            "1 hour" to 60 * 60.0,
+        )
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Sleep Timer") },
@@ -784,17 +792,19 @@ internal fun SleepTimerDialog(
     )
 }
 
-private fun sleepTimerLabel(state: AudiobookPlayerState): String = when (state.sleepTimerMode) {
-    "endOfChapter" -> "End Ch."
-    "duration" -> state.sleepTimerRemaining?.let(::formatPlaybackTime) ?: "Sleep"
-    else -> "Sleep"
-}
+private fun sleepTimerLabel(state: AudiobookPlayerState): String =
+    when (state.sleepTimerMode) {
+        "endOfChapter" -> "End Ch."
+        "duration" -> state.sleepTimerRemaining?.let(::formatPlaybackTime) ?: "Sleep"
+        else -> "Sleep"
+    }
 
-internal fun volumeIcon(volume: Double): ImageVector = when {
-    volume <= 0 -> Icons.AutoMirrored.Filled.VolumeOff
-    volume < 0.5 -> Icons.AutoMirrored.Filled.VolumeDown
-    else -> Icons.AutoMirrored.Filled.VolumeUp
-}
+internal fun volumeIcon(volume: Double): ImageVector =
+    when {
+        volume <= 0 -> Icons.AutoMirrored.Filled.VolumeOff
+        volume < 0.5 -> Icons.AutoMirrored.Filled.VolumeDown
+        else -> Icons.AutoMirrored.Filled.VolumeUp
+    }
 
 internal fun formatPlaybackRate(rate: Double): String =
     if (rate == rate.roundToInt().toDouble()) {

@@ -143,10 +143,14 @@ struct ThemeEditorView: View {
                 .padding()
             }
         }
-        .alert("Discard changes to \(theme.name)?", isPresented: Binding(
-            get: { pendingTheme != nil },
-            set: { if !$0 { pendingTheme = nil } },
-        ), presenting: pendingTheme) { next in
+        .alert(
+            "Discard changes to \(theme.name)?",
+            isPresented: Binding(
+                get: { pendingTheme != nil },
+                set: { if !$0 { pendingTheme = nil } },
+            ),
+            presenting: pendingTheme,
+        ) { next in
             Button("Discard and Switch", role: .destructive) { switchTheme(to: next) }
             Button("Cancel", role: .cancel) {}
         }
@@ -383,25 +387,25 @@ struct ThemeEditorView: View {
     private static let cssExamples: [(title: String, css: String)] = [
         (
             "Paragraph indents",
-            "p {\n    text-indent: 1.5em !important;\n}"
+            "p {\n    text-indent: 1.5em !important;\n}",
         ),
         (
             "Space between paragraphs",
-            "p {\n    margin-bottom: 0.75em !important;\n}"
+            "p {\n    margin-bottom: 0.75em !important;\n}",
         ),
         (
             "Uppercase headings",
             "h1, h2, h3 {\n    text-transform: uppercase !important;\n"
-                + "    letter-spacing: 0.08em !important;\n}"
+                + "    letter-spacing: 0.08em !important;\n}",
         ),
         (
             "Grayscale images",
-            "img {\n    filter: grayscale(1);\n}"
+            "img {\n    filter: grayscale(1);\n}",
         ),
         (
             "Extra top and bottom padding",
             "body {\n    padding-top: 1em !important;\n"
-                + "    padding-bottom: 1em !important;\n}"
+                + "    padding-bottom: 1em !important;\n}",
         ),
     ]
 
@@ -517,15 +521,21 @@ struct ThemeEditorView: View {
     private func normalizeLegacyCoverValues() {
         if CoverReaderChrome.isToken(draft.backgroundColor) {
             draft.backgroundColor = CoverReaderChrome.defaultCoverValue(
-                role: .background, dark: derivesDark)
+                role: .background,
+                dark: derivesDark,
+            )
         }
         if CoverReaderChrome.isToken(draft.foregroundColor) {
             draft.foregroundColor = CoverReaderChrome.defaultCoverValue(
-                role: .foreground, dark: derivesDark)
+                role: .foreground,
+                dark: derivesDark,
+            )
         }
         if CoverReaderChrome.isToken(draft.highlightColor) {
             draft.highlightColor = CoverReaderChrome.defaultCoverValue(
-                role: .highlight, dark: derivesDark)
+                role: .highlight,
+                dark: derivesDark,
+            )
         }
     }
 

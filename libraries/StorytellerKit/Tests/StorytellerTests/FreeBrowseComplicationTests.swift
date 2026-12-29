@@ -209,7 +209,10 @@ struct FreeBrowseComplicationTests {
         #expect(h.session.canSnapBack)
         let remote = try #require(h.session.playback.accepted)
         let timestamp = Date().timeIntervalSince1970 * 1000 + 1000
-        await h.session.applyIncomingPosition(IncomingServerPosition(locator: remote, timestamp: timestamp), accepted: true)
+        await h.session.applyIncomingPosition(
+            IncomingServerPosition(locator: remote, timestamp: timestamp),
+            accepted: true,
+        )
         #expect(h.session.playback.accepted == remote)
         #expect(h.session.playback.acceptedAt == timestamp)
         #expect(!h.session.canSnapBack)
@@ -320,7 +323,10 @@ struct FreeBrowseComplicationTests {
         #expect(h.session.freeBrowseIndicatorActive)
 
         h.view.gesture = ReaderGesture(
-            id: "swipe", active: true, moved: true, location: h.view.location
+            id: "swipe",
+            active: true,
+            moved: true,
+            location: h.view.location,
         )
         h.view.visibleIDs = ["s0"]
         h.session.navigation.snapshot = h.view.snapshot()

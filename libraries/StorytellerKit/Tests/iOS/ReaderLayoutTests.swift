@@ -83,7 +83,9 @@ final class ReaderLayoutTests: XCTestCase {
     }
 
     func testRotationPreservesScrollingTextSize() async throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone rotation") }
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            throw XCTSkip("iPhone rotation")
+        }
         let (window, webView) = try await openReader()
         let scene = try XCTUnwrap(window.windowScene)
         try await webView.evaluateJavaScript(
@@ -91,7 +93,8 @@ final class ReaderLayoutTests: XCTestCase {
         )
         func wordWidth() async throws -> Double {
             try await Task.sleep(for: .milliseconds(600))
-            let value = try await webView.evaluateJavaScript("""
+            let value = try await webView.evaluateJavaScript(
+                """
                 (() => {
                     const doc = document.querySelector('foliate-view').renderer.getContents()[0].doc
                     const sentence = doc.getElementById('sentence-0')
@@ -109,7 +112,8 @@ final class ReaderLayoutTests: XCTestCase {
                     }
                     return range.getBoundingClientRect().width
                 })()
-                """)
+                """
+            )
             return try XCTUnwrap(value as? Double)
         }
 
@@ -120,14 +124,18 @@ final class ReaderLayoutTests: XCTestCase {
                 XCTFail(error.localizedDescription)
             }
             for _ in 0..<60 {
-                if (window.bounds.width > window.bounds.height) == (orientation == .landscapeRight) {
+                if (window.bounds.width > window.bounds.height) == (orientation == .landscapeRight)
+                {
                     break
                 }
                 try await Task.sleep(for: .milliseconds(50))
             }
             let width = try await wordWidth()
             print("Rotation measurement", window.bounds, initial, width)
-            XCTAssertEqual(window.bounds.width > window.bounds.height, orientation == .landscapeRight)
+            XCTAssertEqual(
+                window.bounds.width > window.bounds.height,
+                orientation == .landscapeRight,
+            )
             XCTAssertEqual(width, initial, accuracy: 0.5)
         }
     }

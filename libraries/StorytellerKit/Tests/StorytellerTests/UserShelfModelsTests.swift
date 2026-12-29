@@ -47,10 +47,12 @@ private func encodeToJSONObject(_ value: some Encodable) throws -> [String: Any]
     #expect(shelf.limitCount == 25)
     #expect(shelf.icon == "rocket")
     #expect(shelf.color == "#a1b2c3")
-    #expect(shelf.books == [
-        UserShelfBook(bookUuid: "b-1", position: 0),
-        UserShelfBook(bookUuid: "b-2", position: 1),
-    ])
+    #expect(
+        shelf.books == [
+            UserShelfBook(bookUuid: "b-1", position: 0),
+            UserShelfBook(bookUuid: "b-2", position: 1),
+        ]
+    )
 
     let condition = try #require(
         shelf.filter?.objectValue?["and"]?.arrayValue?.first?.objectValue
@@ -160,11 +162,14 @@ private func encodeToJSONObject(_ value: some Encodable) throws -> [String: Any]
 }
 
 @Test func staticShelfUsesExplicitPositionsWithoutExposingInvisibleBooks() throws {
-    let shelf = try decode(UserShelf.self, from: """
-        {"uuid":"s","name":"Mine","orderBy":"position","orderDirection":"asc","books":[
-          {"bookUuid":"c","position":0},{"bookUuid":"a","position":1},
-          {"bookUuid":"hidden","position":2},{"bookUuid":"b","position":3}]}
-        """)
+    let shelf = try decode(
+        UserShelf.self,
+        from: """
+            {"uuid":"s","name":"Mine","orderBy":"position","orderDirection":"asc","books":[
+              {"bookUuid":"c","position":0},{"bookUuid":"a","position":1},
+              {"bookUuid":"hidden","position":2},{"bookUuid":"b","position":3}]}
+            """,
+    )
     #expect(shelf.orderedVisibleBookUUIDs(["a", "b", "c"]) == ["c", "a", "b"])
     #expect(shelf.orderedVisibleBookUUIDs([]).isEmpty)
 }

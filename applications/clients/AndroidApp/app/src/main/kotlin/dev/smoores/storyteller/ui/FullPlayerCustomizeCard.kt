@@ -16,9 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.RotateLeft
 import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +38,6 @@ import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.SlotLayout
 import dev.smoores.storyteller.model.SlotRef
 import dev.smoores.storyteller.model.SlotRegion
-import kotlin.math.roundToInt
 
 // Port of Customize/FullPlayerCustomizeCard.swift.
 @Composable
@@ -62,60 +61,64 @@ internal fun FullPlayerCustomizeCard(
     var showSleepTimer by remember { mutableStateOf(false) }
 
     val sampleDisplay = PlayerDisplayModel.sample.copy(hasAudioNarration = hasAudioNarration)
-    val demoDisplay = sampleDisplay.copy(
-        playbackRate = demoRate,
-        volume = demoVolume,
-        sleepTimerRemaining = demoSleepRemaining,
-        sleepTimerEndOfChapter = demoSleepEndOfChapter,
-    )
+    val demoDisplay =
+        sampleDisplay.copy(
+            playbackRate = demoRate,
+            volume = demoVolume,
+            sleepTimerRemaining = demoSleepRemaining,
+            sleepTimerEndOfChapter = demoSleepEndOfChapter,
+        )
     val demoSleepActive = demoSleepRemaining != null || demoSleepEndOfChapter
-    val editingCallbacks = FullPlayerControlCallbacks(
-        onBookmarks = {},
-        onReadingTimeline = {},
-        onImageGallery = {},
-        onSearch = {},
-        onTextSettings = {},
-    )
-    val demoCallbacks = FullPlayerControlCallbacks(
-        onSpeed = { showSpeed = true },
-        onChapters = {},
-        onVolume = { showVolume = true },
-        onSleepTimer = {
-            if (demoSleepActive) {
-                demoSleepRemaining = null
-                demoSleepEndOfChapter = false
-            } else {
-                showSleepTimer = true
-            }
-        },
-        onBookmarks = {},
-        onReadingTimeline = {},
-        onImageGallery = {},
-        onSearch = {},
-        onTextSettings = {},
-    )
-    val demoSleepLabel = when {
-        demoSleepEndOfChapter -> "End Ch."
-        demoSleepRemaining != null -> formatPlaybackTime(demoSleepRemaining ?: 0.0)
-        else -> "Sleep"
-    }
+    val editingCallbacks =
+        FullPlayerControlCallbacks(
+            onBookmarks = {},
+            onReadingTimeline = {},
+            onImageGallery = {},
+            onSearch = {},
+            onTextSettings = {},
+        )
+    val demoCallbacks =
+        FullPlayerControlCallbacks(
+            onSpeed = { showSpeed = true },
+            onChapters = {},
+            onVolume = { showVolume = true },
+            onSleepTimer = {
+                if (demoSleepActive) {
+                    demoSleepRemaining = null
+                    demoSleepEndOfChapter = false
+                } else {
+                    showSleepTimer = true
+                }
+            },
+            onBookmarks = {},
+            onReadingTimeline = {},
+            onImageGallery = {},
+            onSearch = {},
+            onTextSettings = {},
+        )
+    val demoSleepLabel =
+        when {
+            demoSleepEndOfChapter -> "End Ch."
+            demoSleepRemaining != null -> formatPlaybackTime(demoSleepRemaining ?: 0.0)
+            else -> "Sleep"
+        }
 
     CustomizeCardContainer(title = "Full Player", onDone = onDone, onReset = onReset) {
         Column(Modifier.fillMaxSize()) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
-                    .padding(top = 4.dp)
-                    .background(backgroundColor, RoundedCornerShape(16.dp))
-                    .border(
-                        2.dp,
-                        foregroundColor.copy(alpha = 0.2f),
-                        RoundedCornerShape(16.dp),
-                    )
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 4.dp)
+                        .background(backgroundColor, RoundedCornerShape(16.dp))
+                        .border(
+                            2.dp,
+                            foregroundColor.copy(alpha = 0.2f),
+                            RoundedCornerShape(16.dp),
+                        )
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
             ) {
                 FakeTransportRow(foregroundColor.copy(alpha = 0.4f))
 
@@ -138,11 +141,11 @@ internal fun FullPlayerCustomizeCard(
             }
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 12.dp),
+                modifier =
+                    Modifier.weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 12.dp, bottom = 12.dp)
             ) {
                 Text(
                     "Tap an outlined slot to choose what appears there. " +
@@ -155,11 +158,11 @@ internal fun FullPlayerCustomizeCard(
             CustomizePreviewLabel()
             Column(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(backgroundColor)
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 18.dp, bottom = 22.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .background(backgroundColor)
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 18.dp, bottom = 22.dp),
             ) {
                 FullPlayerStatSlots(
                     slots = fullPlayer.statSlots,
@@ -242,8 +245,7 @@ private fun FakeTransportRow(color: Color) {
         FakeTransportGlyph(Icons.AutoMirrored.Filled.RotateLeft, color)
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp),
+            modifier = Modifier.size(40.dp),
         ) {
             Icon(
                 Icons.Outlined.PlayCircleOutline,
@@ -265,35 +267,38 @@ private fun FakeTransportGlyph(icon: ImageVector, color: Color) {
 internal fun FullPlayerCustomization.slotComplication(ref: SlotRef): PlayerComplication =
     when (ref.region) {
         SlotRegion.FULL_PLAYER_STATS ->
-            SlotLayout.padded(statSlots, ref.region)
-                .getOrElse(ref.index) { PlayerComplication.NONE }
+            SlotLayout.padded(statSlots, ref.region).getOrElse(ref.index) {
+                PlayerComplication.NONE
+            }
         SlotRegion.FULL_PLAYER_CONTROLS ->
-            SlotLayout.padded(controlSlots, ref.region)
-                .getOrElse(ref.index) { PlayerComplication.NONE }
+            SlotLayout.padded(controlSlots, ref.region).getOrElse(ref.index) {
+                PlayerComplication.NONE
+            }
         else -> PlayerComplication.NONE
     }
 
 internal fun FullPlayerCustomization.withSlot(
     ref: SlotRef,
     complication: PlayerComplication,
-): FullPlayerCustomization = when (ref.region) {
-    SlotRegion.FULL_PLAYER_STATS -> {
-        val updated = SlotLayout.padded(statSlots, ref.region).toMutableList()
-        if (ref.index !in updated.indices) {
-            this
-        } else {
-            updated[ref.index] = complication
-            copy(statSlots = updated)
+): FullPlayerCustomization =
+    when (ref.region) {
+        SlotRegion.FULL_PLAYER_STATS -> {
+            val updated = SlotLayout.padded(statSlots, ref.region).toMutableList()
+            if (ref.index !in updated.indices) {
+                this
+            } else {
+                updated[ref.index] = complication
+                copy(statSlots = updated)
+            }
         }
-    }
-    SlotRegion.FULL_PLAYER_CONTROLS -> {
-        val updated = SlotLayout.padded(controlSlots, ref.region).toMutableList()
-        if (ref.index !in updated.indices) {
-            this
-        } else {
-            updated[ref.index] = complication
-            copy(controlSlots = updated)
+        SlotRegion.FULL_PLAYER_CONTROLS -> {
+            val updated = SlotLayout.padded(controlSlots, ref.region).toMutableList()
+            if (ref.index !in updated.indices) {
+                this
+            } else {
+                updated[ref.index] = complication
+                copy(controlSlots = updated)
+            }
         }
+        else -> this
     }
-    else -> this
-}

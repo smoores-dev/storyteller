@@ -3640,7 +3640,9 @@ public actor StorytellerActor {
 
     /// Lists the library's identifier types via `/api/v2/identifiers`.
     /// Server implementation: `storyteller/web/src/app/api/v2/identifiers/route.ts` (GET handler).
-    public func importCommunityRatings(bookUUID: String, sources: [CommunityRatingImport]) async -> BookMetadata? {
+    public func importCommunityRatings(bookUUID: String, sources: [CommunityRatingImport]) async
+        -> BookMetadata?
+    {
         lastUpdateBookError = nil
         guard !sources.isEmpty, sources.allSatisfy(\.isValid) else {
             lastUpdateBookError = "Select a valid community rating to import."
@@ -3658,28 +3660,39 @@ public actor StorytellerActor {
             let response = try await httpPost(
                 url.absoluteString,
                 headers: jsonRequestHeaders(for: token, hasBody: true),
-                body: try Self.plainJSONEncoder().encode(CommunityRatingImportRequest(sources: sources)),
+                body: try Self.plainJSONEncoder().encode(
+                    CommunityRatingImportRequest(sources: sources)
+                ),
                 session: urlSession,
                 allowedStatusCodes: Self.allowedStatuses(400, 404, 405, 500, 502, 503),
             )
             guard (200..<300).contains(response.statusCode) else {
-                lastUpdateBookError = [404, 405].contains(response.statusCode)
+                lastUpdateBookError =
+                    [404, 405].contains(response.statusCode)
                     ? "This server does not support community rating imports. Update the server and retry."
                     : "Community rating import failed (HTTP \(response.statusCode)). Check server metadata provider settings."
                 return nil
             }
-            let metadata = try decoder.decode(StorytellerBookMetadataPayload.self, from: response.data)
-                .scoped(to: sourceRecordValue.id)
+            let metadata = try decoder.decode(
+                StorytellerBookMetadataPayload.self,
+                from: response.data,
+            )
+            .scoped(to: sourceRecordValue.id)
             let failed = sources.filter {
-                !$0.wasRefreshed(from: original.externalData ?? [], to: metadata.externalData ?? [])
+                !$0.wasRefreshed(
+                    from: original.externalData ?? [],
+                    to: metadata.externalData ?? [],
+                )
             }
             guard failed.isEmpty else {
-                lastUpdateBookError = "The server did not import \(failed.map(\.sourceName).joined(separator: ", ")). Check its metadata provider credentials and retry."
+                lastUpdateBookError =
+                    "The server did not import \(failed.map(\.sourceName).joined(separator: ", ")). Check its metadata provider credentials and retry."
                 return nil
             }
             return metadata
         } catch {
-            lastUpdateBookError = "Could not import community ratings: \(error.localizedDescription)"
+            lastUpdateBookError =
+                "Could not import community ratings: \(error.localizedDescription)"
             return nil
         }
     }

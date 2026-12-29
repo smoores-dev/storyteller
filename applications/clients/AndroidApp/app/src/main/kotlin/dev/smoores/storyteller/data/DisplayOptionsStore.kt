@@ -6,7 +6,11 @@ import org.json.JSONObject
 
 internal const val AUTO_UI_SCALE = 0f
 
-internal enum class AppAppearance { Light, Dark, Device }
+internal enum class AppAppearance {
+    Light,
+    Dark,
+    Device,
+}
 
 // Device-local display tweaks; intentionally kept out of the synced global
 // config so one device's scale never travels to another.
@@ -23,22 +27,28 @@ internal class DisplayOptionsStore(context: Context) {
     fun load(): DisplayOptions {
         val json = preferences.getString(KEY, null) ?: return DisplayOptions()
         return runCatching {
-            val stored = JSONObject(json)
-            DisplayOptions(
-                appearance = AppAppearance.entries.firstOrNull { it.name == stored.optString("appearance") }
-                    ?: AppAppearance.Device,
-                uiScale = stored.optDouble("uiScale", AUTO_UI_SCALE.toDouble()).toFloat(),
-                volumeKeyPageTurn = stored.optBoolean("volumeKeyPageTurn", false),
-            )
-        }.getOrDefault(DisplayOptions())
+                val stored = JSONObject(json)
+                DisplayOptions(
+                    appearance =
+                        AppAppearance.entries.firstOrNull {
+                            it.name == stored.optString("appearance")
+                        } ?: AppAppearance.Device,
+                    uiScale = stored.optDouble("uiScale", AUTO_UI_SCALE.toDouble()).toFloat(),
+                    volumeKeyPageTurn = stored.optBoolean("volumeKeyPageTurn", false),
+                )
+            }
+            .getOrDefault(DisplayOptions())
     }
 
     fun save(options: DisplayOptions) {
-        val json = JSONObject().apply {
-            put("appearance", options.appearance.name)
-            put("uiScale", options.uiScale.toDouble())
-            put("volumeKeyPageTurn", options.volumeKeyPageTurn)
-        }.toString()
+        val json =
+            JSONObject()
+                .apply {
+                    put("appearance", options.appearance.name)
+                    put("uiScale", options.uiScale.toDouble())
+                    put("volumeKeyPageTurn", options.volumeKeyPageTurn)
+                }
+                .toString()
         preferences.edit().putString(KEY, json).apply()
     }
 

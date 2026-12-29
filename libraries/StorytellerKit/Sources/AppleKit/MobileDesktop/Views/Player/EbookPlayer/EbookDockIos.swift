@@ -166,7 +166,7 @@ struct EbookDockIos: View {
                 height: editing == nil
                     ? (hasPlaybackControlsToDisplay
                         ? Self.controlsContentHeight : Self.statsContentHeight)
-                    : nil,
+                    : nil
             )
             .padding(.horizontal, 20)
             .padding(.bottom, 20)
@@ -177,7 +177,9 @@ struct EbookDockIos: View {
                     backgroundColor.ignoresSafeArea(edges: .bottom)
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
                 bandHeight = $0
             }
             .preference(key: PreviewChromeBandHeightKey.self, value: bandHeight)

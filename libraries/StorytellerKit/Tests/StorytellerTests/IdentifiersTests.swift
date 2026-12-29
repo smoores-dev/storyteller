@@ -116,15 +116,18 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
             "filepath": "book.epub",
             "missing": 0,
             "identifiers": [
-              { "uuid": "type-isbn", "kind": "isbn-13", "name": "ISBN-13", "value": "9781427209764" }
+              { "uuid": "type-isbn", "kind": "isbn-13", "name": "ISBN-13", "value": \
+        "9781427209764" }
             ]
           },
           "audiobook": {
             "filepath": "book.m4b",
             "missing": 0,
             "identifiers": [
-              { "uuid": "type-isbn", "kind": "isbn-13", "name": "ISBN-13", "value": "9781427209764" },
-              { "uuid": "type-audible", "kind": "audible", "name": "Audible ASIN", "value": "B012BNY8RY" }
+              { "uuid": "type-isbn", "kind": "isbn-13", "name": "ISBN-13", "value": \
+        "9781427209764" },
+              { "uuid": "type-audible", "kind": "audible", "name": "Audible ASIN", "value": \
+        "B012BNY8RY" }
             ]
           }
         }
@@ -139,10 +142,12 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
     // The ISBN is on both formats; audiobook attribution wins, so it links to Libro.FM.
     #expect(
         book.displayIdentifiers[0].url?.absoluteString
-            == "https://libro.fm/audiobooks/9781427209764")
+            == "https://libro.fm/audiobooks/9781427209764"
+    )
     #expect(
         book.displayIdentifiers[1].url?.absoluteString
-            == "https://www.audible.com/pd/A-Book-Audiobook/B012BNY8RY")
+            == "https://www.audible.com/pd/A-Book-Audiobook/B012BNY8RY"
+    )
 }
 
 @Test func bookPayloadWithoutIdentifiersDecodesToEmptyList() throws {
@@ -308,16 +313,24 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
 @Test func coreKindsLinkLikeTheWebClient() {
     #expect(
         makeIdentifier(kind: "asin", name: "ASIN", value: "B00ABC1234").resolvedURL()?
-            .absoluteString == "https://www.amazon.com/dp/B00ABC1234")
+            .absoluteString == "https://www.amazon.com/dp/B00ABC1234"
+    )
     #expect(
         makeIdentifier(kind: "audible", name: "Audible ASIN", value: "B012BNY8RY").resolvedURL()?
-            .absoluteString == "https://www.audible.com/pd/Audiobook/B012BNY8RY")
+            .absoluteString == "https://www.audible.com/pd/Audiobook/B012BNY8RY"
+    )
     #expect(
         makeIdentifier(kind: "doi", name: "DOI", value: "10.1000/a b&c").resolvedURL()?
-            .absoluteString == "https://doi.org/10.1000/a%20b&c")
+            .absoluteString == "https://doi.org/10.1000/a%20b&c"
+    )
     #expect(
-        makeIdentifier(kind: "hardcover-book-slug", name: "Hardcover Book Slug", value: "six-of-crows")
-            .resolvedURL()?.absoluteString == "https://hardcover.app/books/six-of-crows")
+        makeIdentifier(
+            kind: "hardcover-book-slug",
+            name: "Hardcover Book Slug",
+            value: "six-of-crows",
+        )
+        .resolvedURL()?.absoluteString == "https://hardcover.app/books/six-of-crows"
+    )
 }
 
 @Test func isbn13LinksToIsbnsearchOrLibroFmByScope() {
@@ -325,21 +338,29 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
     #expect(isbn.resolvedURL()?.absoluteString == "https://isbnsearch.org/isbn/9781427209764")
     #expect(
         isbn.resolvedURL(audiobookScoped: true)?.absoluteString
-            == "https://libro.fm/audiobooks/9781427209764")
+            == "https://libro.fm/audiobooks/9781427209764"
+    )
 }
 
 @Test func hardcoverEditionIdLinksOnlyWithSiblingSlug() {
-    let edition = makeIdentifier(kind: "hardcover-edition-id", name: "Hardcover Edition ID", value: "123")
+    let edition = makeIdentifier(
+        kind: "hardcover-edition-id",
+        name: "Hardcover Edition ID",
+        value: "123",
+    )
     #expect(edition.resolvedURL() == nil)
     #expect(
         edition.resolvedURL(hardcoverSlug: "six-of-crows")?.absoluteString
-            == "https://hardcover.app/books/six-of-crows/editions/123")
+            == "https://hardcover.app/books/six-of-crows/editions/123"
+    )
 }
 
 @Test func displayNameFollowsWebKindNamesAndFallsBackToTypeName() {
     #expect(makeIdentifier(kind: "isbn-13", name: "ISBN-13", value: "x").displayName == "ISBN-13")
     #expect(makeIdentifier(kind: "asin", name: "Amazon", value: "x").displayName == "ASIN")
-    #expect(makeIdentifier(kind: "audible", name: "Audible", value: "x").displayName == "Audible ASIN")
+    #expect(
+        makeIdentifier(kind: "audible", name: "Audible", value: "x").displayName == "Audible ASIN"
+    )
     #expect(
         makeIdentifier(kind: "unknown-kind", name: "My Registry", value: "x").displayName
             == "My Registry"
@@ -413,22 +434,52 @@ private func makeBook(identifiers: [BookIdentifier]?) -> BookMetadata {
 
 @Test func hardcoverEditionIdentifiersFollowEditionFormat() {
     let audio = BookEditionCandidate(
-        id: 1, format: "Audiobook", editionInfo: nil, title: nil, subtitle: nil,
-        isbn13: nil, isbn10: nil, asin: "B00ABC1234", pages: nil, audioSeconds: 43200,
-        releaseDate: nil, language: nil, country: nil, publisher: nil,
-        narrators: [], otherContributors: [], imageUrl: nil, imageWidth: nil,
-        imageHeight: nil, rawJSON: nil,
+        id: 1,
+        format: "Audiobook",
+        editionInfo: nil,
+        title: nil,
+        subtitle: nil,
+        isbn13: nil,
+        isbn10: nil,
+        asin: "B00ABC1234",
+        pages: nil,
+        audioSeconds: 43200,
+        releaseDate: nil,
+        language: nil,
+        country: nil,
+        publisher: nil,
+        narrators: [],
+        otherContributors: [],
+        imageUrl: nil,
+        imageWidth: nil,
+        imageHeight: nil,
+        rawJSON: nil,
     )
     let audioIdentifiers = audio.importableIdentifiers
     #expect(audioIdentifiers.map(\.kind) == ["audible"])
     #expect(audioIdentifiers[0].target == .audiobook)
 
     let text = BookEditionCandidate(
-        id: 2, format: "Hardcover", editionInfo: nil, title: nil, subtitle: nil,
-        isbn13: "9781234567890", isbn10: "0306406152", asin: "B0KINDLE12", pages: 400,
-        audioSeconds: nil, releaseDate: nil, language: nil, country: nil, publisher: nil,
-        narrators: [], otherContributors: [], imageUrl: nil, imageWidth: nil,
-        imageHeight: nil, rawJSON: nil,
+        id: 2,
+        format: "Hardcover",
+        editionInfo: nil,
+        title: nil,
+        subtitle: nil,
+        isbn13: "9781234567890",
+        isbn10: "0306406152",
+        asin: "B0KINDLE12",
+        pages: 400,
+        audioSeconds: nil,
+        releaseDate: nil,
+        language: nil,
+        country: nil,
+        publisher: nil,
+        narrators: [],
+        otherContributors: [],
+        imageUrl: nil,
+        imageWidth: nil,
+        imageHeight: nil,
+        rawJSON: nil,
     )
     let textIdentifiers = text.importableIdentifiers
     #expect(textIdentifiers.map(\.kind) == ["isbn-13", "asin"])

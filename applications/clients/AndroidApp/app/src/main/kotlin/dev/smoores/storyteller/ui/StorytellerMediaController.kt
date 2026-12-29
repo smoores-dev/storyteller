@@ -115,10 +115,11 @@ internal fun KeepPlaybackServiceConnected(active: Boolean) {
         if (!active) {
             return@DisposableEffect onDispose {}
         }
-        val token = SessionToken(
-            context,
-            ComponentName(context, StorytellerMediaLibraryService::class.java),
-        )
+        val token =
+            SessionToken(
+                context,
+                ComponentName(context, StorytellerMediaLibraryService::class.java),
+            )
         val future = MediaController.Builder(context, token).buildAsync()
         onDispose { MediaController.releaseFuture(future) }
     }
@@ -135,10 +136,11 @@ private fun rememberStorytellerMediaController(): MediaControllerConnection {
     var connection by remember(context) { mutableStateOf(MediaControllerConnection()) }
 
     DisposableEffect(context) {
-        val token = SessionToken(
-            context,
-            ComponentName(context, StorytellerMediaLibraryService::class.java),
-        )
+        val token =
+            SessionToken(
+                context,
+                ComponentName(context, StorytellerMediaLibraryService::class.java),
+            )
         val future = MediaController.Builder(context, token).buildAsync()
         future.addListener(
             {
@@ -146,9 +148,10 @@ private fun rememberStorytellerMediaController(): MediaControllerConnection {
                     .onSuccess { connection = MediaControllerConnection(controller = it) }
                     .onFailure { error ->
                         Log.e(TAG, "Could not connect to the media library service", error)
-                        connection = MediaControllerConnection(
-                            error = error.cause?.message ?: error.message ?: error.toString(),
-                        )
+                        connection =
+                            MediaControllerConnection(
+                                error = error.cause?.message ?: error.message ?: error.toString()
+                            )
                     }
             },
             context.mainExecutor,

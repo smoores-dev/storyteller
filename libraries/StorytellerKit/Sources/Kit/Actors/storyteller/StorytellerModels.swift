@@ -238,7 +238,10 @@ public struct StorytellerBookStatusUpdate: Encodable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(books, forKey: .books)
-        if let status { try container.encode(status, forKey: .status) }
-        else { try container.encodeNil(forKey: .status) }
+        if let status {
+            try container.encode(status, forKey: .status)
+        } else {
+            try container.encodeNil(forKey: .status)
+        }
     }
 }

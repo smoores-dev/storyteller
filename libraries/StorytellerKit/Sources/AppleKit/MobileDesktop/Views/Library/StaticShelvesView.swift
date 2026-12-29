@@ -80,7 +80,9 @@ private struct StaticShelfSourceView: View {
             let ids = shelf.orderedVisibleBookUUIDs(shelf.books.map(\.bookUuid))
             var books = ids.compactMap { byUUID[$0] }
             if !search.isEmpty && !shelf.name.localizedCaseInsensitiveContains(search) {
-                books = books.filter { HomeSectionDeriver.matchesSearchText($0, searchText: search) }
+                books = books.filter {
+                    HomeSectionDeriver.matchesSearchText($0, searchText: search)
+                }
                 if books.isEmpty { return nil }
             }
             return CategoryGroup(
@@ -238,9 +240,14 @@ private struct StaticShelfSourceView: View {
     }
 
     private var sourceMenu: some View {
-        LibrarySourceFilterMenu(sources: sources,
-            selectedSourceID: Binding(get: { sourceID }, set: { if let id = $0 { sourceID = id } }),
-            allowsAll: false)
+        LibrarySourceFilterMenu(
+            sources: sources,
+            selectedSourceID: Binding(
+                get: { sourceID },
+                set: { if let id = $0 { sourceID = id } },
+            ),
+            allowsAll: false,
+        )
     }
 
     private func navigate(_ group: CategoryGroup, _ book: BookMetadata?) {
@@ -302,7 +309,7 @@ private struct StaticShelfBooksView: View {
                     initialSelectedItem: initialSelectedBook,
                     filteredItems: books,
                     preserveFilteredOrder: useShelfOrder,
-                    emptyStateMessage: "No books on this shelf."
+                    emptyStateMessage: "No books on this shelf.",
                 )
                 .id(books.map(\.id))
                 .id(useShelfOrder)

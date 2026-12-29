@@ -7,19 +7,23 @@ internal class ScrollModeChapterNavigator {
         invokeResourceNavigation(navigator, methodName = "goToNextResource", animated = animated)
 
     fun goBackward(navigator: EpubNavigatorFragment, animated: Boolean): Boolean =
-        invokeResourceNavigation(navigator, methodName = "goToPreviousResource", animated = animated)
+        invokeResourceNavigation(
+            navigator,
+            methodName = "goToPreviousResource",
+            animated = animated,
+        )
 
     private fun invokeResourceNavigation(
         navigator: EpubNavigatorFragment,
         methodName: String,
-        animated: Boolean
+        animated: Boolean,
     ): Boolean =
         try {
             navigator.javaClass
                 .getDeclaredMethod(
                     methodName,
                     Boolean::class.javaPrimitiveType,
-                    Boolean::class.javaPrimitiveType
+                    Boolean::class.javaPrimitiveType,
                 )
                 .let { method ->
                     method.isAccessible = true

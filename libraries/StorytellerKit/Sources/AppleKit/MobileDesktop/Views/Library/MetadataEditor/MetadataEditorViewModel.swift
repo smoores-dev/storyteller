@@ -744,7 +744,8 @@ final class MetadataEditorViewModel {
                         books[index].dirtyFields.remove("communityRatings")
                     } else {
                         books[index].dirtyFields.insert("communityRatings")
-                        saveError = result.communityRatingError ?? "Could not import community ratings."
+                        saveError =
+                            result.communityRatingError ?? "Could not import community ratings."
                     }
                     if result.coversSaved {
                         books[index].replacementEbookCover = nil
@@ -836,7 +837,8 @@ final class MetadataEditorViewModel {
         let covers = coverUploads(for: book)
         // Identifiers save through their own PUT; an update call with nothing but
         // them dirty would send an empty field mask, which updateBook rejects.
-        let hasMetadataChanges = !book.dirtyFields.subtracting(["identifiers", "communityRatings"]).isEmpty
+        let hasMetadataChanges = !book.dirtyFields.subtracting(["identifiers", "communityRatings"])
+            .isEmpty
         let needsUpdateCall = hasMetadataChanges || covers.text != nil || covers.audio != nil
 
         var result: BookMetadata?
@@ -871,12 +873,14 @@ final class MetadataEditorViewModel {
         var communityRatingError: String?
         if result != nil, identifiersSaved, !communityRatingsSaved {
             if let imported = await BookServiceActor.shared.importCommunityRatings(
-                for: book.id, sources: book.communityRatingImports
+                for: book.id,
+                sources: book.communityRatingImports,
             ) {
                 result = imported
                 communityRatingsSaved = true
             } else {
-                communityRatingError = await BookServiceActor.shared.lastUpdateBookError(sourceID: book.id.sourceID)
+                communityRatingError =
+                    await BookServiceActor.shared.lastUpdateBookError(sourceID: book.id.sourceID)
                     ?? "Could not import community ratings."
             }
             if let index = books.firstIndex(where: { $0.id == book.id }) {
@@ -1440,7 +1444,8 @@ final class MetadataEditorViewModel {
 
 extension Binding where Value == [MetadataEditorViewModel.EditableSeries] {
     @MainActor
-    func featuredSeries(_ id: UUID, onChange: @escaping @MainActor () -> Void = {}) -> Binding<Bool> {
+    func featuredSeries(_ id: UUID, onChange: @escaping @MainActor () -> Void = {}) -> Binding<Bool>
+    {
         Binding<Bool>(
             get: { wrappedValue.first { $0.id == id }?.featured ?? false },
             set: { selected in

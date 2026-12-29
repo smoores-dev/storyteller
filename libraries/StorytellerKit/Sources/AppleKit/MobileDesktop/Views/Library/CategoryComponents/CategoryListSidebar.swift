@@ -77,7 +77,9 @@ struct CategoryListSidebar<
                             searchFocusRequest = showingSearch
                             if !showingSearch { filterText = "" }
                         }
-                    } label: { Image(systemName: showingSearch ? "xmark" : "magnifyingglass") }
+                    } label: {
+                        Image(systemName: showingSearch ? "xmark" : "magnifyingglass")
+                    }
                     .buttonStyle(.borderless)
                     .help(showingSearch ? "Close filter" : "Filter")
                     .accessibilityLabel(showingSearch ? "Close filter" : "Filter")

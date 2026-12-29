@@ -14,12 +14,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import java.io.File
 
 /**
- * Kotlin/Media3 backend for AndroidAudioPlayer, the Swift implementation of
- * StorytellerKit's AudioPlaying protocol.
+ * Kotlin/Media3 backend for AndroidAudioPlayer, the Swift implementation of StorytellerKit's
+ * AudioPlaying protocol.
  *
- * Owns one ExoPlayer and translates local-file transport operations and player
- * events. Book, chapter, progress, and now-playing orchestration remain in
- * StorytellerKit.
+ * Owns one ExoPlayer and translates local-file transport operations and player events. Book,
+ * chapter, progress, and now-playing orchestration remain in StorytellerKit.
  */
 internal class ExoAudioPlayer(
     context: Context,
@@ -27,24 +26,26 @@ internal class ExoAudioPlayer(
 ) : Player.Listener {
     interface Callback {
         fun loadDidComplete(loadID: String, durationSeconds: Double, error: String)
+
         fun playerEvent(loadID: String, event: String, flag: Boolean)
     }
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context)
-        .setRenderersFactory(
-            DefaultRenderersFactory(context)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
-        )
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
-                .build(),
-            true,
-        )
-        .setHandleAudioBecomingNoisy(true)
-        .setWakeMode(C.WAKE_MODE_LOCAL)
-        .build()
+    private val player: ExoPlayer =
+        ExoPlayer.Builder(context)
+            .setRenderersFactory(
+                DefaultRenderersFactory(context)
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            )
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+                    .build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
 
     private var activeLoadID: String? = null
     private var pendingLoadID: String? = null
@@ -78,10 +79,7 @@ internal class ExoAudioPlayer(
         didReportEnd = false
 
         player.setMediaItem(
-            MediaItem.Builder()
-                .setMediaId(loadID)
-                .setUri(Uri.fromFile(file))
-                .build(),
+            MediaItem.Builder().setMediaId(loadID).setUri(Uri.fromFile(file)).build()
         )
         player.prepare()
     }
@@ -121,9 +119,7 @@ internal class ExoAudioPlayer(
 
     fun durationSeconds(): Double {
         requirePlayerThread()
-        return player.duration.takeUnless { it == C.TIME_UNSET }
-            ?.millisecondsToSeconds()
-            ?: 0.0
+        return player.duration.takeUnless { it == C.TIME_UNSET }?.millisecondsToSeconds() ?: 0.0
     }
 
     fun setRate(rate: Double) {

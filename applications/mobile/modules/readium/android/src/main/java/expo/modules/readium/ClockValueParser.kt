@@ -6,10 +6,7 @@
 
 package expo.modules.readium
 
-/**
- * Parse clock values as defined in
- * https://www.w3.org/TR/SMIL/smil-timing.html#q22
- */
+/** Parse clock values as defined in https://www.w3.org/TR/SMIL/smil-timing.html#q22 */
 internal object ClockValueParser {
     fun parse(rawValue: String): Double? {
         val value = rawValue.trim()
@@ -37,7 +34,8 @@ internal object ClockValueParser {
         when (metric) {
             "h" -> value * 3600
             "min" -> value * 60
-            "s", "" -> value
+            "s",
+            "" -> value
             "ms" -> value / 1000
             else -> null
         }

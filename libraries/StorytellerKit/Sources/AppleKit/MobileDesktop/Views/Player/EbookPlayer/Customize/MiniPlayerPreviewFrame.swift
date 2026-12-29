@@ -56,7 +56,9 @@ struct MiniPlayerPreviewFrame<Chrome: View>: View {
                     chrome()
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
                 chromeHeight = $0
             }
             .onPreferenceChange(PreviewChromeBandHeightKey.self) {

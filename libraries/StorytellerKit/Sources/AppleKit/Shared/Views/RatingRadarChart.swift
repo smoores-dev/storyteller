@@ -9,7 +9,13 @@ extension RadarGeometry {
     }
 
     fileprivate static func nearestAxis(to location: CGPoint, center: CGPoint, count: Int) -> Int? {
-        nearestAxis(toX: location.x, y: location.y, centerX: center.x, centerY: center.y, count: count)
+        nearestAxis(
+            toX: location.x,
+            y: location.y,
+            centerX: center.x,
+            centerY: center.y,
+            count: count,
+        )
     }
 
     fileprivate static func value(
@@ -138,7 +144,7 @@ struct RatingRadarChart: View {
                 axisIndex: axis,
                 count: dimensions.count,
                 outerRadius: style.outerRadius,
-            )
+            ),
         )
     }
 
@@ -223,16 +229,19 @@ struct RatingRadarChart: View {
             VStack(spacing: 1) {
                 Text(dimension.label)
                     .font(
-                        emphasized ? (style.emphasizedLabelFont ?? style.labelFont) : style.labelFont
+                        emphasized
+                            ? (style.emphasizedLabelFont ?? style.labelFont) : style.labelFont
                     )
                     .foregroundStyle(
-                        emphasized ? (style.emphasizedLabelColor ?? style.labelColor) : style.labelColor
+                        emphasized
+                            ? (style.emphasizedLabelColor ?? style.labelColor) : style.labelColor
                     )
                 Text(UserBookRating.format(score(at: index)))
                     .font(style.valueFont)
                     .monospacedDigit()
                     .foregroundStyle(
-                        emphasized ? (style.emphasizedValueColor ?? style.valueColor) : style.valueColor
+                        emphasized
+                            ? (style.emphasizedValueColor ?? style.valueColor) : style.valueColor
                     )
             }
             .lineLimit(1)

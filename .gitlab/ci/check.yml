@@ -26,6 +26,41 @@ check-versions:
     - yarn workspaces focus storyteller
     - yarn node ./scripts/checkVersions.mts
 
+# Runs the same script contributors do. The image must match
+# applications/clients/.swift-version, or the script fails.
+check-format-swift:
+  image: swift:6.3.1-noble
+  stage: check
+  rules:
+    - if:
+        ($CI_PIPELINE_SOURCE == "merge_request_event" || ($CI_COMMIT_BRANCH ==
+        "main" && $CI_COMMIT_TAG == null))
+      changes:
+        - "**/*.swift"
+        - .swift-format
+        - applications/clients/.swift-version
+        - applications/clients/scripts/format
+        - .gitlab/ci/check.yml
+  script:
+    - applications/clients/scripts/format --check swift
+
+check-format-kotlin:
+  image: eclipse-temurin:17-jdk-noble
+  stage: check
+  rules:
+    - if:
+        ($CI_PIPELINE_SOURCE == "merge_request_event" || ($CI_COMMIT_BRANCH ==
+        "main" && $CI_COMMIT_TAG == null))
+      changes:
+        - "**/*.{kt,kts}"
+        - "**/.editorconfig"
+        - applications/clients/scripts/format
+        - .gitlab/ci/check.yml
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends curl git
+  script:
+    - applications/clients/scripts/format --check kotlin
+
 check-docs:
   extends: .yarn_cache
   image: registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:main

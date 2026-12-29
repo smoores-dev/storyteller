@@ -5,10 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -53,22 +53,24 @@ import dev.smoores.storyteller.model.ReaderTheme
 import kotlin.math.roundToInt
 
 // Mirrors CustomFontsActor.bundledFamilies (Literata first, rest sorted).
-private val bundledFontFamilies = listOf(
-    "Literata",
-    "Atkinson Hyperlegible",
-    "Charis",
-    "Open Sans",
-    "OpenDyslexic",
-    "Ysabeau Infant",
-)
+private val bundledFontFamilies =
+    listOf(
+        "Literata",
+        "Atkinson Hyperlegible",
+        "Charis",
+        "Open Sans",
+        "OpenDyslexic",
+        "Ysabeau Infant",
+    )
 
 // Legacy CSS generics kept so values stored before the bundled fonts still show.
-private val legacyFontFamilies = listOf(
-    "System Default" to "System Default",
-    "serif" to "Serif",
-    "sans-serif" to "Sans",
-    "monospace" to "Mono",
-)
+private val legacyFontFamilies =
+    listOf(
+        "System Default" to "System Default",
+        "serif" to "Serif",
+        "sans-serif" to "Sans",
+        "monospace" to "Mono",
+    )
 
 // Port of EbookPlayerSettings.swift; Manage Fonts is iOS-only for now.
 @Composable
@@ -101,10 +103,10 @@ internal fun TextLayoutCustomizeCard(
             )
 
             Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+                modifier =
+                    Modifier.verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 SettingsSectionHeader("Font")
@@ -216,7 +218,7 @@ internal fun TextLayoutCustomizeCard(
                         "Raise the bottom margin to keep text clear of a tall miniplayer. " +
                         "Word and letter spacing add extra room on top of what the font " +
                         "provides. Paragraph spacing above zero replaces the book's own " +
-                        "paragraph gaps.",
+                        "paragraph gaps."
                 )
 
                 HorizontalDivider()
@@ -234,8 +236,12 @@ internal fun TextLayoutCustomizeCard(
                             selected = instant == (index == 1),
                             enabled = !systemReduceMotion,
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
-                            onClick = { onCommit(settings.copy(disableReaderAnimations = index == 1)) },
-                        ) { Text(label) }
+                            onClick = {
+                                onCommit(settings.copy(disableReaderAnimations = index == 1))
+                            },
+                        ) {
+                            Text(label)
+                        }
                     }
                 }
                 SettingSwitch(
@@ -254,7 +260,7 @@ internal fun TextLayoutCustomizeCard(
                         "pages, always in a single column. The animation option controls " +
                         "page turns or scrolling within the reader. Single Column keeps one column " +
                         "of text on screens wide enough for two. Margin Tap turns the page " +
-                        "when you tap near the left or right edge of the screen.",
+                        "when you tap near the left or right edge of the screen."
                 )
 
                 HorizontalDivider()
@@ -364,16 +370,17 @@ private fun TextAlignmentPicker(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
-                "left" to Icons.AutoMirrored.Filled.FormatAlignLeft,
-                "justify" to Icons.Filled.FormatAlignJustify,
-                "right" to Icons.AutoMirrored.Filled.FormatAlignRight,
-            ).forEach { (value, icon) ->
-                FilterChip(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    label = { Icon(icon, contentDescription = value) },
+                    "left" to Icons.AutoMirrored.Filled.FormatAlignLeft,
+                    "justify" to Icons.Filled.FormatAlignJustify,
+                    "right" to Icons.AutoMirrored.Filled.FormatAlignRight,
                 )
-            }
+                .forEach { (value, icon) ->
+                    FilterChip(
+                        selected = selected == value,
+                        onClick = { onSelect(value) },
+                        label = { Icon(icon, contentDescription = value) },
+                    )
+                }
         }
     }
 }
@@ -442,16 +449,17 @@ private fun TextSettingsPreviewPane(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(170.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(background)
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                RoundedCornerShape(14.dp),
-            ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(170.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(background)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                    RoundedCornerShape(14.dp),
+                )
     ) {
         TextSettingsPreviewWebView(
             settings = settings,

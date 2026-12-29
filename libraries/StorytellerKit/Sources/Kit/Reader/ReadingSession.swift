@@ -84,7 +84,9 @@ public final class ReadingSession {
     var isEnded = false
     var bookmarkToggleInFlight = false
     public var isBrowsing: Bool { navigation.browseLocation != nil }
-    public var isFreeBrowsing: Bool { navigation.freeBrowseExplicit || navigation.freeBrowseFromScroll }
+    public var isFreeBrowsing: Bool {
+        navigation.freeBrowseExplicit || navigation.freeBrowseFromScroll
+    }
     public var freeBrowseIndicatorActive: Bool {
         isFreeBrowsing || canSnapBack(in: navigation.settledSnapshot)
     }

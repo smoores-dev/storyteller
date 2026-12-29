@@ -1768,10 +1768,14 @@ public actor BookServiceActor {
     }
 
     public func importCommunityRatings(
-        for bookID: BookID, sources: [CommunityRatingImport]
+        for bookID: BookID,
+        sources: [CommunityRatingImport],
     ) async -> BookMetadata? {
         guard let storyteller = await storytellerActor(for: bookID.sourceID) else { return nil }
-        let imported = await storyteller.importCommunityRatings(bookUUID: bookID.uuid, sources: sources)
+        let imported = await storyteller.importCommunityRatings(
+            bookUUID: bookID.uuid,
+            sources: sources,
+        )
         let refreshed = await refreshBookFromSource(bookID: bookID, policy: .forceRefresh)
         guard let imported else { return nil }
         if let book = refreshed.book, refreshed.source == .source { return book }

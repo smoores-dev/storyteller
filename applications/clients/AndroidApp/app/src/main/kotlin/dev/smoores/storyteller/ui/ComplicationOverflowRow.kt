@@ -55,29 +55,40 @@ internal fun ComplicationOverflowRow(
         val controls = mutableListOf<Placeable>()
         var width = 0
         for ((index, complication) in slots.withIndex()) {
-            val control = subcompose(index) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(if (editSlot == null) Modifier else Modifier.clearAndSetSemantics {}) {
-                        PlayerComplicationView(
-                            complication = complication,
-                            display = display,
-                            actions = actions,
-                            style = ComplicationStyle.MenuBar(contentColor),
-                            isOrientationLocked = isOrientationLocked,
-                            contentColor = contentColor,
-                        )
+            val control =
+                subcompose(index) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                if (editSlot == null) Modifier else Modifier.clearAndSetSemantics {}
+                            ) {
+                                PlayerComplicationView(
+                                    complication = complication,
+                                    display = display,
+                                    actions = actions,
+                                    style = ComplicationStyle.MenuBar(contentColor),
+                                    isOrientationLocked = isOrientationLocked,
+                                    contentColor = contentColor,
+                                )
+                            }
+                            if (editSlot != null) {
+                                Box(
+                                    Modifier.matchParentSize()
+                                        .clickable { editSlot(index) }
+                                        .semantics { contentDescription = complication.editorLabel }
+                                        .padding(2.dp)
+                                        .slotOutline(contentColor)
+                                )
+                            }
+                        }
                     }
-                    if (editSlot != null) {
-                        Box(
-                            Modifier.matchParentSize()
-                                .clickable { editSlot(index) }
-                                .semantics { contentDescription = complication.editorLabel }
-                                .padding(2.dp)
-                                .slotOutline(contentColor),
+                    .single()
+                    .measure(
+                        Constraints(
+                            minWidth = 44.dp.roundToPx(),
+                            minHeight = height,
+                            maxHeight = height,
                         )
-                    }
-                }
-            }.single().measure(Constraints(minWidth = 44.dp.roundToPx(), minHeight = height, maxHeight = height))
+                    )
             if (width + control.width > available) break
             controls.add(control)
             width += control.width
@@ -88,11 +99,22 @@ internal fun ComplicationOverflowRow(
             }
         }
         val visibleCount = controls.size
-        val overflow = if (visibleCount < slots.size) {
-            subcompose("overflow") {
-                OverflowControls(slots, visibleCount, display, actions, isOrientationLocked, contentColor, editSlot)
-            }.single().measure(Constraints.fixed(height, height))
-        } else null
+        val overflow =
+            if (visibleCount < slots.size) {
+                subcompose("overflow") {
+                        OverflowControls(
+                            slots,
+                            visibleCount,
+                            display,
+                            actions,
+                            isOrientationLocked,
+                            contentColor,
+                            editSlot,
+                        )
+                    }
+                    .single()
+                    .measure(Constraints.fixed(height, height))
+            } else null
         val used = width + (overflow?.width ?: 0)
         layout(available, height) {
             var x = (available - used).coerceAtLeast(0)
@@ -109,10 +131,11 @@ private fun Modifier.slotOutline(color: Color) = drawBehind {
     drawRoundRect(
         color = color.copy(alpha = 0.45f),
         cornerRadius = CornerRadius(8.dp.toPx()),
-        style = Stroke(
-            width = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-        ),
+        style =
+            Stroke(
+                width = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+            ),
     )
 }
 
@@ -134,27 +157,36 @@ private fun OverflowControls(
         expanded = false
         action()
     }
-    val overflowActions = actions.copy(
-        onOpenChapters = { open(actions.onOpenChapters) },
-        onOpenBookmarks = { open(actions.onOpenBookmarks) },
-        onOpenReadingTimeline = { open(actions.onOpenReadingTimeline) },
-        onOpenImageGallery = { open(actions.onOpenImageGallery) },
-        onOpenSearch = { open(actions.onOpenSearch) },
-        onOpenTextSettings = { open(actions.onOpenTextSettings) },
-        onOpenSleepTimer = { open(actions.onOpenSleepTimer) },
-        onOpenVolume = { open(actions.onOpenVolume) },
-    )
+    val overflowActions =
+        actions.copy(
+            onOpenChapters = { open(actions.onOpenChapters) },
+            onOpenBookmarks = { open(actions.onOpenBookmarks) },
+            onOpenReadingTimeline = { open(actions.onOpenReadingTimeline) },
+            onOpenImageGallery = { open(actions.onOpenImageGallery) },
+            onOpenSearch = { open(actions.onOpenSearch) },
+            onOpenTextSettings = { open(actions.onOpenTextSettings) },
+            onOpenSleepTimer = { open(actions.onOpenSleepTimer) },
+            onOpenVolume = { open(actions.onOpenVolume) },
+        )
     Box {
         IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Default.MoreHoriz, contentDescription = "More reader controls", tint = contentColor)
+            Icon(
+                Icons.Default.MoreHoriz,
+                contentDescription = "More reader controls",
+                tint = contentColor,
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            Column(Modifier.width(260.dp).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.width(260.dp).padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 for (index in firstHidden until slots.size) {
                     val complication = slots[index]
                     if (editSlot != null && complication == PlayerComplication.NONE) {
                         Box(
-                            Modifier.fillMaxWidth().height(48.dp)
+                            Modifier.fillMaxWidth()
+                                .height(48.dp)
                                 .clickable { open { editSlot(index) } }
                                 .padding(2.dp)
                                 .slotOutline(MaterialTheme.colorScheme.onSurface),
@@ -171,7 +203,9 @@ private fun OverflowControls(
                     }
                     Box {
                         Row(
-                            modifier = if (editSlot == null) Modifier else Modifier.clearAndSetSemantics {},
+                            modifier =
+                                if (editSlot == null) Modifier
+                                else Modifier.clearAndSetSemantics {},
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(complication.displayName, modifier = Modifier.weight(1f))
@@ -179,7 +213,8 @@ private fun OverflowControls(
                                 complication = complication,
                                 display = display,
                                 actions = overflowActions,
-                                style = ComplicationStyle.MenuBar(MaterialTheme.colorScheme.onSurface),
+                                style =
+                                    ComplicationStyle.MenuBar(MaterialTheme.colorScheme.onSurface),
                                 isOrientationLocked = isOrientationLocked,
                                 contentColor = MaterialTheme.colorScheme.onSurface,
                             )
@@ -188,7 +223,7 @@ private fun OverflowControls(
                             Box(
                                 Modifier.matchParentSize()
                                     .clickable { open { editSlot(index) } }
-                                    .semantics { contentDescription = complication.editorLabel },
+                                    .semantics { contentDescription = complication.editorLabel }
                             )
                         }
                     }

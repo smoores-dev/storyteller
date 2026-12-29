@@ -20,8 +20,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.0"
 }
 
-val developmentDebugging = providers.gradleProperty("storyteller.debugBuild")
-    .map(String::toBoolean).getOrElse(false)
+val developmentDebugging =
+    providers.gradleProperty("storyteller.debugBuild").map(String::toBoolean).getOrElse(false)
 
 val defaultAppIdSuffix = ".dev3"
 val appIdSuffix = System.getenv("STORYTELLER_ANDROID_APP_ID_SUFFIX") ?: defaultAppIdSuffix
@@ -52,20 +52,27 @@ android {
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
         getByName("debug") {
             // Keeps debug installs from colliding with the store app or the v2
             // app's .dev builds, which share the dev.smoores.Storyteller namespace.
             applicationIdSuffix = appIdSuffix
             if (appIdSuffix != defaultAppIdSuffix) {
-                manifestPlaceholders["appLabel"] = "Storyteller v3 (${appIdSuffix.removePrefix(".")})"
+                manifestPlaceholders["appLabel"] =
+                    "Storyteller v3 (${appIdSuffix.removePrefix(".")})"
             }
             isDebuggable = developmentDebugging
             isJniDebuggable = developmentDebugging
             isMinifyEnabled = !developmentDebugging
             isShrinkResources = !developmentDebugging
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
@@ -73,15 +80,18 @@ android {
         signingConfigs {
             create("ci") {
                 storeFile = file(ciSigningKeystorePath)
-                storePassword = requireNotNull(ciSigningStorePassword) {
-                    "ANDROID_SIGNING_STORE_PASSWORD is required when CI signing is enabled"
-                }
-                keyAlias = requireNotNull(ciSigningKeyAlias) {
-                    "ANDROID_SIGNING_KEY_ALIAS is required when CI signing is enabled"
-                }
-                keyPassword = requireNotNull(ciSigningKeyPassword) {
-                    "ANDROID_SIGNING_KEY_PASSWORD is required when CI signing is enabled"
-                }
+                storePassword =
+                    requireNotNull(ciSigningStorePassword) {
+                        "ANDROID_SIGNING_STORE_PASSWORD is required when CI signing is enabled"
+                    }
+                keyAlias =
+                    requireNotNull(ciSigningKeyAlias) {
+                        "ANDROID_SIGNING_KEY_ALIAS is required when CI signing is enabled"
+                    }
+                keyPassword =
+                    requireNotNull(ciSigningKeyPassword) {
+                        "ANDROID_SIGNING_KEY_PASSWORD is required when CI signing is enabled"
+                    }
             }
         }
         buildTypes {
@@ -108,27 +118,22 @@ android {
         getByName("main") {
             java.srcDirs(
                 // jextract-generated bindings for the StorytellerAndroidBridge Swift module
-                "../swift/.build/plugins/outputs/swift/StorytellerAndroidBridge/destination/JExtractSwiftPlugin/src/generated/java",
+                "../swift/.build/plugins/outputs/swift/StorytellerAndroidBridge/destination/JExtractSwiftPlugin/src/generated/java"
             )
         }
     }
 }
 
 abstract class GenerateSharedResources : DefaultTask() {
-    @get:InputFile
-    abstract val appIcon: RegularFileProperty
+    @get:InputFile abstract val appIcon: RegularFileProperty
 
-    @get:InputFile
-    abstract val adaptiveIconForeground: RegularFileProperty
+    @get:InputFile abstract val adaptiveIconForeground: RegularFileProperty
 
-    @get:InputFile
-    abstract val readaloudIcon: RegularFileProperty
+    @get:InputFile abstract val readaloudIcon: RegularFileProperty
 
-    @get:InputFile
-    abstract val youngSerifFont: RegularFileProperty
+    @get:InputFile abstract val youngSerifFont: RegularFileProperty
 
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
     fun generate() {
@@ -155,11 +160,10 @@ abstract class GenerateSharedResources : DefaultTask() {
 }
 
 /**
- * Stages the shared reader web stack (foliate_wrap.html, FoliateManager.js,
- * foliate-js, ...) from the common core into APK assets under reader/, where
- * WebViewAssetLoader serves it at https://appassets.androidplatform.net/reader/.
- * Also stages the bundled reader fonts under reader-fonts/, extracted to
- * filesDir at startup for Swift CustomFontsActor (Bundle.module is
+ * Stages the shared reader web stack (foliate_wrap.html, FoliateManager.js, foliate-js, ...) from
+ * the common core into APK assets under reader/, where WebViewAssetLoader serves it at
+ * https://appassets.androidplatform.net/reader/. Also stages the bundled reader fonts under
+ * reader-fonts/, extracted to filesDir at startup for Swift CustomFontsActor (Bundle.module is
  * unavailable on Android).
  */
 abstract class GenerateReaderAssets : DefaultTask() {
@@ -171,15 +175,17 @@ abstract class GenerateReaderAssets : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val readerFonts: DirectoryProperty
 
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
     fun generate() {
         val fontsOutput = outputDirectory.dir("reader-fonts").get().asFile
         fontsOutput.deleteRecursively()
         fontsOutput.mkdirs()
-        readerFonts.get().asFile.listFiles()
+        readerFonts
+            .get()
+            .asFile
+            .listFiles()
             .orEmpty()
             .filter { it.isFile && it.extension.lowercase() in setOf("ttf", "otf") }
             .forEach { it.copyTo(fontsOutput.resolve(it.name), overwrite = true) }
@@ -187,20 +193,22 @@ abstract class GenerateReaderAssets : DefaultTask() {
         val source = webResources.get().asFile
         val output = outputDirectory.dir("reader").get().asFile
         output.deleteRecursively()
-        val excludedNames = setOf(
-            ".git",
-            ".github",
-            ".gitattributes",
-            ".gitignore",
-            "rollup",
-            "tests",
-            "node_modules",
-            "package.json",
-            "package-lock.json",
-            "rollup.config.js",
-            "eslint.config.js",
-        )
-        source.walkTopDown()
+        val excludedNames =
+            setOf(
+                ".git",
+                ".github",
+                ".gitattributes",
+                ".gitignore",
+                "rollup",
+                "tests",
+                "node_modules",
+                "package.json",
+                "package-lock.json",
+                "rollup.config.js",
+                "eslint.config.js",
+            )
+        source
+            .walkTopDown()
             .onEnter { it.name !in excludedNames }
             .filter { it.isFile && it.name !in excludedNames }
             .forEach { file ->
@@ -212,33 +220,33 @@ abstract class GenerateReaderAssets : DefaultTask() {
 }
 
 /**
- * Renders the playback speed badges Android Auto shows on the cycle-speed
- * button, one per rate the app can reach: the phone slider's 0.05 grid plus
- * the 5x cycle step. Generated at build time so no rasterized assets live in
- * the repository.
+ * Renders the playback speed badges Android Auto shows on the cycle-speed button, one per rate the
+ * app can reach: the phone slider's 0.05 grid plus the 5x cycle step. Generated at build time so no
+ * rasterized assets live in the repository.
  */
 abstract class GeneratePlaybackSpeedIcons : DefaultTask() {
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
     fun generate() {
         System.setProperty("java.awt.headless", "true")
-        val densities = linkedMapOf(
-            "mdpi" to 48,
-            "hdpi" to 72,
-            "xhdpi" to 96,
-            "xxhdpi" to 144,
-            "xxxhdpi" to 192,
-        )
+        val densities =
+            linkedMapOf(
+                "mdpi" to 48,
+                "hdpi" to 72,
+                "xhdpi" to 96,
+                "xxhdpi" to 144,
+                "xxxhdpi" to 192,
+            )
         val rateHundredths = (50..300 step 5) + 500
 
         for (hundredths in rateHundredths) {
             for ((qualifier, sizePixels) in densities) {
-                val file = outputDirectory
-                    .file("drawable-$qualifier/${resourceName(hundredths)}.png")
-                    .get()
-                    .asFile
+                val file =
+                    outputDirectory
+                        .file("drawable-$qualifier/${resourceName(hundredths)}.png")
+                        .get()
+                        .asFile
                 file.parentFile.mkdirs()
                 ImageIO.write(renderBadge(label(hundredths), sizePixels), "png", file)
             }
@@ -259,7 +267,7 @@ abstract class GeneratePlaybackSpeedIcons : DefaultTask() {
                 }
                 appendLine("    </array>")
                 appendLine("</resources>")
-            },
+            }
         )
     }
 
@@ -294,13 +302,12 @@ abstract class GeneratePlaybackSpeedIcons : DefaultTask() {
         val context = graphics.fontRenderContext
         val baseFont = Font(Font.SANS_SERIF, Font.BOLD, 100)
         val probe = baseFont.createGlyphVector(context, text).visualBounds
-        val scale = minOf(
-            sizePixels * 0.94 / probe.width,
-            sizePixels * 0.42 / probe.height,
-        )
-        val glyphs = baseFont
-            .deriveFont((100 * scale).toFloat())
-            .createGlyphVector(context, text)
+        val scale =
+            minOf(
+                sizePixels * 0.94 / probe.width,
+                sizePixels * 0.42 / probe.height,
+            )
+        val glyphs = baseFont.deriveFont((100 * scale).toFloat()).createGlyphVector(context, text)
         val bounds = glyphs.visualBounds
         graphics.color = Color.WHITE
         graphics.drawGlyphVector(
@@ -313,44 +320,40 @@ abstract class GeneratePlaybackSpeedIcons : DefaultTask() {
     }
 }
 
-val generateSharedResources = tasks.register<GenerateSharedResources>("generateSharedResources") {
-    appIcon.set(
-        rootProject.layout.projectDirectory.file(
-            "generated/app_icon.png"
+val generateSharedResources =
+    tasks.register<GenerateSharedResources>("generateSharedResources") {
+        appIcon.set(rootProject.layout.projectDirectory.file("generated/app_icon.png"))
+        adaptiveIconForeground.set(
+            rootProject.layout.projectDirectory.file("generated/icon_android_foreground.png")
         )
-    )
-    adaptiveIconForeground.set(
-        rootProject.layout.projectDirectory.file(
-            "generated/icon_android_foreground.png"
+        readaloudIcon.set(
+            rootProject.layout.projectDirectory.file(
+                "../XCodeApps/Assets.xcassets/readalong.imageset/readaloud.svg"
+            )
         )
-    )
-    readaloudIcon.set(
-        rootProject.layout.projectDirectory.file(
-            "../XCodeApps/Assets.xcassets/readalong.imageset/readaloud.svg"
+        youngSerifFont.set(
+            rootProject.layout.projectDirectory.file(
+                "../../../libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts/YoungSerif.ttf"
+            )
         )
-    )
-    youngSerifFont.set(
-        rootProject.layout.projectDirectory.file(
-            "../../../libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts/YoungSerif.ttf"
-        )
-    )
-}
+    }
 
 val generatePlaybackSpeedIcons =
     tasks.register<GeneratePlaybackSpeedIcons>("generatePlaybackSpeedIcons")
 
-val generateReaderAssets = tasks.register<GenerateReaderAssets>("generateReaderAssets") {
-    webResources.set(
-        rootProject.layout.projectDirectory.dir(
-            "../../../libraries/StorytellerKit/Sources/Kit/Resources/WebResources"
+val generateReaderAssets =
+    tasks.register<GenerateReaderAssets>("generateReaderAssets") {
+        webResources.set(
+            rootProject.layout.projectDirectory.dir(
+                "../../../libraries/StorytellerKit/Sources/Kit/Resources/WebResources"
+            )
         )
-    )
-    readerFonts.set(
-        rootProject.layout.projectDirectory.dir(
-            "../../../libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts"
+        readerFonts.set(
+            rootProject.layout.projectDirectory.dir(
+                "../../../libraries/StorytellerKit/Sources/Kit/Resources/assets/fonts"
+            )
         )
-    )
-}
+    }
 
 androidComponents {
     onVariants { variant ->

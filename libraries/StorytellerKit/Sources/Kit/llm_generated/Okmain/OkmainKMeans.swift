@@ -15,8 +15,12 @@ enum OkmainKMeans {
     }
 
     static func squaredDistance(
-        _ cl: Float, _ ca: Float, _ cb: Float,
-        _ l: Float, _ a: Float, _ b: Float,
+        _ cl: Float,
+        _ ca: Float,
+        _ cb: Float,
+        _ l: Float,
+        _ a: Float,
+        _ b: Float,
     ) -> Float {
         let dl = cl - l
         let da = ca - a
@@ -46,7 +50,8 @@ enum OkmainKMeans {
         for i in 0..<centroids.count {
             for j in (i + 1)..<centroids.count
             where squaredDistanceOklab(centroids[i], centroids[j])
-                < adaptiveMinCentroidDistanceSquared {
+                < adaptiveMinCentroidDistanceSquared
+            {
                 count += 1
             }
         }
@@ -86,8 +91,13 @@ enum OkmainKMeans {
 
         var assignments = [UInt8](repeating: 0, count: n)
         lloydsLoop(
-            rng: &rng, sample: sample, k: k,
-            assignments: &assignments, cl: &cl, ca: &ca, cb: &cb,
+            rng: &rng,
+            sample: sample,
+            k: k,
+            assignments: &assignments,
+            cl: &cl,
+            ca: &ca,
+            cb: &cb,
         )
 
         var centroids = [OkmainOklab]()
@@ -106,12 +116,18 @@ enum OkmainKMeans {
         sample: OkmainSampledOklab,
         k: Int,
         assignments: inout [UInt8],
-        cl: inout [Float], ca: inout [Float], cb: inout [Float],
+        cl: inout [Float],
+        ca: inout [Float],
+        cb: inout [Float],
     ) {
         for _ in 0..<lloydsMaxIterations {
             assignPoints(sample: sample, cl: cl, ca: ca, cb: cb, assignments: &assignments)
             let (shiftSquared, counts) = updateCentroids(
-                sample: sample, assignments: assignments, cl: &cl, ca: &ca, cb: &cb,
+                sample: sample,
+                assignments: assignments,
+                cl: &cl,
+                ca: &ca,
+                cb: &cb,
             )
 
             for i in 0..<k where counts[i] == 0 {
@@ -127,7 +143,9 @@ enum OkmainKMeans {
 
     private static func assignPoints(
         sample: OkmainSampledOklab,
-        cl: [Float], ca: [Float], cb: [Float],
+        cl: [Float],
+        ca: [Float],
+        cb: [Float],
         assignments: inout [UInt8],
     ) {
         for i in 0..<assignments.count {
@@ -135,8 +153,12 @@ enum OkmainKMeans {
             var minIndex = 0
             for j in 0..<maxCentroids {
                 let d = squaredDistance(
-                    cl[j], ca[j], cb[j],
-                    sample.l[i], sample.a[i], sample.b[i],
+                    cl[j],
+                    ca[j],
+                    cb[j],
+                    sample.l[i],
+                    sample.a[i],
+                    sample.b[i],
                 )
                 if d < minDistance {
                     minDistance = d
@@ -150,7 +172,9 @@ enum OkmainKMeans {
     private static func updateCentroids(
         sample: OkmainSampledOklab,
         assignments: [UInt8],
-        cl: inout [Float], ca: inout [Float], cb: inout [Float],
+        cl: inout [Float],
+        ca: inout [Float],
+        cb: inout [Float],
     ) -> (shiftSquared: Float, counts: [UInt32]) {
         var countsF = [Float](repeating: 0, count: maxCentroids)
         var sumsL = [Float](repeating: 0, count: maxCentroids)
@@ -231,7 +255,9 @@ enum OkmainKMeans {
             var candidates = [Int](repeating: 0, count: greedyInitCandidates)
             for j in 0..<greedyInitCandidates {
                 candidates[j] = sampleByDistance(
-                    rng: &rng, minDistances: minDistances, sum: minDistancesSum,
+                    rng: &rng,
+                    minDistances: minDistances,
+                    sum: minDistancesSum,
                 )
             }
 
@@ -248,7 +274,14 @@ enum OkmainKMeans {
                 let currentMin = minDistances[i]
                 for j in 0..<greedyInitCandidates {
                     let d = min(
-                        squaredDistance(candidatesL[j], candidatesA[j], candidatesB[j], li, ai, bi),
+                        squaredDistance(
+                            candidatesL[j],
+                            candidatesA[j],
+                            candidatesB[j],
+                            li,
+                            ai,
+                            bi,
+                        ),
                         currentMin,
                     )
                     candidateMinDistances[j][i] = d

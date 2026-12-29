@@ -68,10 +68,18 @@ import Testing
 
     var completed: [String] = []
     let probe = Task {
-        if let hit = await pools.load(sourceID: "slow", cached: { "disk" }, fetch: { "unexpected" }) {
+        if let hit = await pools.load(
+            sourceID: "slow",
+            cached: { "disk" },
+            fetch: { "unexpected" },
+        ) {
             completed.append(hit)
         }
-        if let fetched = await pools.load(sourceID: "healthy", cached: { nil }, fetch: { "network" }) {
+        if let fetched = await pools.load(
+            sourceID: "healthy",
+            cached: { nil },
+            fetch: { "network" },
+        ) {
             completed.append(fetched)
         }
     }
@@ -110,8 +118,12 @@ import Testing
     let book = BookID(sourceID: source.sourceRecord.id, uuid: UUID().uuidString)
     func load() async -> CoverLoadResponse {
         await cache.cover(
-            for: book, audio: false, ask: .sized(width: 209, height: 320),
-            version: nil, allowNetwork: true, policy: .cachedThenFetch,
+            for: book,
+            audio: false,
+            ask: .sized(width: 209, height: 320),
+            version: nil,
+            allowNetwork: true,
+            policy: .cachedThenFetch,
         )
     }
     guard case .skippedOffline = await load() else {
@@ -135,7 +147,10 @@ private actor ConnectingCatalogSource: BookSourceActor {
 
     init(id: String = "test", behavior: CoverBehavior = .missing) {
         sourceRecord = BookSourceRecord(
-            id: id, name: "Test", kind: .storyteller, capabilities: .storyteller,
+            id: id,
+            name: "Test",
+            kind: .storyteller,
+            capabilities: .storyteller,
         )
         self.behavior = behavior
     }

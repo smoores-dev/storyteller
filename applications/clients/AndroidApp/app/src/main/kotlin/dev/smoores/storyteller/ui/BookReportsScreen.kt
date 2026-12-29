@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -73,28 +73,32 @@ internal object AlignmentGrades {
         val known = orderedGrades.mapNotNull { grade ->
             counts[grade]?.takeIf { it > 0 }?.let { grade to it }
         }
-        val extras = counts
-            .filterKeys { it !in orderedGrades }
-            .filterValues { it > 0 }
-            .toList()
-            .sortedBy { it.first }
+        val extras =
+            counts
+                .filterKeys { it !in orderedGrades }
+                .filterValues { it > 0 }
+                .toList()
+                .sortedBy { it.first }
         return known + extras
     }
 
-    fun worstFirst(books: List<Book>): List<Book> = books
-        .filter { it.alignmentSummary != null }
-        .sortedWith(
-            compareBy<Book> { rank(it.alignmentSummary?.grade ?: "") }
-                .thenBy { it.sortTitle.lowercase() },
-        )
+    fun worstFirst(books: List<Book>): List<Book> =
+        books
+            .filter { it.alignmentSummary != null }
+            .sortedWith(
+                compareBy<Book> { rank(it.alignmentSummary?.grade ?: "") }
+                    .thenBy { it.sortTitle.lowercase() }
+            )
 
-    fun color(grade: String): Color = when (grade.firstOrNull()) {
-        'A' -> Color(0xff4caf50)
-        'B' -> Color(0xffffc107)
-        'C', 'D' -> Color(0xffff9800)
-        'F' -> Color(0xfff44336)
-        else -> Color(0xff9e9e9e)
-    }
+    fun color(grade: String): Color =
+        when (grade.firstOrNull()) {
+            'A' -> Color(0xff4caf50)
+            'B' -> Color(0xffffc107)
+            'C',
+            'D' -> Color(0xffff9800)
+            'F' -> Color(0xfff44336)
+            else -> Color(0xff9e9e9e)
+        }
 }
 
 // Kotlin port of Kit's AlignmentMatchOverlap: longest common contiguous run of
@@ -102,11 +106,9 @@ internal object AlignmentGrades {
 internal object AlignmentMatch {
     data class TokenRun(val aStart: Int, val bStart: Int, val length: Int)
 
-    fun tokenize(text: String): List<String> =
-        text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    fun tokenize(text: String): List<String> = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
 
-    private fun normalize(token: String): String =
-        token.lowercase().filter { it.isLetterOrDigit() }
+    private fun normalize(token: String): String = token.lowercase().filter { it.isLetterOrDigit() }
 
     fun longestCommonRun(a: List<String>, b: List<String>): TokenRun? {
         val na = a.map(::normalize)
@@ -154,10 +156,10 @@ internal fun GradePill(grade: String) {
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.16f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier =
+            Modifier.clip(RoundedCornerShape(50))
+                .background(color.copy(alpha = 0.16f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
@@ -176,9 +178,10 @@ internal fun BookReportsScreen(
     var reportBook by remember { mutableStateOf<Book?>(null) }
 
     val graded = remember(books) { AlignmentGrades.worstFirst(books) }
-    val facets = remember(graded) {
-        AlignmentGrades.orderedFacets(graded.groupingBy(::grade).eachCount())
-    }
+    val facets =
+        remember(graded) {
+            AlignmentGrades.orderedFacets(graded.groupingBy(::grade).eachCount())
+        }
     val visible = graded.filter { book ->
         (gradeFilter == null || grade(book) == gradeFilter) &&
             (searchText.isBlank() || book.title.contains(searchText.trim(), ignoreCase = true))
@@ -201,15 +204,13 @@ internal fun BookReportsScreen(
             onValueChange = { searchText = it },
             label = { Text("Search reports") },
             singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
@@ -226,10 +227,9 @@ internal fun BookReportsScreen(
                     label = { Text("$facetGrade ($count)") },
                     leadingIcon = {
                         Box(
-                            Modifier
-                                .size(10.dp)
+                            Modifier.size(10.dp)
                                 .clip(CircleShape)
-                                .background(AlignmentGrades.color(facetGrade)),
+                                .background(AlignmentGrades.color(facetGrade))
                         )
                     },
                 )
@@ -271,10 +271,10 @@ private fun BookReportRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = open)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClick = open)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         BookCover(
             book = book,
@@ -304,10 +304,11 @@ private fun BookReportRow(
             }
             Text(
                 buildList {
-                    if (summary.missingSentences > 0) add("${summary.missingSentences} missing")
-                    if (summary.mutedChapters > 0) add("${summary.mutedChapters} muted")
-                    summary.score?.let { add("$it%") }
-                }.joinToString(" \u00B7 "),
+                        if (summary.missingSentences > 0) add("${summary.missingSentences} missing")
+                        if (summary.mutedChapters > 0) add("${summary.mutedChapters} muted")
+                        summary.score?.let { add("$it%") }
+                    }
+                    .joinToString(" \u00B7 "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -374,7 +375,8 @@ internal fun BookAlignmentReportScreen(
                             excludedAudioFiles = audioExcluded,
                         ),
                     )
-                }.getOrDefault(false)
+                }
+                    .getOrDefault(false)
                 if (success) {
                     runCatching { loadReport(book) }.getOrNull()?.let { report = it }
                 } else {
@@ -384,16 +386,10 @@ internal fun BookAlignmentReportScreen(
             }
     }
 
-    Column(
-        modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp),
-    ) {
+    Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         ) {
             Text(
                 book.title,
@@ -408,107 +404,163 @@ internal fun BookAlignmentReportScreen(
                 "Done",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .padding(start = 12.dp)
-                    .clickable(onClick = navigateBack),
+                modifier = Modifier.padding(start = 12.dp).clickable(onClick = navigateBack),
             )
         }
         val current = report
         when {
-            loadFailed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "The alignment report could not be loaded.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            current == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { SummaryCard(current, saveError) }
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val chapterTotal = current.chapters.size
-                        val shown = current.chapters.count { !flaggedOnly || it.flagged }
-                        Text(
-                            "Chapters ($shown of $chapterTotal)",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            "Flagged Only",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Switch(
-                            checked = flaggedOnly,
-                            onCheckedChange = { flaggedOnly = it },
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-                items(
-                    current.chapters.filter { !flaggedOnly || it.flagged },
-                    key = AlignmentReportChapter::href,
-                ) { chapter ->
-                    ChapterRow(
-                        chapter = chapter,
-                        markedOk = markedOk[chapter.href] == true,
-                        excludedFromScore = excluded[chapter.href] == true,
-                        setMarkedOk = {
-                            markedOk = markedOk + (chapter.href to it)
-                            overrideRevision += 1
-                        },
-                        setExcluded = {
-                            excluded = excluded + (chapter.href to it)
-                            overrideRevision += 1
-                        },
+            loadFailed ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "The alignment report could not be loaded.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (current.unalignedChapters.isNotEmpty()) {
+            current == null ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            else ->
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item { SummaryCard(current, saveError) }
                     item {
-                        Text(
-                            "Unaligned Chapters",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            val chapterTotal = current.chapters.size
+                            val shown = current.chapters.count { !flaggedOnly || it.flagged }
+                            Text(
+                                "Chapters ($shown of $chapterTotal)",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "Flagged Only",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Switch(
+                                checked = flaggedOnly,
+                                onCheckedChange = { flaggedOnly = it },
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                     items(
-                        current.unalignedChapters,
-                        key = { "unaligned-${it.href}" },
+                        current.chapters.filter { !flaggedOnly || it.flagged },
+                        key = AlignmentReportChapter::href,
                     ) { chapter ->
-                        Column(Modifier.fillMaxWidth()) {
+                        ChapterRow(
+                            chapter = chapter,
+                            markedOk = markedOk[chapter.href] == true,
+                            excludedFromScore = excluded[chapter.href] == true,
+                            setMarkedOk = {
+                                markedOk = markedOk + (chapter.href to it)
+                                overrideRevision += 1
+                            },
+                            setExcluded = {
+                                excluded = excluded + (chapter.href to it)
+                                overrideRevision += 1
+                            },
+                        )
+                    }
+                    if (current.unalignedChapters.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Unaligned Chapters",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                        items(
+                            current.unalignedChapters,
+                            key = { "unaligned-${it.href}" },
+                        ) { chapter ->
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            chapter.label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        Text(
+                                            chapter.reason,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        chapter.preview
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?.let {
+                                                Text(
+                                                    it,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color =
+                                                        MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2,
+                                                )
+                                            }
+                                    }
+                                    Text(
+                                        "Intended",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Switch(
+                                        checked = intended[chapter.href] == true,
+                                        onCheckedChange = {
+                                            intended = intended + (chapter.href to it)
+                                            overrideRevision += 1
+                                        },
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (current.unalignedAudioFiles.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Unaligned Audio",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                        }
+                        items(
+                            current.unalignedAudioFiles,
+                            key = { "audio-${it.filepath}" },
+                        ) { file ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        chapter.label,
+                                        file.title ?: file.filepath,
                                         style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
                                     )
-                                    Text(
-                                        chapter.reason,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    chapter.preview?.takeIf { it.isNotBlank() }?.let {
-                                        Text(
-                                            it,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                        )
-                                    }
+                                    buildList {
+                                            file.duration?.let { add(formatDuration(it)) }
+                                            file.transcription
+                                                ?.takeIf { it.isNotBlank() }
+                                                ?.let { add(it) }
+                                        }
+                                        .joinToString(" \u00B7 ")
+                                        .takeIf { it.isNotEmpty() }
+                                        ?.let {
+                                            Text(
+                                                it,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                            )
+                                        }
                                 }
                                 Text(
-                                    "Intended",
+                                    "Excluded",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Switch(
-                                    checked = intended[chapter.href] == true,
+                                    checked = audioExcluded[file.filepath] == true,
                                     onCheckedChange = {
-                                        intended = intended + (chapter.href to it)
+                                        audioExcluded = audioExcluded + (file.filepath to it)
                                         overrideRevision += 1
                                     },
                                     modifier = Modifier.padding(start = 8.dp),
@@ -517,54 +569,6 @@ internal fun BookAlignmentReportScreen(
                         }
                     }
                 }
-                if (current.unalignedAudioFiles.isNotEmpty()) {
-                    item {
-                        Text(
-                            "Unaligned Audio",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    items(
-                        current.unalignedAudioFiles,
-                        key = { "audio-${it.filepath}" },
-                    ) { file ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    file.title ?: file.filepath,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                )
-                                buildList {
-                                    file.duration?.let { add(formatDuration(it)) }
-                                    file.transcription?.takeIf { it.isNotBlank() }
-                                        ?.let { add(it) }
-                                }.joinToString(" \u00B7 ").takeIf { it.isNotEmpty() }?.let {
-                                    Text(
-                                        it,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                    )
-                                }
-                            }
-                            Text(
-                                "Excluded",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Switch(
-                                checked = audioExcluded[file.filepath] == true,
-                                onCheckedChange = {
-                                    audioExcluded = audioExcluded + (file.filepath to it)
-                                    overrideRevision += 1
-                                },
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -651,9 +655,7 @@ private fun ChapterRow(
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
             ) {
                 Icon(
                     if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
@@ -665,9 +667,7 @@ private fun ChapterRow(
                     chapter.label,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 4.dp),
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 if (markedOk) {
                     Text(
@@ -700,19 +700,20 @@ private fun ChapterRow(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     chapter.flags.forEach { flag ->
-                        val tone = when (flag.tone) {
-                            "poor" -> MaterialTheme.colorScheme.error
-                            "moderate" -> Color(0xffff9800)
-                            else -> Color(0xff4caf50)
-                        }
+                        val tone =
+                            when (flag.tone) {
+                                "poor" -> MaterialTheme.colorScheme.error
+                                "moderate" -> Color(0xffff9800)
+                                else -> Color(0xff4caf50)
+                            }
                         Text(
                             flag.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = tone,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(tone.copy(alpha = 0.14f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            modifier =
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(tone.copy(alpha = 0.14f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -752,24 +753,19 @@ private fun ChapterRow(
 @Composable
 private fun CoverageBar(coverage: Double) {
     val fraction = coverage.coerceIn(0.0, 1.0).toFloat()
-    val color = when {
-        fraction >= 0.98f -> Color(0xff4caf50)
-        fraction >= 0.90f -> Color(0xffff9800)
-        else -> Color(0xfff44336)
-    }
+    val color =
+        when {
+            fraction >= 0.98f -> Color(0xff4caf50)
+            fraction >= 0.90f -> Color(0xffff9800)
+            else -> Color(0xfff44336)
+        }
     Box(
-        Modifier
-            .fillMaxWidth()
+        Modifier.fillMaxWidth()
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth(fraction)
-                .height(4.dp)
-                .background(color),
-        )
+        Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(color))
     }
 }
 
@@ -780,9 +776,8 @@ private fun MatchContextCard(
     transcript: AlignmentTranscriptionContext?,
 ) {
     if (ebook == null && transcript == null) return
-    val transcriptText = listOfNotNull(transcript?.before, transcript?.after)
-        .joinToString(" ")
-        .trim()
+    val transcriptText =
+        listOfNotNull(transcript?.before, transcript?.after).joinToString(" ").trim()
     val matched = ebook?.matchedSentence ?: ""
     val ebookTokens = AlignmentMatch.tokenize(matched)
     val transcriptTokens = AlignmentMatch.tokenize(transcriptText)
@@ -790,8 +785,7 @@ private fun MatchContextCard(
     val highlight = Color(0xffffeb3b).copy(alpha = 0.45f)
 
     Column(
-        Modifier
-            .fillMaxWidth()
+        Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
             .padding(8.dp),
@@ -807,23 +801,33 @@ private fun MatchContextCard(
             Text("Ebook", style = MaterialTheme.typography.labelSmall)
             Text(
                 buildAnnotatedString {
-                    ebook?.prevSentence?.takeIf { it.isNotEmpty() }?.let {
-                        withStyle(
-                            SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        ) { append("$it ") }
-                    }
+                    ebook
+                        ?.prevSentence
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let {
+                            withStyle(
+                                SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ) {
+                                append("$it ")
+                            }
+                        }
                     append(
                         AlignmentMatch.highlighted(
                             ebookTokens,
                             run?.let { it.aStart until it.aStart + it.length },
                             highlight,
-                        ),
+                        )
                     )
-                    ebook?.nextSentence?.takeIf { it.isNotEmpty() }?.let {
-                        withStyle(
-                            SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                        ) { append(" $it") }
-                    }
+                    ebook
+                        ?.nextSentence
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let {
+                            withStyle(
+                                SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ) {
+                                append(" $it")
+                            }
+                        }
                 },
                 style = MaterialTheme.typography.bodySmall,
             )

@@ -4,26 +4,26 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,19 +38,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Replay
@@ -75,11 +64,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.FullPlayerCustomization
@@ -88,14 +82,14 @@ import dev.smoores.storyteller.model.MiniPlayerSize
 import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.ReaderState
 import dev.smoores.storyteller.model.hasActiveComplication
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 private val MenuBarHeight = 48.dp
-private val SettleSpring = spring<Float>(
-    dampingRatio = 0.86f,
-    stiffness = Spring.StiffnessMediumLow,
-)
+private val SettleSpring =
+    spring<Float>(
+        dampingRatio = 0.86f,
+        stiffness = Spring.StiffnessMediumLow,
+    )
 
 // Single source of truth with ReaderScreen's webview inset arithmetic; heights
 // come from MiniPlayerMetrics so the drawn card and the reserved space agree.
@@ -142,11 +136,12 @@ internal fun ReaderAudioCard(
     var rawExpansion by remember(book.id) { mutableFloatStateOf(0f) }
     var dragBase by remember(book.id) { mutableFloatStateOf(0f) }
 
-    fun damped(raw: Float): Float = when {
-        raw < 0f -> raw * 0.15f
-        raw > 1f -> 1f + (raw - 1f) * 0.15f
-        else -> raw
-    }
+    fun damped(raw: Float): Float =
+        when {
+            raw < 0f -> raw * 0.15f
+            raw > 1f -> 1f + (raw - 1f) * 0.15f
+            else -> raw
+        }
 
     suspend fun settle(expanded: Boolean) {
         rawExpansion = if (expanded) 1f else 0f
@@ -164,11 +159,12 @@ internal fun ReaderAudioCard(
         val screenHeight = maxHeight
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val statusInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val compactTotal = readerAudioCardCompactHeight(
-            config,
-            display.hasAudioNarration,
-            navInset,
-        )
+        val compactTotal =
+            readerAudioCardCompactHeight(
+                config,
+                display.hasAudioNarration,
+                navInset,
+            )
         val hasStatBand = display.hasAudioNarration && config.statSlots.hasActiveComplication
         val expandedTarget =
             (screenHeight - statusInset - MenuBarHeight).coerceAtLeast(compactTotal + 1.dp)
@@ -187,41 +183,45 @@ internal fun ReaderAudioCard(
 
         // Collapses the card with whatever downward drag the inner scroll leaves
         // unconsumed, so a swipe down works anywhere, not just on the handle.
-        val nestedScrollConnection = remember(spanPx) {
-            object : NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (source != NestedScrollSource.UserInput) return Offset.Zero
-                    if (expansion.value < 1f && available.y < 0f) {
-                        val take = maxOf(available.y, -(1f - expansion.value) * spanPx)
-                        dragTo(take)
-                        return Offset(0f, take)
+        val nestedScrollConnection =
+            remember(spanPx) {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        if (expansion.value < 1f && available.y < 0f) {
+                            val take = maxOf(available.y, -(1f - expansion.value) * spanPx)
+                            dragTo(take)
+                            return Offset(0f, take)
+                        }
+                        return Offset.Zero
                     }
-                    return Offset.Zero
-                }
 
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source != NestedScrollSource.UserInput) return Offset.Zero
-                    if (available.y > 0f && expansion.value > 0f) {
-                        dragBase = 1f
-                        dragTo(available.y)
-                        return Offset(0f, available.y)
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (source != NestedScrollSource.UserInput) return Offset.Zero
+                        if (available.y > 0f && expansion.value > 0f) {
+                            dragBase = 1f
+                            dragTo(available.y)
+                            return Offset(0f, available.y)
+                        }
+                        return Offset.Zero
                     }
-                    return Offset.Zero
-                }
 
-                override suspend fun onPreFling(available: Velocity): Velocity {
-                    if (expansion.value >= 1f) return Velocity.Zero
-                    val projected = expansion.value -
-                        decay.calculateTargetValue(0f, available.y) / spanPx
-                    settle(projected > 0.75f)
-                    return available
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (expansion.value >= 1f) return Velocity.Zero
+                        val projected =
+                            expansion.value - decay.calculateTargetValue(0f, available.y) / spanPx
+                        settle(projected > 0.75f)
+                        return available
+                    }
                 }
             }
-        }
 
         AnimatedVisibility(
             visible = visible,
@@ -234,34 +234,30 @@ internal fun ReaderAudioCard(
                 contentColor = contentColor,
                 shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 shadowElevation = 6.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(currentHeight)
-                    .nestedScroll(nestedScrollConnection)
-                    .draggable(
-                        orientation = Orientation.Vertical,
-                        state = rememberDraggableState { dragTo(it) },
-                        onDragStarted = {
-                            rawExpansion = expansion.value.coerceIn(0f, 1f)
-                            dragBase = rawExpansion
-                        },
-                        onDragStopped = { velocity ->
-                            val projected = expansion.value -
-                                decay.calculateTargetValue(0f, velocity) / spanPx
-                            settle(
-                                if (dragBase > 0.5f) projected > 0.75f else projected > 0.25f,
-                            )
-                        },
-                    ),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(currentHeight)
+                        .nestedScroll(nestedScrollConnection)
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = rememberDraggableState { dragTo(it) },
+                            onDragStarted = {
+                                rawExpansion = expansion.value.coerceIn(0f, 1f)
+                                dragBase = rawExpansion
+                            },
+                            onDragStopped = { velocity ->
+                                val projected =
+                                    expansion.value -
+                                        decay.calculateTargetValue(0f, velocity) / spanPx
+                                settle(
+                                    if (dragBase > 0.5f) projected > 0.75f else projected > 0.25f
+                                )
+                            },
+                        ),
             ) {
                 Box(Modifier.fillMaxSize()) {
                     if (progress > 0.02f) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(expandedTarget)
-                                .alpha(fullOpacity),
-                        ) {
+                        Box(Modifier.fillMaxWidth().height(expandedTarget).alpha(fullOpacity)) {
                             ExpandedPlayer(
                                 book = book,
                                 readerState = readerState,
@@ -280,19 +276,14 @@ internal fun ReaderAudioCard(
                     }
 
                     if (progress < 0.985f) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(compactTotal)
-                                .alpha(compactOpacity),
-                        ) {
+                        Box(Modifier.fillMaxWidth().height(compactTotal).alpha(compactOpacity)) {
                             Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                    ) { scope.launch { settle(true) } },
+                                Modifier.fillMaxSize().clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    scope.launch { settle(true) }
+                                }
                             )
                             Column(Modifier.fillMaxSize()) {
                                 MiniPlayerCardContent(
@@ -312,18 +303,20 @@ internal fun ReaderAudioCard(
                                             actions = actions,
                                             contentColor = contentColor,
                                             isOrientationLocked = isOrientationLocked,
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .padding(
-                                                    bottom = MiniPlayerMetrics.statBandInset(navInset),
-                                                ),
+                                            modifier =
+                                                Modifier.align(Alignment.BottomCenter)
+                                                    .padding(
+                                                        bottom =
+                                                            MiniPlayerMetrics.statBandInset(
+                                                                navInset
+                                                            )
+                                                    ),
                                         )
                                     }
                                 }
                             }
                             Box(
-                                Modifier
-                                    .fillMaxWidth()
+                                Modifier.fillMaxWidth()
                                     .padding(top = MiniPlayerMetrics.grabberTopPadding),
                                 contentAlignment = Alignment.TopCenter,
                             ) {
@@ -345,8 +338,8 @@ internal fun SwappablePlayerCover(
     cachedCover: (Book, Boolean) -> Bitmap?,
     modifier: Modifier = Modifier,
 ) {
-    val coverPrefs = LocalContext.current
-        .getSharedPreferences("player_options", Context.MODE_PRIVATE)
+    val coverPrefs =
+        LocalContext.current.getSharedPreferences("player_options", Context.MODE_PRIVATE)
     var showEbookCover by remember {
         mutableStateOf(coverPrefs.getBoolean("showEbookCoverInAudioView", false))
     }
@@ -358,16 +351,15 @@ internal fun SwappablePlayerCover(
         revision = coverRevision,
         load = cover,
         cached = cachedCover,
-        modifier = modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            enabled = canToggleCover,
-        ) {
-            showEbookCover = !showEbookCover
-            coverPrefs.edit()
-                .putBoolean("showEbookCoverInAudioView", showEbookCover)
-                .apply()
-        },
+        modifier =
+            modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = canToggleCover,
+            ) {
+                showEbookCover = !showEbookCover
+                coverPrefs.edit().putBoolean("showEbookCoverInAudioView", showEbookCover).apply()
+            },
         artworkScale = 1f,
         showsPanel = false,
         layersMedia = false,
@@ -382,7 +374,7 @@ private fun DragHandle(modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(width = 36.dp, height = 4.dp)
-            .background(LocalContentColor.current.copy(alpha = 0.4f), CircleShape),
+            .background(LocalContentColor.current.copy(alpha = 0.4f), CircleShape)
     )
 }
 
@@ -409,17 +401,13 @@ private fun ExpandedPlayer(
     val rate = (readerState?.playbackRate ?: 1.0).coerceAtLeast(0.01)
     val volume = readerState?.volume ?: 1.0
     val chapterTotal = readerState?.chapterTotalSeconds ?: 0.0
-    val elapsed = scrubbed?.let { chapterTotal * it }
-        ?: readerState?.chapterElapsedSeconds
-        ?: 0.0
+    val elapsed = scrubbed?.let { chapterTotal * it } ?: readerState?.chapterElapsedSeconds ?: 0.0
     val accent = palette.ratingAccent
     val ink = MaterialTheme.colorScheme.onSurface
     val subtleInk = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .navigationBarsPadding(),
+        Modifier.fillMaxSize().navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Outside the scroll so a downward drag here reaches the card's draggable.
@@ -437,10 +425,9 @@ private fun ExpandedPlayer(
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val minContentHeight = maxHeight
             Column(
-                Modifier
-                    .fillMaxSize()
+                Modifier.fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp)
             ) {
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = minContentHeight),
@@ -452,10 +439,7 @@ private fun ExpandedPlayer(
                         coverRevision = coverRevision,
                         cover = cover,
                         cachedCover = cachedCover,
-                        modifier = Modifier
-                            .widthIn(max = 400.dp)
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
+                        modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f),
                     )
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -466,33 +450,37 @@ private fun ExpandedPlayer(
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
-                        chapterLabel?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                it,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = subtleInk,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                modifier = Modifier.padding(top = 12.dp),
-                            )
-                        }
+                        chapterLabel
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = subtleInk,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    modifier = Modifier.padding(top = 12.dp),
+                                )
+                            }
                     }
 
                     Column(Modifier.fillMaxWidth()) {
                         Slider(
-                            value = (scrubbed ?: (readerState?.chapterFraction ?: 0.0).toFloat())
-                                .coerceIn(0f, 1f),
+                            value =
+                                (scrubbed ?: (readerState?.chapterFraction ?: 0.0).toFloat())
+                                    .coerceIn(0f, 1f),
                             onValueChange = { scrubbed = it },
                             onValueChangeFinished = {
                                 scrubbed?.let { readerControl("seekToFraction", it.toDouble(), "") }
                                 scrubbed = null
                             },
                             valueRange = 0f..1f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = accent,
-                                activeTrackColor = accent,
-                                inactiveTrackColor = palette.accentTrack,
-                            ),
+                            colors =
+                                SliderDefaults.colors(
+                                    thumbColor = accent,
+                                    activeTrackColor = accent,
+                                    inactiveTrackColor = palette.accentTrack,
+                                ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(
@@ -519,10 +507,11 @@ private fun ExpandedPlayer(
 
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            12.dp,
-                            Alignment.CenterHorizontally,
-                        ),
+                        horizontalArrangement =
+                            Arrangement.spacedBy(
+                                12.dp,
+                                Alignment.CenterHorizontally,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TransportButton(
@@ -542,16 +531,18 @@ private fun ExpandedPlayer(
                             onClick = { readerControl("prevSentence", 0.0, "") },
                         )
                         TransportButton(
-                            icon = if (readerState?.isPlaying == true) {
-                                Icons.Outlined.PauseCircleOutline
-                            } else {
-                                Icons.Outlined.PlayCircleOutline
-                            },
-                            contentDescription = if (readerState?.isPlaying == true) {
-                                "Pause"
-                            } else {
-                                "Play"
-                            },
+                            icon =
+                                if (readerState?.isPlaying == true) {
+                                    Icons.Outlined.PauseCircleOutline
+                                } else {
+                                    Icons.Outlined.PlayCircleOutline
+                                },
+                            contentDescription =
+                                if (readerState?.isPlaying == true) {
+                                    "Pause"
+                                } else {
+                                    "Play"
+                                },
                             size = 72.dp,
                             iconSize = 42.dp,
                             palette = palette,
@@ -591,23 +582,24 @@ private fun ExpandedPlayer(
             palette = palette,
             sleepLabel = sleepTimerLabel(readerState),
             sleepActive = readerState?.sleepTimerActive == true,
-            callbacks = FullPlayerControlCallbacks(
-                onSpeed = { showSpeed = true },
-                onChapters = onShowChapters,
-                onVolume = { showVolume = true },
-                onSleepTimer = {
-                    if (readerState?.sleepTimerActive == true) {
-                        readerControl("cancelSleepTimer", 0.0, "")
-                    } else {
-                        showSleepTimer = true
-                    }
-                },
-                onBookmarks = actions.onOpenBookmarks,
-                onReadingTimeline = actions.onOpenReadingTimeline,
-                onImageGallery = actions.onOpenImageGallery,
-                onSearch = actions.onOpenSearch,
-                onTextSettings = actions.onOpenTextSettings,
-            ),
+            callbacks =
+                FullPlayerControlCallbacks(
+                    onSpeed = { showSpeed = true },
+                    onChapters = onShowChapters,
+                    onVolume = { showVolume = true },
+                    onSleepTimer = {
+                        if (readerState?.sleepTimerActive == true) {
+                            readerControl("cancelSleepTimer", 0.0, "")
+                        } else {
+                            showSleepTimer = true
+                        }
+                    },
+                    onBookmarks = actions.onOpenBookmarks,
+                    onReadingTimeline = actions.onOpenReadingTimeline,
+                    onImageGallery = actions.onOpenImageGallery,
+                    onSearch = actions.onOpenSearch,
+                    onTextSettings = actions.onOpenTextSettings,
+                ),
             modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp),
         )
     }
@@ -647,8 +639,9 @@ private fun ExpandedPlayer(
     }
 }
 
-private fun sleepTimerLabel(state: ReaderState?): String = when {
-    state?.sleepTimerActive != true -> "Sleep"
-    state.sleepTimerType == "endOfChapter" -> "End Ch."
-    else -> state.sleepTimerRemaining?.let(::formatPlaybackTime) ?: "Sleep"
-}
+private fun sleepTimerLabel(state: ReaderState?): String =
+    when {
+        state?.sleepTimerActive != true -> "Sleep"
+        state.sleepTimerType == "endOfChapter" -> "End Ch."
+        else -> state.sleepTimerRemaining?.let(::formatPlaybackTime) ?: "Sleep"
+    }

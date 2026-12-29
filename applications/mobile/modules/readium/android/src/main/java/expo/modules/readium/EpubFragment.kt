@@ -11,21 +11,19 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.lifecycleScope
+import kotlin.math.ceil
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubDefaults
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
-import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.epub.css.FontStyle
 import org.readium.r2.navigator.epub.css.FontWeight
-import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.util.BaseActionModeCallback
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.InternalReadiumApi
 import org.readium.r2.shared.extensions.toMap
 import org.readium.r2.shared.publication.Publication
-import kotlin.math.ceil
 
 class SelectionActionModeCallback(private val epubView: EpubView) : BaseActionModeCallback() {
     override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
@@ -39,7 +37,7 @@ class SelectionActionModeCallback(private val epubView: EpubView) : BaseActionMo
                     mapOf(
                         "locator" to selection.locator.toJSON().toMap(),
                         "x" to x,
-                        "y" to y
+                        "y" to y,
                     )
                 )
             }
@@ -53,47 +51,51 @@ class SelectionActionModeCallback(private val epubView: EpubView) : BaseActionMo
 @OptIn(ExperimentalReadiumApi::class)
 class EpubFragment(
     private val publication: Publication,
-    private val listener: EpubView
+    private val listener: EpubView,
 ) : Fragment(R.layout.fragment_reader) {
     var navigator: EpubNavigatorFragment? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        childFragmentManager.fragmentFactory = EpubNavigatorFactory(
-            publication,
-            EpubNavigatorFactory.Configuration(
-                defaults = EpubDefaults(
-                    publisherStyles = false
-                ),
-            ),
-        ).createFragmentFactory(
-            listener.props!!.locator?.let { listener.forNavigation(it) },
-            listener = listener,
-            paginationListener = listener,
-            configuration = EpubNavigatorFragment.Configuration {
-                servedAssets = listOf("fonts/Literata_500Medium.ttf", "storyteller-reader.js")
-                shouldApplyInsetsPadding = false
-                disablePageTurnsWhileScrolling = true
+        childFragmentManager.fragmentFactory =
+            EpubNavigatorFactory(
+                    publication,
+                    EpubNavigatorFactory.Configuration(
+                        defaults = EpubDefaults(publisherStyles = false)
+                    ),
+                )
+                .createFragmentFactory(
+                    listener.props!!.locator?.let { listener.forNavigation(it) },
+                    listener = listener,
+                    paginationListener = listener,
+                    configuration =
+                        EpubNavigatorFragment.Configuration {
+                            servedAssets =
+                                listOf("fonts/Literata_500Medium.ttf", "storyteller-reader.js")
+                            shouldApplyInsetsPadding = false
+                            disablePageTurnsWhileScrolling = true
 
-                addFontFamilyDeclaration(FontFamily("Literata")) {
-                    addFontFace {
-                        addSource("fonts/Literata_500Medium.ttf")
-                        setFontStyle(FontStyle.NORMAL)
-                        setFontWeight(FontWeight.NORMAL)
-                    }
-                }
+                            addFontFamilyDeclaration(FontFamily("Literata")) {
+                                addFontFace {
+                                    addSource("fonts/Literata_500Medium.ttf")
+                                    setFontStyle(FontStyle.NORMAL)
+                                    setFontWeight(FontWeight.NORMAL)
+                                }
+                            }
 
-                // Custom fonts are imported at runtime, so they live outside the app's assets,
-                // which is the only place Readium can serve an `addSource` path from on Android.
-                // EpubView injects them into the pages as data URLs instead.
+                            // Custom fonts are imported at runtime, so they live outside the app's
+                            // assets,
+                            // which is the only place Readium can serve an `addSource` path from on
+                            // Android.
+                            // EpubView injects them into the pages as data URLs instead.
 
-                selectionActionModeCallback = SelectionActionModeCallback(listener)
+                            selectionActionModeCallback = SelectionActionModeCallback(listener)
 
-                registerJavascriptInterface("storytellerAPI") {
-                    listener.setupUserScript()
-                }
-            },
-            initialPreferences = listener.layoutPreferences(),
-        )
+                            registerJavascriptInterface("storytellerAPI") {
+                                listener.setupUserScript()
+                            }
+                        },
+                    initialPreferences = listener.layoutPreferences(),
+                )
 
         super.onCreate(savedInstanceState)
     }
@@ -110,7 +112,7 @@ class EpubFragment(
                     R.id.fragment_reader_container,
                     EpubNavigatorFragment::class.java,
                     Bundle(),
-                    navigatorFragmentTag
+                    navigatorFragmentTag,
                 )
             }
         }

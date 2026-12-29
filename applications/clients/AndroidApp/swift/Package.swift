@@ -7,7 +7,11 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .library(name: "StorytellerAndroidBridge", type: .dynamic, targets: ["StorytellerAndroidBridge"])
+        .library(
+            name: "StorytellerAndroidBridge",
+            type: .dynamic,
+            targets: ["StorytellerAndroidBridge"],
+        )
     ],
     dependencies: [
         .package(name: "Storyteller", path: "../../../.."),

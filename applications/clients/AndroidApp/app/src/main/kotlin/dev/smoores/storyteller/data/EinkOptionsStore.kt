@@ -18,19 +18,23 @@ internal class EinkOptionsStore(context: Context) {
     fun load(): EinkOptions {
         val json = preferences.getString(KEY, null) ?: return EinkOptions()
         return runCatching {
-            val obj = JSONObject(json)
-            EinkOptions(
-                optimizeRefresh = obj.optBoolean("optimizeRefresh", true),
-                coverScreensaver = obj.optBoolean("coverScreensaver", false),
-            )
-        }.getOrDefault(EinkOptions())
+                val obj = JSONObject(json)
+                EinkOptions(
+                    optimizeRefresh = obj.optBoolean("optimizeRefresh", true),
+                    coverScreensaver = obj.optBoolean("coverScreensaver", false),
+                )
+            }
+            .getOrDefault(EinkOptions())
     }
 
     fun save(options: EinkOptions) {
-        val json = JSONObject().apply {
-            put("optimizeRefresh", options.optimizeRefresh)
-            put("coverScreensaver", options.coverScreensaver)
-        }.toString()
+        val json =
+            JSONObject()
+                .apply {
+                    put("optimizeRefresh", options.optimizeRefresh)
+                    put("coverScreensaver", options.coverScreensaver)
+                }
+                .toString()
         preferences.edit().putString(KEY, json).apply()
     }
 

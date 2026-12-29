@@ -169,19 +169,20 @@ private struct BatteryStat<Content: View>: View {
             }
             .onReceive(
                 NotificationCenter.default.publisher(
-                    for: UIDevice.batteryLevelDidChangeNotification,
+                    for: UIDevice.batteryLevelDidChangeNotification
                 )
             ) { _ in refresh() }
             .onReceive(
                 NotificationCenter.default.publisher(
-                    for: UIDevice.batteryStateDidChangeNotification,
+                    for: UIDevice.batteryStateDidChangeNotification
                 )
             ) { _ in refresh() }
     }
 
     private func refresh() {
         level = UIDevice.current.batteryLevel
-        charging = UIDevice.current.batteryState == .charging
+        charging =
+            UIDevice.current.batteryState == .charging
             || UIDevice.current.batteryState == .full
     }
 }
@@ -287,11 +288,15 @@ struct PlayerComplicationView: View {
                 controlButton(systemName: "append.page", action: actions.onOpenBookmarks)
                     .accessibilityLabel("Annotations")
             case .bookmarkToggle:
-                controlButton(systemName: display.isBookmarked ? "bookmark.fill" : "bookmark", action: actions.onToggleBookmark)
-                    .accessibilityLabel(display.isBookmarked ? "Remove bookmark" : "Bookmark page")
+                controlButton(
+                    systemName: display.isBookmarked ? "bookmark.fill" : "bookmark",
+                    action: actions.onToggleBookmark,
+                )
+                .accessibilityLabel(display.isBookmarked ? "Remove bookmark" : "Bookmark page")
             case .readerTheme:
                 controlButton(
-                    systemName: display.readerThemeMode == "light" ? "sun.max"
+                    systemName: display.readerThemeMode == "light"
+                        ? "sun.max"
                         : display.readerThemeMode == "dark" ? "moon" : "DeviceTheme",
                     action: actions.onCycleReaderTheme,
                 )

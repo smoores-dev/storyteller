@@ -4,7 +4,6 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
 import androidx.annotation.Keep
-import dev.smoores.storyteller.platform.AndroidNowPlayingBridge
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -18,18 +17,12 @@ object AndroidBridgeCallbacks {
     // ViewModel and the Android Auto MediaLibraryService), so this fans out to
     // all registered owners rather than holding a single slot.
     private val libraryListeners = ConcurrentHashMap<Any, () -> Unit>()
-    @Volatile
-    private var audiobookListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var downloadListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var sourceStatusListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var readerStateListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var sessionListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var readerWebView: Registration<WebView>? = null
+    @Volatile private var audiobookListener: Registration<(String) -> Unit>? = null
+    @Volatile private var downloadListener: Registration<(String) -> Unit>? = null
+    @Volatile private var sourceStatusListener: Registration<(String) -> Unit>? = null
+    @Volatile private var readerStateListener: Registration<(String) -> Unit>? = null
+    @Volatile private var sessionListener: Registration<(String) -> Unit>? = null
+    @Volatile private var readerWebView: Registration<WebView>? = null
     @Volatile
     private var coverColorsListener: Registration<(String, String, Boolean) -> Unit>? = null
     private val payloadRequests = ConcurrentHashMap<String, CompletableDeferred<String>>()
@@ -126,13 +119,21 @@ object AndroidBridgeCallbacks {
         mainHandler.post {
             val webView = registration?.callback
             if (webView == null || readerWebView !== registration) {
-                StorytellerAndroidBridge.readerJSResult(requestID, "", "No reader WebView registered")
+                StorytellerAndroidBridge.readerJSResult(
+                    requestID,
+                    "",
+                    "No reader WebView registered",
+                )
             } else {
                 webView.evaluateJavascript(script) { value ->
                     if (readerWebView === registration) {
                         StorytellerAndroidBridge.readerJSResult(requestID, value ?: "null", "")
                     } else {
-                        StorytellerAndroidBridge.readerJSResult(requestID, "", "Reader was replaced")
+                        StorytellerAndroidBridge.readerJSResult(
+                            requestID,
+                            "",
+                            "Reader was replaced",
+                        )
                     }
                 }
             }

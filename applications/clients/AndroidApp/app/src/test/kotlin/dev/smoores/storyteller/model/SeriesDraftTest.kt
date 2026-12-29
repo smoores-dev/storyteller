@@ -10,7 +10,13 @@ class SeriesDraftTest {
         val second = SeriesDraft(null, "Second", "1", false)
         val third = SeriesDraft(null, "Third", "3", false)
         val selected = listOf(first, second, third).withFeaturedSeries(2)
-        assertEquals(listOf(first.copy(featured = false), second, third.copy(featured = true)), selected)
-        assertEquals(listOf(first.copy(featured = false), second, third), selected.withFeaturedSeries(null))
+        assertEquals(
+            listOf(first.copy(featured = false), second, third.copy(featured = true)),
+            selected,
+        )
+        assertEquals(
+            listOf(first.copy(featured = false), second, third),
+            selected.withFeaturedSeries(null),
+        )
     }
 }

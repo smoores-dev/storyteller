@@ -34,10 +34,12 @@ private func decode<T: Decodable>(_ type: T.Type, from json: String) throws -> T
     #expect(preferences.ratingIcon == .heart)
     #expect(preferences.bookDetail3dView == 2)
     #expect(preferences.accentColor == "#ff8800")
-    #expect(preferences.ratingDimensions == [
-        RatingDimension(id: "plot", label: "Plot"),
-        RatingDimension(id: "vibes", label: "Vibes"),
-    ])
+    #expect(
+        preferences.ratingDimensions == [
+            RatingDimension(id: "plot", label: "Plot"),
+            RatingDimension(id: "vibes", label: "Vibes"),
+        ]
+    )
     #expect(preferences.layoutAnimations == false)
     #expect(preferences.locale == nil)
     #expect(preferences.defaultStatusUuid == nil)

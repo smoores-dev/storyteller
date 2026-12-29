@@ -614,10 +614,14 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             size: MiniPlayerSize = .compact,
             leadingStyle: MiniPlayerLeadingStyle = .single,
             cycleFirst: MiniPlayerCycleBlock = MiniPlayerCycleBlock(
-                showCover: true, line1: .bookTitle, line2: .chapterTitle,
+                showCover: true,
+                line1: .bookTitle,
+                line2: .chapterTitle,
             ),
             cycleSecond: MiniPlayerCycleBlock = MiniPlayerCycleBlock(
-                showCover: true, line1: .statPage, line2: .statPercent,
+                showCover: true,
+                line1: .statPage,
+                line2: .statPercent,
             ),
             cycleShowingSecond: Bool = false,
             progressScope: MiniPlayerProgressScope = .chapter,
@@ -659,7 +663,9 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             // the single view the classic cover-and-title layout.
             if rawLeading == "coverTitle" {
                 cycleFirst = MiniPlayerCycleBlock(
-                    showCover: true, line1: .bookTitle, line2: .chapterTitle,
+                    showCover: true,
+                    line1: .bookTitle,
+                    line2: .chapterTitle,
                 )
             } else {
                 cycleFirst =
@@ -679,11 +685,13 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             // The title block used to be a fixed element to the left of a
             // 4-slot trailing row; it is now just another slot in one row.
             if let decodedContentRow = try? container?.decode(
-                [PlayerComplication].self, forKey: .contentRowSlots,
+                [PlayerComplication].self,
+                forKey: .contentRowSlots,
             ) {
                 contentRowSlots = decodedContentRow
             } else if let legacyTrailing = try? legacy?.decode(
-                [PlayerComplication].self, forKey: .trailingSlots,
+                [PlayerComplication].self,
+                forKey: .trailingSlots,
             ) {
                 contentRowSlots = [.titleBlock] + legacyTrailing
             } else {
@@ -695,7 +703,8 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             // Older configs stored the scrub bar as its own single-slot array
             // next to a 3-slot transport row; fold both into the 4-slot row.
             let decodedScrubRow = try? container?.decode(
-                [PlayerComplication].self, forKey: .scrubRowSlots,
+                [PlayerComplication].self,
+                forKey: .scrubRowSlots,
             )
             if let decodedScrubRow, decodedScrubRow.count >= 4 {
                 scrubRowSlots = decodedScrubRow
@@ -936,25 +945,35 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             progressIndicatorThicknessDock =
                 (try? container?.decode(Double.self, forKey: .progressIndicatorThicknessDock))
                 ?? (try? legacyContainer?.decode(
-                    Double.self, forKey: .progressIndicatorThicknessOverlay))
+                    Double.self,
+                    forKey: .progressIndicatorThicknessOverlay,
+                ))
                 ?? kDefaultProgressIndicatorThickness
             progressIndicatorScopeDock =
                 (try? container?.decode(
-                    MiniPlayerProgressScope.self, forKey: .progressIndicatorScopeDock))
+                    MiniPlayerProgressScope.self,
+                    forKey: .progressIndicatorScopeDock,
+                ))
                 ?? (try? legacyContainer?.decode(
-                    MiniPlayerProgressScope.self, forKey: .progressIndicatorScopeOverlay))
+                    MiniPlayerProgressScope.self,
+                    forKey: .progressIndicatorScopeOverlay,
+                ))
                 ?? .chapter
             dockLeadingSlots =
                 (try? container?.decode([PlayerComplication].self, forKey: .dockLeadingSlots))
                 ?? (try? legacyContainer?.decode(
-                    [PlayerComplication].self, forKey: .overlayLeadingSlots))
+                    [PlayerComplication].self,
+                    forKey: .overlayLeadingSlots,
+                ))
                 ?? (enabled
                     ? Self.leadingSlots(showProgress: showProgress, showPageNumber: showPageNumber)
                     : [])
             dockTrailingSlots =
                 (try? container?.decode([PlayerComplication].self, forKey: .dockTrailingSlots))
                 ?? (try? legacyContainer?.decode(
-                    [PlayerComplication].self, forKey: .overlayTrailingSlots))
+                    [PlayerComplication].self,
+                    forKey: .overlayTrailingSlots,
+                ))
                 ?? (enabled
                     ? Self.trailingSlots(
                         showBook: showTimeRemainingInBook,
@@ -964,7 +983,9 @@ public struct StorytellerGlobalConfig: Codable, Equatable, Sendable {
             dockCenterSlots =
                 (try? container?.decode([PlayerComplication].self, forKey: .dockCenterSlots))
                 ?? (try? legacyContainer?.decode(
-                    [PlayerComplication].self, forKey: .overlayCenterSlots))
+                    [PlayerComplication].self,
+                    forKey: .overlayCenterSlots,
+                ))
                 ?? (enabled
                     ? Self.centerSlots(
                         skipBackward: showOverlaySkipBackward,
@@ -1196,7 +1217,8 @@ public actor SettingsActor {
     }
 
     @discardableResult
-    public func request_notify(callback: @Sendable @StorytellerUIActor @escaping () -> Void) -> UUID {
+    public func request_notify(callback: @Sendable @StorytellerUIActor @escaping () -> Void) -> UUID
+    {
         let id = UUID()
         observers[id] = callback
         return id

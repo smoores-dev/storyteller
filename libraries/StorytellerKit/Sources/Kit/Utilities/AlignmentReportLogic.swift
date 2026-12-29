@@ -16,7 +16,8 @@ public enum AlignmentGradeScale {
             return (grade, count)
         }
         let known = Set(orderedGrades)
-        let extras = grades
+        let extras =
+            grades
             .filter { !known.contains($0.key) && $0.value > 0 }
             .sorted { $0.key < $1.key }
         facets.append(contentsOf: extras.map { ($0.key, $0.value) })
@@ -52,10 +53,12 @@ public enum AlignmentOverridesAssembly {
         for (href, isOn) in excludedChapters where isOn {
             chapters[href, default: AlignmentOverrides.ChapterOverride()].excludeFromScore = true
         }
-        let unalignedChapters = intendedUnalignedChapters
+        let unalignedChapters =
+            intendedUnalignedChapters
             .filter(\.value)
             .mapValues { _ in AlignmentOverrides.UnalignedChapterOverride(intended: true) }
-        let audioFiles = excludedAudioFiles
+        let audioFiles =
+            excludedAudioFiles
             .filter(\.value)
             .mapValues { _ in AlignmentOverrides.AudioFileOverride(excluded: true) }
         return AlignmentOverrides(

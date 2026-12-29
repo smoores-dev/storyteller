@@ -10,8 +10,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
 class LibraryGroupsTest {
-    private val response = JSONObject(
-        """{
+    private val response =
+        JSONObject(
+            """{
           "sourceID": "server",
           "bookUUIDs": ["b", "a", "a"],
           "shelves": [
@@ -19,8 +20,8 @@ class LibraryGroupsTest {
             {"uuid": "two", "name": "Favorites", "orderBy": "position", "orderDirection": "desc",
              "books": [{"bookUuid": "a", "position": 3}, {"bookUuid": "b", "position": 1}]}
           ]
-        }""",
-    )
+        }"""
+        )
 
     @Test
     fun preservesEmptyShelvesAndDistinctIDs() {

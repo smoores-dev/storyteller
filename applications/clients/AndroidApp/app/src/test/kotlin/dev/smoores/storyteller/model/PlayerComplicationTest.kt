@@ -22,22 +22,23 @@ class PlayerComplicationTest {
 
     @Test
     fun requiresAudioMatchesTheSwiftSet() {
-        val expected = setOf(
-            PlayerComplication.PLAY_PAUSE,
-            PlayerComplication.SKIP_BACKWARD,
-            PlayerComplication.SKIP_FORWARD,
-            PlayerComplication.PLAYBACK_SPEED,
-            PlayerComplication.SCRUB_BAR,
-            PlayerComplication.STAT_TIME_IN_BOOK,
-            PlayerComplication.STAT_TIME_IN_CHAPTER,
-            PlayerComplication.STAT_CHAPTER_ELAPSED,
-            PlayerComplication.STAT_CHAPTER_LENGTH,
-            PlayerComplication.STAT_SLEEP_TIMER,
-            PlayerComplication.STAT_FINISH_TIME,
-            PlayerComplication.SLEEP_TIMER,
-            PlayerComplication.VOLUME,
-            PlayerComplication.FREE_BROWSE_LOCK,
-        )
+        val expected =
+            setOf(
+                PlayerComplication.PLAY_PAUSE,
+                PlayerComplication.SKIP_BACKWARD,
+                PlayerComplication.SKIP_FORWARD,
+                PlayerComplication.PLAYBACK_SPEED,
+                PlayerComplication.SCRUB_BAR,
+                PlayerComplication.STAT_TIME_IN_BOOK,
+                PlayerComplication.STAT_TIME_IN_CHAPTER,
+                PlayerComplication.STAT_CHAPTER_ELAPSED,
+                PlayerComplication.STAT_CHAPTER_LENGTH,
+                PlayerComplication.STAT_SLEEP_TIMER,
+                PlayerComplication.STAT_FINISH_TIME,
+                PlayerComplication.SLEEP_TIMER,
+                PlayerComplication.VOLUME,
+                PlayerComplication.FREE_BROWSE_LOCK,
+            )
         assertEquals(expected, PlayerComplication.entries.filter { it.requiresAudio }.toSet())
     }
 
@@ -54,7 +55,7 @@ class PlayerComplicationTest {
         assertFalse(emptyList<PlayerComplication>().hasActiveComplication)
         assertFalse(listOf(PlayerComplication.NONE, PlayerComplication.NONE).hasActiveComplication)
         assertTrue(
-            listOf(PlayerComplication.NONE, PlayerComplication.STAT_PAGE).hasActiveComplication,
+            listOf(PlayerComplication.NONE, PlayerComplication.STAT_PAGE).hasActiveComplication
         )
     }
 

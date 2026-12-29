@@ -21,7 +21,7 @@ enum CustomizeCard: String, Identifiable, CaseIterable {
             case .theme: "Theme"
             case .menuBar: "Menu Bar"
             #if os(iOS)
-            case .miniplayer: "Miniplayer"
+                case .miniplayer: "Miniplayer"
             #endif
             case .dock: "Dock"
             case .fullPlayer: "Full Player"
@@ -35,7 +35,7 @@ enum CustomizeCard: String, Identifiable, CaseIterable {
             case .theme: "paintpalette"
             case .menuBar: "rectangle.tophalf.inset.filled"
             #if os(iOS)
-            case .miniplayer: "play.rectangle"
+                case .miniplayer: "play.rectangle"
             #endif
             case .dock: "rectangle.bottomhalf.inset.filled"
             case .fullPlayer: "play.square.stack"
@@ -131,56 +131,58 @@ struct CustomizeCardContainer<Content: View>: View {
             content()
                 .readerPaletteModalSurface(readerPalette)
                 #if os(iOS)
-                .readerPaletteNavigationBar(readerPalette, colorScheme: colorScheme)
+            .readerPaletteNavigationBar(readerPalette, colorScheme: colorScheme)
                 #endif
                 .navigationTitle(title)
                 #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            #if os(macOS)
+            .task {
+                openingConfig = await SettingsActor.shared.config
+            }
+            #endif
+            .toolbar {
                 #if os(macOS)
-                .task {
-                    openingConfig = await SettingsActor.shared.config
+                if onReset != nil {
+                    ToolbarItem(placement: .destructiveAction) {
+                        Button("Reset") { confirmingReset = true }
+                    }
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { cancelChanges() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { dismiss() }
+                }
+                #else
+                if onReset != nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Reset") { confirmingReset = true }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
                 }
                 #endif
-                .toolbar {
-                    #if os(macOS)
-                    if onReset != nil {
-                        ToolbarItem(placement: .destructiveAction) {
-                            Button("Reset") { confirmingReset = true }
-                        }
-                    }
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { cancelChanges() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { dismiss() }
-                    }
-                    #else
-                    if onReset != nil {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Reset") { confirmingReset = true }
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                    #endif
-                }
-                .confirmationDialog(
-                    "Reset \(title) to defaults?",
-                    isPresented: $confirmingReset,
-                    titleVisibility: .visible,
-                ) {
-                    Button("Reset \(title)", role: .destructive) { onReset?() }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("Only the settings on this page change.")
-                }
+            }
+            .confirmationDialog(
+                "Reset \(title) to defaults?",
+                isPresented: $confirmingReset,
+                titleVisibility: .visible,
+            ) {
+                Button("Reset \(title)", role: .destructive) { onReset?() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Only the settings on this page change.")
+            }
         }
         #if os(macOS)
         .frame(
-            minWidth: 520, idealWidth: 560,
-            minHeight: compactHeight ? 240 : 600, idealHeight: compactHeight ? 240 : 680,
+            minWidth: 520,
+            idealWidth: 560,
+            minHeight: compactHeight ? 240 : 600,
+            idealHeight: compactHeight ? 240 : 680,
         )
         #endif
     }

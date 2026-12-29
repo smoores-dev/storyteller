@@ -20,41 +20,44 @@ private data class BundledFont(
     val italic: Boolean,
 )
 
-private val bundledReaderFonts = listOf(
-    BundledFont("Literata.ttf", "Literata", "200 900", false),
-    BundledFont("Literata-Italic.ttf", "Literata", "200 900", true),
-    BundledFont("Charis-Regular.ttf", "Charis", "400", false),
-    BundledFont("Charis-Bold.ttf", "Charis", "700", false),
-    BundledFont("Charis-Italic.ttf", "Charis", "400", true),
-    BundledFont("Charis-BoldItalic.ttf", "Charis", "700", true),
-    BundledFont("YsabeauInfant.ttf", "Ysabeau Infant", "1 1000", false),
-    BundledFont("YsabeauInfant-Italic.ttf", "Ysabeau Infant", "1 1000", true),
-    BundledFont("OpenSans.ttf", "Open Sans", "300 800", false),
-    BundledFont("OpenSans-Italic.ttf", "Open Sans", "300 800", true),
-    BundledFont("AtkinsonHyperlegible-Regular.ttf", "Atkinson Hyperlegible", "400", false),
-    BundledFont("AtkinsonHyperlegible-Bold.ttf", "Atkinson Hyperlegible", "700", false),
-    BundledFont("AtkinsonHyperlegible-Italic.ttf", "Atkinson Hyperlegible", "400", true),
-    BundledFont("AtkinsonHyperlegible-BoldItalic.ttf", "Atkinson Hyperlegible", "700", true),
-    BundledFont("OpenDyslexic-Regular.otf", "OpenDyslexic", "400", false),
-    BundledFont("OpenDyslexic-Bold.otf", "OpenDyslexic", "700", false),
-    BundledFont("OpenDyslexic-Italic.otf", "OpenDyslexic", "400", true),
-    BundledFont("OpenDyslexic-Bold-Italic.otf", "OpenDyslexic", "700", true),
-)
+private val bundledReaderFonts =
+    listOf(
+        BundledFont("Literata.ttf", "Literata", "200 900", false),
+        BundledFont("Literata-Italic.ttf", "Literata", "200 900", true),
+        BundledFont("Charis-Regular.ttf", "Charis", "400", false),
+        BundledFont("Charis-Bold.ttf", "Charis", "700", false),
+        BundledFont("Charis-Italic.ttf", "Charis", "400", true),
+        BundledFont("Charis-BoldItalic.ttf", "Charis", "700", true),
+        BundledFont("YsabeauInfant.ttf", "Ysabeau Infant", "1 1000", false),
+        BundledFont("YsabeauInfant-Italic.ttf", "Ysabeau Infant", "1 1000", true),
+        BundledFont("OpenSans.ttf", "Open Sans", "300 800", false),
+        BundledFont("OpenSans-Italic.ttf", "Open Sans", "300 800", true),
+        BundledFont("AtkinsonHyperlegible-Regular.ttf", "Atkinson Hyperlegible", "400", false),
+        BundledFont("AtkinsonHyperlegible-Bold.ttf", "Atkinson Hyperlegible", "700", false),
+        BundledFont("AtkinsonHyperlegible-Italic.ttf", "Atkinson Hyperlegible", "400", true),
+        BundledFont("AtkinsonHyperlegible-BoldItalic.ttf", "Atkinson Hyperlegible", "700", true),
+        BundledFont("OpenDyslexic-Regular.otf", "OpenDyslexic", "400", false),
+        BundledFont("OpenDyslexic-Bold.otf", "OpenDyslexic", "700", false),
+        BundledFont("OpenDyslexic-Italic.otf", "OpenDyslexic", "400", true),
+        BundledFont("OpenDyslexic-Bold-Italic.otf", "OpenDyslexic", "700", true),
+    )
 
-private fun cssColor(color: Color): String =
-    String.format("#%06X", color.toArgb() and 0xFFFFFF)
+private fun cssColor(color: Color): String = String.format("#%06X", color.toArgb() and 0xFFFFFF)
 
 private fun fontFaceCSS(family: String): String =
-    bundledReaderFonts.filter { it.family == family }.joinToString("\n") { font ->
-        """
+    bundledReaderFonts
+        .filter { it.family == family }
+        .joinToString("\n") { font ->
+            """
         @font-face {
             font-family: '${font.family}';
             src: url('/fonts/${font.file}');
             font-weight: ${font.weight};
             font-style: ${if (font.italic) "italic" else "normal"};
         }
-        """.trimIndent()
-    }
+        """
+                .trimIndent()
+        }
 
 private fun previewHtml(
     settings: ReaderDisplaySettings,
@@ -65,14 +68,14 @@ private fun previewHtml(
     val resolvedFamily =
         if (settings.fontFamily == "System Default") "serif" else settings.fontFamily
     val generics = listOf("serif", "sans-serif", "monospace")
-    val fontFamilyCSS = if (resolvedFamily in generics) {
-        "font-family: $resolvedFamily;"
-    } else {
-        "font-family: \"$resolvedFamily\", serif;"
-    }
+    val fontFamilyCSS =
+        if (resolvedFamily in generics) {
+            "font-family: $resolvedFamily;"
+        } else {
+            "font-family: \"$resolvedFamily\", serif;"
+        }
     val paragraphGap = if (settings.paragraphSpacing > 0) settings.paragraphSpacing else 1.0
-    val firstLineIndentCSS =
-        if (settings.firstLineIndent) "p { text-indent: 1.4em; }" else ""
+    val firstLineIndentCSS = if (settings.firstLineIndent) "p { text-indent: 1.4em; }" else ""
     return """
         <!DOCTYPE html>
         <html>
@@ -114,7 +117,8 @@ private fun previewHtml(
         ${samples.joinToString("\n") { "<p>$it</p>" }}
         </body>
         </html>
-    """.trimIndent()
+    """
+        .trimIndent()
 }
 
 @Composable
@@ -128,23 +132,26 @@ internal fun TextSettingsPreviewWebView(
     AndroidView(
         factory = { context ->
             val assets = WebViewAssetLoader.AssetsPathHandler(context)
-            val assetLoader = WebViewAssetLoader.Builder()
-                .addPathHandler("/fonts/") { path -> assets.handle("reader-fonts/$path") }
-                .build()
+            val assetLoader =
+                WebViewAssetLoader.Builder()
+                    .addPathHandler("/fonts/") { path -> assets.handle("reader-fonts/$path") }
+                    .build()
             WebView(context).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
+                layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
                 this.settings.allowFileAccess = false
                 this.settings.allowContentAccess = false
                 isHorizontalScrollBarEnabled = false
-                webViewClient = object : WebViewClientCompat() {
-                    override fun shouldInterceptRequest(
-                        view: WebView,
-                        request: WebResourceRequest,
-                    ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
-                }
+                webViewClient =
+                    object : WebViewClientCompat() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): WebResourceResponse? = assetLoader.shouldInterceptRequest(request.url)
+                    }
             }
         },
         update = { webView ->

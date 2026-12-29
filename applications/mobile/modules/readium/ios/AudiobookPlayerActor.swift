@@ -5,10 +5,10 @@
 //  Created by Shane Friedman on 1/14/26.
 //
 
-import Foundation
-import ReadiumShared
 import AVFoundation
+import Foundation
 import MediaPlayer
+import ReadiumShared
 
 class Track {
     let uri: FileURL
@@ -22,7 +22,18 @@ class Track {
     let narrator: String?
     let mimeType: String
 
-    init(uri: FileURL, bookUuid: String, title: String, duration: Double, bookTitle: String, author: String?, coverUri: FileURL?, relativeUri: RelativeURL, narrator: String?, mimeType: String) {
+    init(
+        uri: FileURL,
+        bookUuid: String,
+        title: String,
+        duration: Double,
+        bookTitle: String,
+        author: String?,
+        coverUri: FileURL?,
+        relativeUri: RelativeURL,
+        narrator: String?,
+        mimeType: String,
+    ) {
         self.uri = uri
         self.bookUuid = bookUuid
         self.title = title
@@ -35,7 +46,7 @@ class Track {
         self.mimeType = mimeType
     }
 
-    func toJson() -> [String:Any?] {
+    func toJson() -> [String: Any?] {
         return [
             "bookUuid": bookUuid,
             "uri": uri.string,
@@ -46,21 +57,23 @@ class Track {
             "coverUri": coverUri?.string,
             "relativeUri": relativeUri.string,
             "narrator": narrator,
-            "mimeType": mimeType
+            "mimeType": mimeType,
         ]
     }
 
-    static func fromJson(json: [String:Any?]) -> Track {
-        return Track(uri: FileURL(string: json["uri"] as! String)!,
-                     bookUuid: json["bookUuid"] as! String,
-                     title: json["title"] as! String,
-                     duration: json["duration"] as! Double,
-                     bookTitle: json["bookTitle"] as! String,
-                     author: json["author"] as? String,
-                     coverUri: (json["coverUri"] as? String).flatMap { FileURL(string: $0) },
-                     relativeUri: RelativeURL(epubHREF: json["relativeUri"] as! String)!,
-                     narrator: json["narrator"] as? String,
-                     mimeType: json["mimeType"] as! String)
+    static func fromJson(json: [String: Any?]) -> Track {
+        return Track(
+            uri: FileURL(string: json["uri"] as! String)!,
+            bookUuid: json["bookUuid"] as! String,
+            title: json["title"] as! String,
+            duration: json["duration"] as! Double,
+            bookTitle: json["bookTitle"] as! String,
+            author: json["author"] as? String,
+            coverUri: (json["coverUri"] as? String).flatMap { FileURL(string: $0) },
+            relativeUri: RelativeURL(epubHREF: json["relativeUri"] as! String)!,
+            narrator: json["narrator"] as? String,
+            mimeType: json["mimeType"] as! String,
+        )
     }
 }
 
@@ -82,8 +95,8 @@ public actor AudiobookPlayerActor {
     private var playbackRate = 1.0
     private var tracks: [Track] = [Track]()
     private var bookUuid: String?
-    private var relativeUriToIndex: [String:Int] = [:]
-    private var relativeUriToClips: [String:[OverlayPar]] = [:]
+    private var relativeUriToIndex: [String: Int] = [:]
+    private var relativeUriToClips: [String: [OverlayPar]] = [:]
     private var observers: [Any] = [Any]()
 
     private var interruptionObserver: Any?
@@ -99,14 +112,18 @@ public actor AudiobookPlayerActor {
     private var afterInterruptionRewind = 0.0
     private var afterBreakRewind = 0.0
     private var lastPaused: Date?
-    private var headphonesConnected = hasHeadphones(in: AVAudioSession.sharedInstance().currentRoute)
+    private var headphonesConnected = hasHeadphones(
+        in: AVAudioSession.sharedInstance().currentRoute
+    )
 
     private var clipChangedCallbacks: [ClipChangedCallback] = [ClipChangedCallback]()
     private var duckCallbacks: [DuckCallback] = [DuckCallback]()
     private var trackChangedCallbacks: [TrackChangedCallback] = [TrackChangedCallback]()
     private var positionChangedCallbacks: [PositionChangedCallback] = [PositionChangedCallback]()
     private var isPlayingChangedCallbacks: [IsPlayingChangedCallback] = [IsPlayingChangedCallback]()
-    private var sleepTimerExpiredCallbacks: [SleepTimerExpiredCallback] = [SleepTimerExpiredCallback]()
+    private var sleepTimerExpiredCallbacks: [SleepTimerExpiredCallback] = [
+        SleepTimerExpiredCallback
+    ]()
     private var scheduledClipEventObserver: Any?
     private var sleepTimerDeadline: Double?
     private var sleepTimerTask: Task<Void, Never>?
@@ -229,14 +246,24 @@ public actor AudiobookPlayerActor {
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.playback, mode: .spokenAudio)
         try audioSession.setActive(true)
-        interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: audioSession, queue: .main) {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: audioSession,
+            queue: .main,
+        ) {
             notification in
             Task { @AudiobookPlayerActor in
-                await AudiobookPlayerActor.shared.handleAudioSessionInterruption(notification: notification)
+                await AudiobookPlayerActor.shared.handleAudioSessionInterruption(
+                    notification: notification
+                )
             }
         }
 
-        routeChangeNotificationObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: audioSession, queue: .main) {
+        routeChangeNotificationObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: audioSession,
+            queue: .main,
+        ) {
             notification in
             Task { @AudiobookPlayerActor in
                 await AudiobookPlayerActor.shared.handleRouteChange(notification: notification)
@@ -301,7 +328,13 @@ public actor AudiobookPlayerActor {
             return nil
         }
 
-        guard let bookUuid = bookUuid, let locator = try? await BookService.shared.getLocatorFor(bookId: bookUuid, href: clip.textResource, fragment: clip.fragmentId) else {
+        guard let bookUuid = bookUuid,
+            let locator = try? await BookService.shared.getLocatorFor(
+                bookId: bookUuid,
+                href: clip.textResource,
+                fragment: clip.fragmentId,
+            )
+        else {
             return nil
         }
 
@@ -321,7 +354,13 @@ public actor AudiobookPlayerActor {
             return
         }
 
-        guard let bookUuid = bookUuid, let locator = try? await BookService.shared.getLocatorFor(bookId: bookUuid, href: clip.textResource, fragment: clip.fragmentId) else {
+        guard let bookUuid = bookUuid,
+            let locator = try? await BookService.shared.getLocatorFor(
+                bookId: bookUuid,
+                href: clip.textResource,
+                fragment: clip.fragmentId,
+            )
+        else {
             return
         }
 
@@ -403,9 +442,14 @@ public actor AudiobookPlayerActor {
             }
         } else if endPosition >= currentTrack.duration {
             if currentIndex == tracks.count - 1 || bounded {
-                await player.seek(to: CMTime(seconds: currentTrack.duration, preferredTimescale: 1000))
+                await player.seek(
+                    to: CMTime(seconds: currentTrack.duration, preferredTimescale: 1000)
+                )
             } else {
-                await loadTrack(index: currentIndex + 1, position: endPosition - currentTrack.duration)
+                await loadTrack(
+                    index: currentIndex + 1,
+                    position: endPosition - currentTrack.duration,
+                )
             }
         } else {
             await player.seek(to: CMTime(seconds: endPosition, preferredTimescale: 1000))
@@ -420,7 +464,8 @@ public actor AudiobookPlayerActor {
     func seekTo(relativeUri: String, position: Double, skipEmit: Bool) async {
         // try direct lookup first, then normalize via RelativeURL for
         // cases where the incoming uri is raw (e.g. from manifest href)
-        let seekToIndex = relativeUriToIndex[relativeUri]
+        let seekToIndex =
+            relativeUriToIndex[relativeUri]
             ?? RelativeURL(epubHREF: relativeUri).flatMap { relativeUriToIndex[$0.string] }
 
         guard let seekToIndex else {
@@ -434,7 +479,10 @@ public actor AudiobookPlayerActor {
         }
 
         if !skipEmit {
-            await emitClipChange(relativeUri: tracks[seekToIndex].relativeUri, positionSeconds: position)
+            await emitClipChange(
+                relativeUri: tracks[seekToIndex].relativeUri,
+                positionSeconds: position,
+            )
         }
     }
 
@@ -537,15 +585,19 @@ public actor AudiobookPlayerActor {
         playerItem.audioTimePitchAlgorithm = .timeDomain
 
         self.playToEndObserver = NotificationCenter.default.addObserver(
-                    forName: .AVPlayerItemDidPlayToEndTime,
-                    object: playerItem,
-                    queue: nil
+            forName: .AVPlayerItemDidPlayToEndTime,
+            object: playerItem,
+            queue: nil,
         ) { _ in
             Task { @AudiobookPlayerActor in
                 let currentIndex = await AudiobookPlayerActor.shared.currentIndex
                 let tracks = await AudiobookPlayerActor.shared.tracks
                 if currentIndex < tracks.count - 1 {
-                    await AudiobookPlayerActor.shared.loadTrack(index: currentIndex + 1, position: 0.0, shouldContinuePlaying: true)
+                    await AudiobookPlayerActor.shared.loadTrack(
+                        index: currentIndex + 1,
+                        position: 0.0,
+                        shouldContinuePlaying: true,
+                    )
                 }
             }
         }
@@ -554,19 +606,24 @@ public actor AudiobookPlayerActor {
         player.rate = isPlaying ? Float(playbackRate) : 0.0
 
         let clips = relativeUriToClips[track.relativeUri.string] ?? [OverlayPar]()
-        let times = clips.map { NSValue(time: CMTime(value: Int64($0.start * 1000), timescale: 1000)) }
+        let times = clips.map {
+            NSValue(time: CMTime(value: Int64($0.start * 1000), timescale: 1000))
+        }
         if times.count != 0 {
             observers.append(
                 player.addBoundaryTimeObserver(
                     forTimes: times,
-                    queue: .main
+                    queue: .main,
                 ) {
                     Task { @AudiobookPlayerActor in
                         let currentTime = await AudiobookPlayerActor.shared.player.currentTime()
                         guard let track = await AudiobookPlayerActor.shared.getCurrentTrack() else {
                             return
                         }
-                        await AudiobookPlayerActor.shared.emitClipChange(relativeUri: track.relativeUri, positionSeconds: currentTime.seconds)
+                        await AudiobookPlayerActor.shared.emitClipChange(
+                            relativeUri: track.relativeUri,
+                            positionSeconds: currentTime.seconds,
+                        )
                     }
                 }
             )
@@ -575,7 +632,10 @@ public actor AudiobookPlayerActor {
         isPlayingObserver = nil
 
         // Weirdly fails if set below 1?
-        self.positionChangeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1.0, preferredTimescale: 1000), queue: .main) { time in
+        self.positionChangeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 1.0, preferredTimescale: 1000),
+            queue: .main,
+        ) { time in
             Task { @AudiobookPlayerActor in
                 await AudiobookPlayerActor.shared.updateElapsedTime()
                 await AudiobookPlayerActor.shared.positionChangedCallbacks.forEach {
@@ -609,15 +669,21 @@ public actor AudiobookPlayerActor {
         nowPlayingInfoCenter.nowPlayingInfo = nowPlayingInfo
 
         currentImageTask = track.coverUri.flatMap {
-            URLSession.shared.dataTask(with: $0.url, completionHandler: { (data, _, error) in
-                if let data = data, let image = UIImage(data: data), error == nil {
-                    let artwork = MPMediaItemArtwork(boundsSize: image.size, requestHandler: { (size) -> UIImage in
-                        return image
-                    })
-                    let nowPlayingInfoCenter = MPNowPlayingInfoCenter.default()
-                    nowPlayingInfoCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork] = artwork
-                }
-            })
+            URLSession.shared.dataTask(
+                with: $0.url,
+                completionHandler: { (data, _, error) in
+                    if let data = data, let image = UIImage(data: data), error == nil {
+                        let artwork = MPMediaItemArtwork(
+                            boundsSize: image.size,
+                            requestHandler: { (size) -> UIImage in
+                                return image
+                            },
+                        )
+                        let nowPlayingInfoCenter = MPNowPlayingInfoCenter.default()
+                        nowPlayingInfoCenter.nowPlayingInfo?[MPMediaItemPropertyArtwork] = artwork
+                    }
+                },
+            )
         }
 
         currentImageTask?.resume()
@@ -632,7 +698,8 @@ public actor AudiobookPlayerActor {
         }
 
         isPlayingObserver = player.observe(\.timeControlStatus, options: []) {
-            _, _ in
+            _,
+            _ in
             Task { @AudiobookPlayerActor in
                 if await AudiobookPlayerActor.shared.player.timeControlStatus == .paused {
                     await AudiobookPlayerActor.shared.setLastPaused(date: Date.now)
@@ -643,7 +710,6 @@ public actor AudiobookPlayerActor {
             }
         }
 
-
     }
 
     private func setLastPaused(date: Date) {
@@ -651,21 +717,26 @@ public actor AudiobookPlayerActor {
     }
 
     func updateElapsedTime() {
-        var nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [String:Any]()
-        nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = NSNumber(value: self.player.currentTime().seconds)
+        var nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [String: Any]()
+        nowPlayingInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime] = NSNumber(
+            value: self.player.currentTime().seconds
+        )
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
     }
 
     func handleRouteChange(notification: Notification) {
         guard let userInfo = notification.userInfo,
-              let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
-              let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else {
+            let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
+            let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue)
+        else {
             return
         }
 
         switch reason {
             case .oldDeviceUnavailable:
-                if let previousRoute = userInfo[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription {
+                if let previousRoute = userInfo[AVAudioSessionRouteChangePreviousRouteKey]
+                    as? AVAudioSessionRouteDescription
+                {
                     if hasHeadphones(in: previousRoute) {
                         self.pause()
                     }
@@ -678,32 +749,36 @@ public actor AudiobookPlayerActor {
     func handleAudioSessionInterruption(notification: Notification) {
         guard let userInfo = notification.userInfo,
             let interruptionTypeUInt = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt,
-            let interruptionType = AVAudioSession.InterruptionType(rawValue: interruptionTypeUInt) else { return }
+            let interruptionType = AVAudioSession.InterruptionType(rawValue: interruptionTypeUInt)
+        else { return }
 
         switch interruptionType {
-        case .began:
-            duckCallbacks.forEach {
-                $0()
-            }
-
-        case .ended:
-            do {
-
-                try AVAudioSession.sharedInstance().setActive(true)
-
-                if let optionsUInt = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt,
-                    AVAudioSession.InterruptionOptions(rawValue: optionsUInt).contains(.shouldResume) {
-                    Task { @AudiobookPlayerActor in
-                        await AudiobookPlayerActor.shared.play(automaticRewind: true)
-                    }
+            case .began:
+                duckCallbacks.forEach {
+                    $0()
                 }
 
-                // nothing
-            } catch {
-                // nothing
-            }
-        @unknown default:
-            return
+            case .ended:
+                do {
+
+                    try AVAudioSession.sharedInstance().setActive(true)
+
+                    if let optionsUInt = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt,
+                        AVAudioSession.InterruptionOptions(rawValue: optionsUInt).contains(
+                            .shouldResume
+                        )
+                    {
+                        Task { @AudiobookPlayerActor in
+                            await AudiobookPlayerActor.shared.play(automaticRewind: true)
+                        }
+                    }
+
+                    // nothing
+                } catch {
+                    // nothing
+                }
+            @unknown default:
+                return
         }
     }
 
@@ -731,16 +806,23 @@ public actor AudiobookPlayerActor {
         sleepTimerExpiredCallbacks.append(callback)
     }
 
-    func scheduleClipEvent(fragmentId: String, fragmentProgress: Double, handler: @escaping @Sendable () -> Void) {
+    func scheduleClipEvent(
+        fragmentId: String,
+        fragmentProgress: Double,
+        handler: @escaping @Sendable () -> Void,
+    ) {
         cancelScheduledClipEvent()
 
         guard let track = getCurrentTrack(),
-              let clips = relativeUriToClips[track.relativeUri.string],
-              let clip = clips.first(where: { $0.fragmentId == fragmentId }) else { return }
+            let clips = relativeUriToClips[track.relativeUri.string],
+            let clip = clips.first(where: { $0.fragmentId == fragmentId })
+        else { return }
 
         let position = clip.start + fragmentProgress * (clip.end - clip.start)
         let currentPosition = player.currentTime().seconds
-        if currentPosition.isFinite && currentPosition >= position - scheduledClipEventImmediateThreshold {
+        if currentPosition.isFinite
+            && currentPosition >= position - scheduledClipEventImmediateThreshold
+        {
             handler()
             return
         }
@@ -749,7 +831,7 @@ public actor AudiobookPlayerActor {
 
         scheduledClipEventObserver = player.addBoundaryTimeObserver(
             forTimes: [NSValue(time: time)],
-            queue: .main
+            queue: .main,
         ) {
             Task { @AudiobookPlayerActor in
                 await AudiobookPlayerActor.shared.cancelScheduledClipEvent()
@@ -777,16 +859,15 @@ extension Sequence {
     }
 }
 
-
 private func hasHeadphones(in routeDescription: AVAudioSessionRouteDescription) -> Bool {
     // Filter the outputs to only those with a port type of headphones.
-    return !routeDescription.outputs.filter({$0.portType == .headphones}).isEmpty
+    return !routeDescription.outputs.filter({ $0.portType == .headphones }).isEmpty
 }
 
 func searchForClip(clips: [OverlayPar], position: Double) -> OverlayPar? {
     var startIndex = clips.startIndex
     var endIndex = clips.endIndex
-    while (startIndex <= endIndex) {
+    while startIndex <= endIndex {
         let midIndex = Int((startIndex + endIndex) / 2)
         let midItem = clips[midIndex]
         if position < midItem.start {

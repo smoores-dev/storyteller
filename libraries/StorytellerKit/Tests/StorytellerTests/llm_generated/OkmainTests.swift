@@ -101,13 +101,15 @@ struct OkmainTests {
     @Test func synthImagesMatchRust() {
         #expect(
             Okmain.colors(
-                width: 64, height: 48,
+                width: 64,
+                height: 48,
                 rgb: synthImage(width: 64, height: 48, seed: 12_345),
             ).map(hex) == ["c64d8e", "96e07e", "484787", "88a292"]
         )
         #expect(
             Okmain.colors(
-                width: 300, height: 200,
+                width: 300,
+                height: 200,
                 rgb: synthImage(width: 300, height: 200, seed: 999),
             ).map(hex) == ["b269ce", "8bcc84", "bc5f4c", "464781"]
         )
@@ -116,7 +118,8 @@ struct OkmainTests {
     @Test func blockAveragedLargeImageMatchesRust() {
         #expect(
             Okmain.colors(
-                width: 700, height: 600,
+                width: 700,
+                height: 600,
                 rgb: synthImage(width: 700, height: 600, seed: 424_242),
             ).map(hex) == ["979f96", "968499"]
         )

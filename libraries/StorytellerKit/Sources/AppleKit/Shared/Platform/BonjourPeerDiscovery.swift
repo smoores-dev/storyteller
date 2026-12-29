@@ -60,7 +60,9 @@ final class BonjourPeerDiscovery: NSObject, LiveSyncPeerDiscovering, @unchecked 
 
 extension BonjourPeerDiscovery: NetServiceBrowserDelegate, NetServiceDelegate {
     func netServiceBrowser(
-        _ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool
+        _ browser: NetServiceBrowser,
+        didFind service: NetService,
+        moreComing: Bool,
     ) {
         guard service.name != instanceID, service.name != published?.name else { return }
         service.delegate = self
@@ -69,7 +71,9 @@ extension BonjourPeerDiscovery: NetServiceBrowserDelegate, NetServiceDelegate {
     }
 
     func netServiceBrowser(
-        _ browser: NetServiceBrowser, didRemove service: NetService, moreComing: Bool
+        _ browser: NetServiceBrowser,
+        didRemove service: NetService,
+        moreComing: Bool,
     ) {
         resolving.removeAll { $0 === service }
         if knownPeerNames.remove(service.name) != nil {

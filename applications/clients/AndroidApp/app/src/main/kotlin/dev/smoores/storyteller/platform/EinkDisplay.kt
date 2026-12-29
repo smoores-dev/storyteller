@@ -26,34 +26,40 @@ internal object EinkDisplay {
     // non-Boox hardware.
     private val debugOverride: Boolean by lazy {
         runCatching {
-            val get = Class.forName("android.os.SystemProperties")
-                .getMethod("get", String::class.java, String::class.java)
-            get.invoke(null, "debug.storyteller.eink", "") == "1"
-        }.getOrDefault(false)
+                val get =
+                    Class.forName("android.os.SystemProperties")
+                        .getMethod("get", String::class.java, String::class.java)
+                get.invoke(null, "debug.storyteller.eink", "") == "1"
+            }
+            .getOrDefault(false)
     }
 
     private val refreshScreen: Method? by lazy {
         runCatching {
-            Class.forName("android.view.View").getMethod(
-                "refreshScreen",
-                Integer.TYPE,
-                Integer.TYPE,
-                Integer.TYPE,
-                Integer.TYPE,
-                Integer.TYPE,
-            )
-        }.getOrNull()
+            Class.forName("android.view.View")
+                .getMethod(
+                    "refreshScreen",
+                    Integer.TYPE,
+                    Integer.TYPE,
+                    Integer.TYPE,
+                    Integer.TYPE,
+                    Integer.TYPE,
+                )
+        }
+            .getOrNull()
     }
 
     private val setWaveformAndScheme: Method? by lazy {
         runCatching {
-            Class.forName("android.view.View").getMethod(
-                "setWaveformAndScheme",
-                Integer.TYPE,
-                Integer.TYPE,
-                Integer.TYPE,
-            )
-        }.getOrNull()
+            Class.forName("android.view.View")
+                .getMethod(
+                    "setWaveformAndScheme",
+                    Integer.TYPE,
+                    Integer.TYPE,
+                    Integer.TYPE,
+                )
+        }
+            .getOrNull()
     }
 
     val supportsRefreshControl: Boolean
@@ -77,7 +83,8 @@ internal object EinkDisplay {
             } catch (e: Exception) {
                 Log.e(TAG, e.toString())
             }
-        }.start()
+        }
+            .start()
     }
 
     fun fullQualityRefresh(view: View, delayMs: Long = 250) {

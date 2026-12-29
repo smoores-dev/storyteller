@@ -36,22 +36,24 @@ object AndroidNowPlayingBridge {
         artworkChanged: Boolean,
     ) = onMain {
         if (artworkChanged) {
-            artwork = artworkBase64.takeIf(String::isNotEmpty)?.let {
-                Base64.decode(it, Base64.DEFAULT)
-            }
+            artwork =
+                artworkBase64.takeIf(String::isNotEmpty)?.let {
+                    Base64.decode(it, Base64.DEFAULT)
+                }
         }
-        player().update(
-            AndroidNowPlayingSnapshot(
-                title = title,
-                artist = artist.takeIf(String::isNotEmpty),
-                albumTitle = albumTitle.takeIf(String::isNotEmpty),
-                durationSeconds = durationSeconds.takeIf { it >= 0.0 && it.isFinite() },
-                elapsedSeconds = elapsedSeconds.takeIf { it >= 0.0 && it.isFinite() },
-                playbackRate = playbackRate,
-                isPlaying = isPlaying,
-                artwork = artwork,
-            ),
-        )
+        player()
+            .update(
+                AndroidNowPlayingSnapshot(
+                    title = title,
+                    artist = artist.takeIf(String::isNotEmpty),
+                    albumTitle = albumTitle.takeIf(String::isNotEmpty),
+                    durationSeconds = durationSeconds.takeIf { it >= 0.0 && it.isFinite() },
+                    elapsedSeconds = elapsedSeconds.takeIf { it >= 0.0 && it.isFinite() },
+                    playbackRate = playbackRate,
+                    isPlaying = isPlaying,
+                    artwork = artwork,
+                )
+            )
     }
 
     @JvmStatic
@@ -70,25 +72,26 @@ object AndroidNowPlayingBridge {
         val entries = json.optJSONArray("chapters") ?: return null
         // Dropping an entry would shift every later index out of step with the
         // currentChapterIndex the sender computed, so a bad entry voids the lot.
-        val chapters = (0 until entries.length()).map { index ->
-            val entry = entries.optJSONObject(index) ?: return null
-            val id = entry.stringOrNull("id") ?: return null
-            AndroidNowPlayingChapter(
-                id = id,
-                title = entry.stringOrNull("title").orEmpty(),
-                durationSeconds = entry.optDouble("duration", 0.0).takeIf(Double::isFinite) ?: 0.0,
-            )
-        }
+        val chapters =
+            (0 until entries.length()).map { index ->
+                val entry = entries.optJSONObject(index) ?: return null
+                val id = entry.stringOrNull("id") ?: return null
+                AndroidNowPlayingChapter(
+                    id = id,
+                    title = entry.stringOrNull("title").orEmpty(),
+                    durationSeconds =
+                        entry.optDouble("duration", 0.0).takeIf(Double::isFinite) ?: 0.0,
+                )
+            }
         if (chapters.isEmpty()) return null
         return AndroidNowPlayingAudiobookState(
             currentChapterID = json.stringOrNull("currentChapterID"),
-            currentChapterIndex = if (json.has("currentChapterIndex") &&
-                !json.isNull("currentChapterIndex")
-            ) {
-                json.optInt("currentChapterIndex")
-            } else {
-                null
-            },
+            currentChapterIndex =
+                if (json.has("currentChapterIndex") && !json.isNull("currentChapterIndex")) {
+                    json.optInt("currentChapterIndex")
+                } else {
+                    null
+                },
             chapters = chapters,
         )
     }
@@ -101,15 +104,16 @@ object AndroidNowPlayingBridge {
         supportsChangePlaybackPosition: Boolean,
         supportsChangePlaybackRate: Boolean,
     ) = onMain {
-        player().configureCommands(
-            AndroidNowPlayingCommandConfiguration(
-                token = token,
-                skipForwardSeconds = skipForwardSeconds.nonnegativeOrZero(),
-                skipBackwardSeconds = skipBackwardSeconds.nonnegativeOrZero(),
-                supportsChangePlaybackPosition = supportsChangePlaybackPosition,
-                supportsChangePlaybackRate = supportsChangePlaybackRate,
-            ),
-        )
+        player()
+            .configureCommands(
+                AndroidNowPlayingCommandConfiguration(
+                    token = token,
+                    skipForwardSeconds = skipForwardSeconds.nonnegativeOrZero(),
+                    skipBackwardSeconds = skipBackwardSeconds.nonnegativeOrZero(),
+                    supportsChangePlaybackPosition = supportsChangePlaybackPosition,
+                    supportsChangePlaybackRate = supportsChangePlaybackRate,
+                )
+            )
     }
 
     @JvmStatic
@@ -117,12 +121,20 @@ object AndroidNowPlayingBridge {
         player().teardownCommands(token)
     }
 
-    private fun player(): AndroidNowPlayingSessionPlayer = player ?: AndroidNowPlayingSessionPlayer(
-        Looper.getMainLooper(),
-        AndroidNowPlayingCommandSink { token, command, value, text ->
-            StorytellerAndroidBridge.androidNowPlayingCommand(token, command, value, text)
-        },
-    ).also { player = it }
+    private fun player(): AndroidNowPlayingSessionPlayer =
+        player
+            ?: AndroidNowPlayingSessionPlayer(
+                    Looper.getMainLooper(),
+                    AndroidNowPlayingCommandSink { token, command, value, text ->
+                        StorytellerAndroidBridge.androidNowPlayingCommand(
+                            token,
+                            command,
+                            value,
+                            text,
+                        )
+                    },
+                )
+                .also { player = it }
 
     private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -133,8 +145,7 @@ object AndroidNowPlayingBridge {
     }
 }
 
-private fun Double.nonnegativeOrZero(): Double =
-    takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+private fun Double.nonnegativeOrZero(): Double = takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
 
 private fun JSONObject.stringOrNull(name: String): String? {
     if (!has(name) || isNull(name)) return null

@@ -59,10 +59,8 @@ internal fun CustomizeCardContainer(
         Surface(modifier = Modifier.fillMaxSize()) {
             Column {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp),
+                    modifier =
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (onReset != null) {
@@ -94,7 +92,7 @@ internal fun CustomizeCardContainer(
                     onClick = {
                         confirmingReset = false
                         onReset()
-                    },
+                    }
                 ) {
                     Text("Reset $title", color = MaterialTheme.colorScheme.error)
                 }
@@ -145,10 +143,11 @@ internal fun ProgressIndicatorSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val options = listOf(
-                        MiniPlayerProgressScope.CHAPTER to "Chapter",
-                        MiniPlayerProgressScope.BOOK to "Book",
-                    )
+                    val options =
+                        listOf(
+                            MiniPlayerProgressScope.CHAPTER to "Chapter",
+                            MiniPlayerProgressScope.BOOK to "Book",
+                        )
                     options.forEachIndexed { index, (value, label) ->
                         SegmentedButton(
                             selected = scope == value,

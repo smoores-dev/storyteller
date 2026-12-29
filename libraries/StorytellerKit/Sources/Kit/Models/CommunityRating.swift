@@ -35,16 +35,19 @@ public struct CommunityRating: Codable, Hashable, Sendable, Identifiable {
             let value = identifierValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if identifierKind == "isbn-13", !value.isEmpty {
                 return URL(
-                    string: "https://www.goodreads.com/search?q=" + BookIdentifier.encodeURIComponent(value)
+                    string: "https://www.goodreads.com/search?q="
+                        + BookIdentifier.encodeURIComponent(value)
                 )
             }
-            let bookID = value.isEmpty
+            let bookID =
+                value.isEmpty
                 ? identifiers.first { $0.name.lowercased() == "goodreads" }?.value : value
             return Self.goodreadsBookURL(bookID)
                 ?? Self.goodreadsBookURL(matching?.resolvedURL()?.absoluteString)
                 ?? Self.goodreadsBookURL(sourceUrl)
         }
-        let url = identifier.resolvedURL(hardcoverSlug: slug, bookTitle: bookTitle)
+        let url =
+            identifier.resolvedURL(hardcoverSlug: slug, bookTitle: bookTitle)
             ?? sourceUrl.flatMap(URL.init(string:))
         guard let url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") else {
             return nil
@@ -54,8 +57,10 @@ public struct CommunityRating: Codable, Hashable, Sendable, Identifiable {
 
     private static func goodreadsBookURL(_ value: String?) -> URL? {
         guard let value else { return nil }
-        let pattern = #"^(?:https?://(?:www\.)?goodreads\.com/book/show/|goodreads:)?([0-9]+)(?:[.\-/?#].*)?$"#
-        guard let range = value.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
+        let pattern =
+            #"^(?:https?://(?:www\.)?goodreads\.com/book/show/|goodreads:)?([0-9]+)(?:[.\-/?#].*)?$"#
+        guard
+            let range = value.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
             let digits = value[range].range(of: #"[0-9]+"#, options: .regularExpression)
         else { return nil }
         return URL(string: "https://www.goodreads.com/book/show/\(value[digits])")

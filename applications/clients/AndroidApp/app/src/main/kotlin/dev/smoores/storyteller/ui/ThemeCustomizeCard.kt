@@ -29,9 +29,7 @@ internal fun ThemeCustomizeCard(
             onSaveTheme = onSaveTheme,
             onDeleteTheme = onDeleteTheme,
             onResetTheme = onResetTheme,
-            listModifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
+            listModifier = Modifier.fillMaxSize().navigationBarsPadding(),
         )
     }
 }

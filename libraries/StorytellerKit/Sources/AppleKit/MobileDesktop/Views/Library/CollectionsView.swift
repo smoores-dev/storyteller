@@ -59,8 +59,11 @@ struct CollectionsView: View {
     #endif
 
     private var categoryGroups: [CategoryGroup] {
-        let groups = mediaViewModel.booksByCollection(for: mediaKind).compactMap { group -> (collection: BookCollectionSummary?, books: [BookMetadata])? in
-            let books = group.books.filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
+        let groups = mediaViewModel.booksByCollection(for: mediaKind).compactMap {
+            group -> (collection: BookCollectionSummary?, books: [BookMetadata])? in
+            let books = group.books.filter {
+                selectedSourceID == nil || $0.sourceID == selectedSourceID
+            }
             return books.isEmpty ? nil : (group.collection, books)
         }
         let filtered = filterGroups(groups)
@@ -116,8 +119,11 @@ struct CollectionsView: View {
     }
 
     private var sourceFilter: some View {
-        LibrarySourceFilterMenu(sources: mediaViewModel.bookSources.filter { $0.kind == .storyteller },
-            selectedSourceID: $selectedSourceID, allSourcesLabel: "All Servers")
+        LibrarySourceFilterMenu(
+            sources: mediaViewModel.bookSources.filter { $0.kind == .storyteller },
+            selectedSourceID: $selectedSourceID,
+            allSourcesLabel: "All Servers",
+        )
     }
 
     private func handleNavigation(_ group: CategoryGroup, _ book: BookMetadata?) {

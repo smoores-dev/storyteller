@@ -371,7 +371,10 @@ public struct iOSLibraryView: View {
             case .staticShelves:
                 NavigationStack {
                     StaticShelvesView()
-                        .iOSLibraryToolbar(showSettings: $showSettings, showOfflineSheet: $showOfflineSheet)
+                        .iOSLibraryToolbar(
+                            showSettings: $showSettings,
+                            showOfflineSheet: $showOfflineSheet,
+                        )
                 }
             case .collections:
                 collectionsTabContent
@@ -815,7 +818,10 @@ struct MoreMenuView: View {
                     )
                 case .staticShelves:
                     StaticShelvesView()
-                        .iOSLibraryToolbar(showSettings: $showSettings, showOfflineSheet: $showOfflineSheet)
+                        .iOSLibraryToolbar(
+                            showSettings: $showSettings,
+                            showOfflineSheet: $showOfflineSheet,
+                        )
                 case .collections:
                     MoreCollectionsView(
                         searchText: $searchText,
@@ -2151,7 +2157,9 @@ struct MoreCollectionsView: View {
         let groups = mediaViewModel.booksByCollection(for: .ebook)
         return filterGroups(groups).map { group in
             let name = group.collection?.name ?? "Unknown Collection"
-            let id = group.books.first.flatMap { group.collection?.libraryID(sourceID: $0.sourceID) } ?? name
+            let id =
+                group.books.first.flatMap { group.collection?.libraryID(sourceID: $0.sourceID) }
+                ?? name
             return CategoryGroup(id: id, name: name, books: group.books, pinId: nil)
         }
     }

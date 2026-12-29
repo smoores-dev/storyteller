@@ -62,23 +62,25 @@ internal fun ReaderDock(
     val leftRegion = if (mirrored) SlotRegion.DOCK_TRAILING else SlotRegion.DOCK_LEADING
     val rightRegion = if (mirrored) SlotRegion.DOCK_LEADING else SlotRegion.DOCK_TRAILING
 
-    fun isVisible(comp: PlayerComplication): Boolean = when {
-        editing != null -> true
-        comp == PlayerComplication.NONE -> false
-        else -> display.hasAudioNarration || !comp.requiresAudio
-    }
+    fun isVisible(comp: PlayerComplication): Boolean =
+        when {
+            editing != null -> true
+            comp == PlayerComplication.NONE -> false
+            else -> display.hasAudioNarration || !comp.requiresAudio
+        }
 
-    val visibleLeading = leftSlots.mapIndexed { index, comp -> index to comp }
-        .filter { isVisible(it.second) }
-    val visibleTrailing = rightSlots.mapIndexed { index, comp -> index to comp }
-        .filter { isVisible(it.second) }
-    val centerEntries = centerSlots.mapIndexed { index, comp -> index to comp }
-        .filter { isVisible(it.second) }
-    val visibleCenter = if (mirrored) {
-        mirroredRowEntries(centerEntries) { it.second }
-    } else {
-        centerEntries
-    }
+    val visibleLeading =
+        leftSlots.mapIndexed { index, comp -> index to comp }.filter { isVisible(it.second) }
+    val visibleTrailing =
+        rightSlots.mapIndexed { index, comp -> index to comp }.filter { isVisible(it.second) }
+    val centerEntries =
+        centerSlots.mapIndexed { index, comp -> index to comp }.filter { isVisible(it.second) }
+    val visibleCenter =
+        if (mirrored) {
+            mirroredRowEntries(centerEntries) { it.second }
+        } else {
+            centerEntries
+        }
 
     val hasStats = visibleLeading.isNotEmpty() || visibleTrailing.isNotEmpty()
     val hasPlaybackControls = visibleCenter.isNotEmpty()
@@ -93,22 +95,36 @@ internal fun ReaderDock(
         ) {
             Row(
                 verticalAlignment = Alignment.Top,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 38.dp, vertical = 8.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 38.dp, vertical = 8.dp),
             ) {
                 if (visibleLeading.isNotEmpty()) {
                     DockSlotStack(
-                        visibleLeading, leftRegion, trailing = false,
-                        style, display, actions, editing, isOrientationLocked, contentColor,
+                        visibleLeading,
+                        leftRegion,
+                        trailing = false,
+                        style,
+                        display,
+                        actions,
+                        editing,
+                        isOrientationLocked,
+                        contentColor,
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 if (visibleTrailing.isNotEmpty()) {
                     DockSlotStack(
-                        visibleTrailing, rightRegion, trailing = true,
-                        style, display, actions, editing, isOrientationLocked, contentColor,
+                        visibleTrailing,
+                        rightRegion,
+                        trailing = true,
+                        style,
+                        display,
+                        actions,
+                        editing,
+                        isOrientationLocked,
+                        contentColor,
                     )
                 }
             }
@@ -123,23 +139,30 @@ internal fun ReaderDock(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp)
-                    .height(
-                        if (hasPlaybackControls) {
-                            DockMetrics.controlsContentHeight
-                        } else {
-                            DockMetrics.statsContentHeight
-                        }
-                    ),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 22.dp)
+                        .height(
+                            if (hasPlaybackControls) {
+                                DockMetrics.controlsContentHeight
+                            } else {
+                                DockMetrics.statsContentHeight
+                            }
+                        ),
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (visibleLeading.isNotEmpty()) {
                         DockSlotStack(
-                            visibleLeading, leftRegion, trailing = false,
-                            style, display, actions, editing, isOrientationLocked, contentColor,
+                            visibleLeading,
+                            leftRegion,
+                            trailing = false,
+                            style,
+                            display,
+                            actions,
+                            editing,
+                            isOrientationLocked,
+                            contentColor,
                         )
                     }
                 }
@@ -153,7 +176,7 @@ internal fun ReaderDock(
                                 Modifier.slotEditable(
                                     SlotRef(SlotRegion.DOCK_CENTER, index),
                                     editing,
-                                ),
+                                )
                             ) {
                                 PlayerComplicationView(
                                     complication = comp,
@@ -171,8 +194,15 @@ internal fun ReaderDock(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     if (visibleTrailing.isNotEmpty()) {
                         DockSlotStack(
-                            visibleTrailing, rightRegion, trailing = true,
-                            style, display, actions, editing, isOrientationLocked, contentColor,
+                            visibleTrailing,
+                            rightRegion,
+                            trailing = true,
+                            style,
+                            display,
+                            actions,
+                            editing,
+                            isOrientationLocked,
+                            contentColor,
                         )
                     }
                 }
@@ -225,10 +255,9 @@ internal fun DockProgressLine(
 ) {
     Box(modifier.fillMaxWidth().height(thickness)) {
         Box(
-            Modifier
-                .fillMaxWidth(progress.coerceIn(0.0, 1.0).toFloat())
+            Modifier.fillMaxWidth(progress.coerceIn(0.0, 1.0).toFloat())
                 .height(thickness)
-                .background(color),
+                .background(color)
         )
     }
 }

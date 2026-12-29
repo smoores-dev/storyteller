@@ -40,8 +40,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-internal fun colorToHex(color: Color): String =
-    String.format("#%06X", color.toArgb() and 0xFFFFFF)
+internal fun colorToHex(color: Color): String = String.format("#%06X", color.toArgb() and 0xFFFFFF)
 
 @Composable
 internal fun InlineColorPicker(
@@ -124,10 +123,10 @@ internal fun InlineColorPicker(
                 modifier = Modifier.weight(1f),
             )
             Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(current, CircleShape)
-                    .border(1.dp, Color.Gray.copy(alpha = 0.5f), CircleShape),
+                modifier =
+                    Modifier.size(36.dp)
+                        .background(current, CircleShape)
+                        .border(1.dp, Color.Gray.copy(alpha = 0.5f), CircleShape)
             )
         }
         themePresetColors.chunked(7).forEach { rowColors ->
@@ -136,22 +135,23 @@ internal fun InlineColorPicker(
                     val presetColor = parseHexColor(preset) ?: Color.Transparent
                     val selected = colorToHex(current).equals(preset, ignoreCase = true)
                     Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(presetColor, CircleShape)
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    Color.Gray.copy(alpha = 0.5f)
-                                },
-                                shape = CircleShape,
-                            )
-                            .clickable {
-                                adoptColor(presetColor)
-                                onChange(colorToHex(presetColor))
-                            },
+                        modifier =
+                            Modifier.size(30.dp)
+                                .background(presetColor, CircleShape)
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color =
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            Color.Gray.copy(alpha = 0.5f)
+                                        },
+                                    shape = CircleShape,
+                                )
+                                .clickable {
+                                    adoptColor(presetColor)
+                                    onChange(colorToHex(presetColor))
+                                }
                     )
                 }
             }
@@ -175,34 +175,35 @@ private fun SaturationBrightnessPanel(
         )
     }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(170.dp)
-            .onSizeChanged { panelSize = it }
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color.White, Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f))
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(170.dp)
+                .onSizeChanged { panelSize = it }
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.White, Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f))
+                    )
                 )
-            )
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { report(it) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        report(change.position)
-                    },
-                )
-            }
-            .pointerInput(Unit) { detectTapGestures { report(it) } },
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { report(it) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            report(change.position)
+                        },
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures { report(it) } }
     ) {
         PickerThumb(
             color = Color.hsv(hue.coerceIn(0f, 360f), saturation, brightness),
-            position = IntOffset(
-                (saturation * panelSize.width).roundToInt(),
-                ((1f - brightness) * panelSize.height).roundToInt(),
-            ),
+            position =
+                IntOffset(
+                    (saturation * panelSize.width).roundToInt(),
+                    ((1f - brightness) * panelSize.height).roundToInt(),
+                ),
         )
     }
 }
@@ -216,29 +217,30 @@ private fun HueSlider(hue: Float, onChange: (Float) -> Unit) {
         onChange((position.x / sliderSize.width).coerceIn(0f, 1f) * 360f)
     }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .onSizeChanged { sliderSize = it }
-            .clip(RoundedCornerShape(14.dp))
-            .background(Brush.horizontalGradient(hueColors))
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { report(it) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        report(change.position)
-                    },
-                )
-            }
-            .pointerInput(Unit) { detectTapGestures { report(it) } },
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(28.dp)
+                .onSizeChanged { sliderSize = it }
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.horizontalGradient(hueColors))
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { report(it) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            report(change.position)
+                        },
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures { report(it) } }
     ) {
         PickerThumb(
             color = Color.hsv(hue.coerceIn(0f, 360f), 1f, 1f),
-            position = IntOffset(
-                (hue / 360f * sliderSize.width).roundToInt(),
-                sliderSize.height / 2,
-            ),
+            position =
+                IntOffset(
+                    (hue / 360f * sliderSize.width).roundToInt(),
+                    sliderSize.height / 2,
+                ),
         )
     }
 }
@@ -255,37 +257,37 @@ internal fun GradientTrackSlider(
         onChange((position.x / sliderSize.width).coerceIn(0f, 1f))
     }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(22.dp)
-            .onSizeChanged { sliderSize = it }
-            .clip(RoundedCornerShape(11.dp))
-            .background(Brush.horizontalGradient(colors))
-            .border(1.dp, Color.Gray.copy(alpha = 0.25f), RoundedCornerShape(11.dp))
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { report(it) },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        report(change.position)
-                    },
-                )
-            }
-            .pointerInput(Unit) { detectTapGestures { report(it) } },
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(22.dp)
+                .onSizeChanged { sliderSize = it }
+                .clip(RoundedCornerShape(11.dp))
+                .background(Brush.horizontalGradient(colors))
+                .border(1.dp, Color.Gray.copy(alpha = 0.25f), RoundedCornerShape(11.dp))
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { report(it) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            report(change.position)
+                        },
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures { report(it) } }
     ) {
         val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 9.dp.roundToPx() }
         Box(
-            modifier = Modifier
-                .offset {
-                    IntOffset(
-                        (value.coerceIn(0f, 1f) * (sliderSize.width - radius * 2)).roundToInt(),
-                        (sliderSize.height - radius * 2) / 2,
-                    )
-                }
-                .size(18.dp)
-                .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape)
-                .border(1.dp, Color.Black.copy(alpha = 0.25f), CircleShape),
+            modifier =
+                Modifier.offset {
+                        IntOffset(
+                            (value.coerceIn(0f, 1f) * (sliderSize.width - radius * 2)).roundToInt(),
+                            (sliderSize.height - radius * 2) / 2,
+                        )
+                    }
+                    .size(18.dp)
+                    .shadow(2.dp, CircleShape)
+                    .background(Color.White, CircleShape)
+                    .border(1.dp, Color.Black.copy(alpha = 0.25f), CircleShape)
         )
     }
 }
@@ -294,11 +296,11 @@ internal fun GradientTrackSlider(
 private fun PickerThumb(color: Color, position: IntOffset) {
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 11.dp.roundToPx() }
     Box(
-        modifier = Modifier
-            .offset { IntOffset(position.x - radius, position.y - radius) }
-            .size(22.dp)
-            .shadow(2.dp, CircleShape)
-            .background(color, CircleShape)
-            .border(3.dp, Color.White, CircleShape),
+        modifier =
+            Modifier.offset { IntOffset(position.x - radius, position.y - radius) }
+                .size(22.dp)
+                .shadow(2.dp, CircleShape)
+                .background(color, CircleShape)
+                .border(3.dp, Color.White, CircleShape)
     )
 }

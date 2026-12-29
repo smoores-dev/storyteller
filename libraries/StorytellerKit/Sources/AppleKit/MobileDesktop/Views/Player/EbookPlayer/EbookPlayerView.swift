@@ -69,7 +69,10 @@ public struct EbookPlayerView: View {
             settings.dockCenterSlots,
         ]
         #if os(iOS)
-        rows.append(contentsOf: [settings.miniPlayerContentRowSlots, settings.miniPlayerScrubRowSlots, settings.miniPlayerExtraSlots])
+        rows.append(contentsOf: [
+            settings.miniPlayerContentRowSlots, settings.miniPlayerScrubRowSlots,
+            settings.miniPlayerExtraSlots,
+        ])
         #endif
         return rows.contains { $0.contains(.freeBrowseLock) }
     }
@@ -114,12 +117,16 @@ public struct EbookPlayerView: View {
         }
         .onChange(of: readerKeepAwake) { _, value in
             ScreenWakeLock.shared.set(value, reason: .bookOpen)
-            ScreenWakeLock.shared.set(value && (viewModel.session?.audioState?.isPlaying ?? false), reason: .playback)
+            ScreenWakeLock.shared.set(
+                value && (viewModel.session?.audioState?.isPlaying ?? false),
+                reason: .playback,
+            )
         }
         #if os(macOS)
         .overlay(alignment: .bottomTrailing) {
             if viewModel.session?.canSnapBack == true, !hasFreeBrowseComplication,
-                !snapbackDismissed {
+                !snapbackDismissed
+            {
                 snapbackControls.padding(16)
             }
         }
@@ -128,12 +135,12 @@ public struct EbookPlayerView: View {
 
     public var body: some View {
         readerSurface
-        .background(readerBackgroundColor)
-        .systemTranslationPresentation(
-            isPresented: $viewModel.showTranslation,
-            text: viewModel.translationText,
-        )
-        #if os(iOS)
+            .background(readerBackgroundColor)
+            .systemTranslationPresentation(
+                isPresented: $viewModel.showTranslation,
+                text: viewModel.translationText,
+            )
+            #if os(iOS)
         .fullScreenCover(isPresented: $viewModel.showCustomizePopover) {
             EbookPlayerSettings(settingsVM: viewModel.settingsVM)
             .readerPaletteSurface(coverPalette)
@@ -162,7 +169,7 @@ public struct EbookPlayerView: View {
                 }
             }
         }
-        #else
+            #else
         .ignoresSafeArea(.container, edges: .top)
         .onKeyPress(.leftArrow) {
             viewModel.session?.turnPageLeft()
@@ -260,92 +267,92 @@ public struct EbookPlayerView: View {
             )
         )
         .navigationTitle(viewModel.bookData?.metadata.title ?? "Ebook Reader")
-        #endif
-        .onAppear {
-            viewModel.handleOnAppear()
-        }
-        .task(id: "\(colorfulnessKey)-\(viewModel.bookData?.metadata.uuid ?? "")") {
-            guard let bookID = viewModel.bookData?.metadata.id else { return }
-            if let palette = await CoverDerivedPalette.load(for: bookID) {
-                coverPalette = palette
-                viewModel.coverTone = palette.chromeHSB
-                viewModel.settingsVM.coverTone = palette.chromeHSB
-                viewModel.styleManager?.setCoverTone(palette.chromeHSB)
-            }
-        }
-        .onDisappear {
-            #if os(iOS)
-            debugLog(
-                "[EbookPlayerView] onDisappear scenePhase=\(scenePhase) bookId=\(viewModel.bookData?.metadata.uuid ?? "nil")"
-            )
-            if scenePhase == .active {
-                let keepsSession = PlayerPresenter.shared.cardDismissalKeepsSession()
-                viewModel.handleOnDisappear(close: keepsSession ? .detachView : .endSession)
-            } else {
-                viewModel.handleOnDisappear(close: nil)
-            }
-            #else
-            viewModel.handleOnDisappear()
             #endif
-        }
-        .onChange(of: colorScheme) { _, newScheme in
-            viewModel.handleColorSchemeChange(effectiveReaderColorScheme)
-        }
-        .onChange(of: scenePhase) { _, newPhase in
-            viewModel.handleScenePhaseChange(newPhase)
-        }
-        .onChange(of: isAudioPlaying) { _, playing in
-            if playing {
-                snapbackDismissed = false
-                viewModel.dismissTimelineBreadcrumbs()
+            .onAppear {
+                viewModel.handleOnAppear()
             }
-        }
-        .onChange(of: viewModel.settingsVM.highlightColorsHash) { _, _ in
-            Task { await viewModel.refreshHighlightColors() }
-        }
-        .sheet(isPresented: $viewModel.showBookmarksPanel) {
-            NavigationStack {
-                BookmarksPanel(
-                    bookmarks: viewModel.bookmarks,
-                    highlights: viewModel.coloredHighlights,
-                    onDismiss: { viewModel.showBookmarksPanel = false },
-                    onNavigate: { highlight in
-                        Task {
-                            await viewModel.navigateToHighlight(highlight)
-                            viewModel.showBookmarksPanel = false
-                        }
-                    },
-                    onDelete: { highlight in
-                        Task { await viewModel.deleteHighlight(highlight) }
-                    },
-                    onAddBookmark: {
-                        Task { await viewModel.addBookmarkAtCurrentPage() }
-                    },
-                    highlightColorResolver: { color in
-                        guard let color else { return Color.yellow.opacity(0.4) }
-                        let hex = viewModel.settingsVM.hexColor(for: color)
-                        return Color(hex: hex) ?? color.color
-                    },
-                    palette: coverPalette,
-                    initialTab: viewModel.bookmarksPanelInitialTab,
-                )
-                .navigationTitle("Annotations")
+            .task(id: "\(colorfulnessKey)-\(viewModel.bookData?.metadata.uuid ?? "")") {
+                guard let bookID = viewModel.bookData?.metadata.id else { return }
+                if let palette = await CoverDerivedPalette.load(for: bookID) {
+                    coverPalette = palette
+                    viewModel.coverTone = palette.chromeHSB
+                    viewModel.settingsVM.coverTone = palette.chromeHSB
+                    viewModel.styleManager?.setCoverTone(palette.chromeHSB)
+                }
+            }
+            .onDisappear {
                 #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+                debugLog(
+                    "[EbookPlayerView] onDisappear scenePhase=\(scenePhase) bookId=\(viewModel.bookData?.metadata.uuid ?? "nil")"
+                )
+                if scenePhase == .active {
+                    let keepsSession = PlayerPresenter.shared.cardDismissalKeepsSession()
+                    viewModel.handleOnDisappear(close: keepsSession ? .detachView : .endSession)
+                } else {
+                    viewModel.handleOnDisappear(close: nil)
+                }
+                #else
+                viewModel.handleOnDisappear()
                 #endif
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") {
-                            viewModel.showBookmarksPanel = false
+            }
+            .onChange(of: colorScheme) { _, newScheme in
+                viewModel.handleColorSchemeChange(effectiveReaderColorScheme)
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                viewModel.handleScenePhaseChange(newPhase)
+            }
+            .onChange(of: isAudioPlaying) { _, playing in
+                if playing {
+                    snapbackDismissed = false
+                    viewModel.dismissTimelineBreadcrumbs()
+                }
+            }
+            .onChange(of: viewModel.settingsVM.highlightColorsHash) { _, _ in
+                Task { await viewModel.refreshHighlightColors() }
+            }
+            .sheet(isPresented: $viewModel.showBookmarksPanel) {
+                NavigationStack {
+                    BookmarksPanel(
+                        bookmarks: viewModel.bookmarks,
+                        highlights: viewModel.coloredHighlights,
+                        onDismiss: { viewModel.showBookmarksPanel = false },
+                        onNavigate: { highlight in
+                            Task {
+                                await viewModel.navigateToHighlight(highlight)
+                                viewModel.showBookmarksPanel = false
+                            }
+                        },
+                        onDelete: { highlight in
+                            Task { await viewModel.deleteHighlight(highlight) }
+                        },
+                        onAddBookmark: {
+                            Task { await viewModel.addBookmarkAtCurrentPage() }
+                        },
+                        highlightColorResolver: { color in
+                            guard let color else { return Color.yellow.opacity(0.4) }
+                            let hex = viewModel.settingsVM.hexColor(for: color)
+                            return Color(hex: hex) ?? color.color
+                        },
+                        palette: coverPalette,
+                        initialTab: viewModel.bookmarksPanelInitialTab,
+                    )
+                    .navigationTitle("Annotations")
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                viewModel.showBookmarksPanel = false
+                            }
                         }
                     }
                 }
+                #if os(macOS)
+                .frame(width: 440, height: 540)
+                #endif
             }
-            #if os(macOS)
-            .frame(width: 440, height: 540)
-            #endif
-        }
-        #if os(iOS)
+            #if os(iOS)
         .fullScreenCover(isPresented: $viewModel.showImageGallery) {
             imageGallerySheet
         }
@@ -574,19 +581,19 @@ public struct EbookPlayerView: View {
         return ReaderPlaybackContent {
             audiobookSidebar(palette: coverPalette, containerWidth: cardWidth)
         }
-            .frame(width: cardWidth)
-            .playerCardChrome(coverPalette)
-            .overlay(alignment: .leading) {
-                sidebarResizeHandle(
-                    width: $audioSidebarWidth,
-                    range: Self.audioSidebarWidthRange,
-                    measuresFromLeadingEdge: false,
-                )
-                .offset(x: -6)
-            }
-            .padding(.horizontal, audioSidebarGutter)
-            .padding(.vertical, 10)
-            .frame(width: audioSidebarTotalWidth)
+        .frame(width: cardWidth)
+        .playerCardChrome(coverPalette)
+        .overlay(alignment: .leading) {
+            sidebarResizeHandle(
+                width: $audioSidebarWidth,
+                range: Self.audioSidebarWidthRange,
+                measuresFromLeadingEdge: false,
+            )
+            .offset(x: -6)
+        }
+        .padding(.horizontal, audioSidebarGutter)
+        .padding(.vertical, 10)
+        .frame(width: audioSidebarTotalWidth)
     }
 
     private var chapterSidebarCard: some View {
@@ -688,9 +695,9 @@ public struct EbookPlayerView: View {
                 ReaderPlaybackContent {
                     audiobookSidebar(foregroundColor: readerForegroundColor, containerWidth: 360)
                 }
-                    .frame(width: 360)
-                    .padding(.horizontal, 14)
-                    .transition(.move(edge: .trailing))
+                .frame(width: 360)
+                .padding(.horizontal, 14)
+                .transition(.move(edge: .trailing))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1014,7 +1021,9 @@ public struct EbookPlayerView: View {
                     .padding(.horizontal, 12)
                     .frame(height: 44)
             }
-            Button { snapbackDismissed = true } label: {
+            Button {
+                snapbackDismissed = true
+            } label: {
                 Image(systemName: "xmark")
                     .font(.footnote)
                     .frame(width: 44, height: 44)
@@ -1144,8 +1153,10 @@ public struct EbookPlayerView: View {
             hasAudioNarration: viewModel.hasAudioNarration,
             isComicBook: viewModel.isComicBook,
             isScrollingMode: viewModel.settingsVM.scrollingMode,
-            freeBrowseMode: viewModel.session?.freeBrowseIndicatorActive == true ? "always" : "never",
-            isBookmarked: !(viewModel.session?.currentPageBookmarks(in: viewModel.highlights).isEmpty ?? true),
+            freeBrowseMode: viewModel.session?.freeBrowseIndicatorActive == true
+                ? "always" : "never",
+            isBookmarked:
+                !(viewModel.session?.currentPageBookmarks(in: viewModel.highlights).isEmpty ?? true),
             readerThemeMode: readerThemeMode,
             keepAwake: readerKeepAwake,
         )
@@ -1176,7 +1187,9 @@ public struct EbookPlayerView: View {
                 }
             },
             onCycleReaderTheme: {
-                readerThemeMode = readerThemeMode == "light" ? "dark" : readerThemeMode == "dark" ? "device" : "light"
+                readerThemeMode =
+                    readerThemeMode == "light"
+                    ? "dark" : readerThemeMode == "dark" ? "device" : "light"
             },
             onToggleKeepAwake: { readerKeepAwake.toggle() },
             onOpenReadingTimeline: { viewModel.showReadingTimeline = true },

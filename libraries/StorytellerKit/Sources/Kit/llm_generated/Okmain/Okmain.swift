@@ -63,8 +63,10 @@ public enum Okmain {
             let y = i / sample.width
             let maskValue = distanceMask(
                 saturatedThreshold: config.maskSaturatedThreshold,
-                width: sample.width, height: sample.height,
-                x: x, y: y,
+                width: sample.width,
+                height: sample.height,
+                x: x,
+                y: y,
             )
             let w = 1 - config.maskWeight * (1 - maskValue)
             weightedCounts[assignment] += w
@@ -82,7 +84,8 @@ public enum Okmain {
         scores.reserveCapacity(result.centroids.count)
         for (i, oklab) in result.centroids.enumerated() {
             let countsScore = weightedCounts[i] * config.maskWeightedCountsWeight
-            let chroma = (oklab.b * oklab.b).addingProduct(oklab.a, oklab.a).squareRoot()
+            let chroma =
+                (oklab.b * oklab.b).addingProduct(oklab.a, oklab.a).squareRoot()
                 / maxSrgbOklabChroma
             scores.append(countsScore + chroma * config.chromaWeight)
         }

@@ -33,13 +33,22 @@ struct ReadingSessionBrowserTests {
                 && h.session.navigation.syncTask == nil
         }
 
-        let locator = try JSONDecoder().decode(BookLocator.self, from: Data("""
-            {"href":"chapter-10.xhtml","type":"application/xhtml+xml","locations":{
-                "fragments":["chapter2-s43"],
-                "partialCfi":"epubcfi(/6/20!/4/32,/16[chapter2-s43],/16[chapter2-s43])"}}
-            """.utf8))
+        let locator = try JSONDecoder().decode(
+            BookLocator.self,
+            from: Data(
+                """
+                {"href":"chapter-10.xhtml","type":"application/xhtml+xml","locations":{
+                    "fragments":["chapter2-s43"],
+                    "partialCfi":"epubcfi(/6/20!/4/32,/16[chapter2-s43],/16[chapter2-s43])"}}
+                """.utf8
+            ),
+        )
         let bookmark = Highlight(
-            bookID: h.session.bookID, locator: locator, text: "Bookmarked sentence.", color: nil)
+            bookID: h.session.bookID,
+            locator: locator,
+            text: "Bookmarked sentence.",
+            color: nil,
+        )
         let player = EbookPlayerViewModel(bookData: nil, session: h.session)
         player.commsBridge = bridge
         await player.navigateToHighlight(bookmark)
@@ -48,10 +57,12 @@ struct ReadingSessionBrowserTests {
             h.session.navigation.pending == nil && h.session.navigation.syncTask == nil
         }
         #expect(await h.session.ensureSynced() == .synced)
-        let chapters = try await reader.evaluate("""
+        let chapters = try await reader.evaluate(
+            """
             window.reader.snapshot().relocations.map(r => r.sectionIndex)
                 .filter((section, i, all) => section !== all[i - 1]).join(",")
-            """)
+            """
+        )
         try #require(chapters == "0,12,9")
         #expect(try await reader.visibleArea("chapter2-s43") > 0)
     }
@@ -204,7 +215,8 @@ struct ReadingSessionBrowserTests {
                 try await reader.swipe(-1, canceled: true)
                 try await reader.waitUntil("canceled swipe settles away from audio") {
                     let snapshot = try await bridge.readingSnapshot()
-                    return samples > 0 && snapshot.gesture == nil && h.session.navigation.syncTask == nil
+                    return samples > 0 && snapshot.gesture == nil
+                        && h.session.navigation.syncTask == nil
                 }
                 #expect(h.session.freeBrowseIndicatorActive)
             }
@@ -478,7 +490,11 @@ struct ReadingSessionBrowserTests {
                 && h.session.navigation.syncTask == nil
         }
         #expect(h.session.navigation.freeBrowseFromScroll)
-        #expect(try await reader.evaluate("String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))") == "true")
+        #expect(
+            try await reader.evaluate(
+                "String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))"
+            ) == "true"
+        )
         let gesture = try #require(try await reader.lastCompletedGesture())
         #expect(h.session.readerLocation?.cfi == gesture.location?.cfi)
         await h.factory.player.advance(to: 411)
@@ -492,7 +508,11 @@ struct ReadingSessionBrowserTests {
 
         await h.session.returnToPlayhead()
         #expect(!h.session.isBrowsing)
-        #expect(try await reader.evaluate("String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))") == "false")
+        #expect(
+            try await reader.evaluate(
+                "String(Boolean(window.reader.document().getElementById('storyteller-scroll-browse-selection')))"
+            ) == "false"
+        )
         #expect(try await reader.visibleArea("sentence-41") > 0)
         #expect(await h.factory.player.seeks.count == seeks)
         #expect(reader.errors.isEmpty)
@@ -794,7 +814,9 @@ struct ReadingSessionBrowserTests {
         for direction in [1, 1, -1, 1] {
             page += direction
             let before = navigations
-            _ = try await reader.evaluate("window.reader.flick(\(direction), { touch: false, delay: 0 })")
+            _ = try await reader.evaluate(
+                "window.reader.flick(\(direction), { touch: false, delay: 0 })"
+            )
             // Only an accepted user page turn counts a navigation. A rubber band projects
             // back to the playhead instead, so this wait times out.
             try await reader.waitUntil("scroll is accepted on page \(page)") {

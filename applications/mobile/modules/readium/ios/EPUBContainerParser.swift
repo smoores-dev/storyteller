@@ -30,10 +30,12 @@ final class EPUBContainerParser: Loggable {
     /// (the default one for now, not handling multiple renditions).
     func parseOPFHREF() throws -> RelativeURL {
         // Get the path of the OPF file, relative to the metadata.rootPath.
-        guard let uri = document
-            .firstChild(xpath: "/cn:container/cn:rootfiles/cn:rootfile")?
-            .attr("full-path")
-            .flatMap(RelativeURL.init(epubHREF:))
+        guard
+            let uri =
+                document
+                .firstChild(xpath: "/cn:container/cn:rootfiles/cn:rootfile")?
+                .attr("full-path")
+                .flatMap(RelativeURL.init(epubHREF:))
         else {
             throw EPUBParserError.missingRootfile
         }

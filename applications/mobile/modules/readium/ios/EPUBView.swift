@@ -1,9 +1,9 @@
 import ExpoModulesCore
 import Foundation
-import WebKit
-import ReadiumShared
-import ReadiumNavigator
 import ReadiumAdapterGCDWebServer
+import ReadiumNavigator
+import ReadiumShared
+import WebKit
 
 typealias Color = ReadiumNavigator.Color
 typealias TextAlignment = ReadiumNavigator.TextAlignment
@@ -80,24 +80,24 @@ private protocol EPUBLayoutBehavior {
     func handleExternalLocatorChange(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     )
     func handlePlayingFragmentChanged(
         on view: EPUBView,
         change: EPUBLayoutChange,
         newFragment: String?,
-        oldFragment: String?
+        oldFragment: String?,
     )
     func keepPlayingLocatorVisible(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     )
     func submitReadingPreferences(on view: EPUBView, change: EPUBLayoutChange)
     func isProgressionVisible(
         on view: EPUBView,
         currentLocator: Locator,
-        progression: Double
+        progression: Double,
     ) async -> Bool?
     func findOnPage(on view: EPUBView, locator: Locator)
     func goBackwardFromScript(on view: EPUBView) async
@@ -113,7 +113,9 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
 
     func submitModePreferences(on view: EPUBView, change: EPUBLayoutChange) {
         if change.enteredPageLayout {
-            view.navigator!.submitPreferences(view.preferences(for: change.finalProps, scroll: false))
+            view.navigator!.submitPreferences(
+                view.preferences(for: change.finalProps, scroll: false)
+            )
         }
     }
 
@@ -122,9 +124,8 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
             return false
         }
 
-        return !change.enteredPageLayout &&
-            !view.isLastEmittedLocator(locator) &&
-            locator != view.navigator?.currentLocation
+        return !change.enteredPageLayout && !view.isLastEmittedLocator(locator)
+            && locator != view.navigator?.currentLocation
     }
 
     func navigate(to locator: Locator, on view: EPUBView) {
@@ -134,16 +135,18 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
     func handleExternalLocatorChange(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     ) {}
 
     func handlePlayingFragmentChanged(
         on view: EPUBView,
         change: EPUBLayoutChange,
         newFragment: String?,
-        oldFragment: String?
+        oldFragment: String?,
     ) {
-        guard let fragmentId = newFragment, fragmentId != oldFragment || change.enteredPageLayout || change.playbackStarted else {
+        guard let fragmentId = newFragment,
+            fragmentId != oldFragment || change.enteredPageLayout || change.playbackStarted
+        else {
             return
         }
 
@@ -153,7 +156,7 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
     func keepPlayingLocatorVisible(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     ) {}
 
     func submitReadingPreferences(on view: EPUBView, change: EPUBLayoutChange) {
@@ -163,9 +166,12 @@ private struct PagedEPUBLayoutBehavior: EPUBLayoutBehavior {
     func isProgressionVisible(
         on view: EPUBView,
         currentLocator: Locator,
-        progression: Double
+        progression: Double,
     ) async -> Bool? {
-        await view.isPagedProgressionVisible(currentLocator: currentLocator, progression: progression)
+        await view.isPagedProgressionVisible(
+            currentLocator: currentLocator,
+            progression: progression,
+        )
     }
 
     func findOnPage(on view: EPUBView, locator: Locator) {
@@ -198,9 +204,8 @@ private struct ScrollEPUBLayoutBehavior: EPUBLayoutBehavior {
         }
 
         let currentLocation = view.navigator?.currentLocation
-        return change.layoutModeChanged ||
-            currentLocation == nil ||
-            locator.href != currentLocation?.href
+        return change.layoutModeChanged || currentLocation == nil
+            || locator.href != currentLocation?.href
     }
 
     func navigate(to locator: Locator, on view: EPUBView) {
@@ -210,12 +215,13 @@ private struct ScrollEPUBLayoutBehavior: EPUBLayoutBehavior {
     func handleExternalLocatorChange(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     ) {
         guard !didNavigateToLocator,
-              change.locatorChangedFromExternalUpdate,
-              !change.finalProps.isPlaying,
-              let locator = change.finalProps.locator else {
+            change.locatorChangedFromExternalUpdate,
+            !change.finalProps.isPlaying,
+            let locator = change.finalProps.locator
+        else {
             return
         }
 
@@ -227,17 +233,18 @@ private struct ScrollEPUBLayoutBehavior: EPUBLayoutBehavior {
         on view: EPUBView,
         change: EPUBLayoutChange,
         newFragment: String?,
-        oldFragment: String?
+        oldFragment: String?,
     ) {}
 
     func keepPlayingLocatorVisible(
         on view: EPUBView,
         change: EPUBLayoutChange,
-        didNavigateToLocator: Bool
+        didNavigateToLocator: Bool,
     ) {
         guard !didNavigateToLocator,
-              change.finalProps.isPlaying,
-              let locator = change.finalProps.locator else {
+            change.finalProps.isPlaying,
+            let locator = change.finalProps.locator
+        else {
             return
         }
 
@@ -251,7 +258,7 @@ private struct ScrollEPUBLayoutBehavior: EPUBLayoutBehavior {
     func isProgressionVisible(
         on view: EPUBView,
         currentLocator: Locator,
-        progression: Double
+        progression: Double,
     ) async -> Bool? {
         await view.isScrollProgressionVisible(progression: progression)
     }
@@ -295,7 +302,6 @@ class EPUBView: ExpoView {
     public var pendingProps: Props = Props()
     public var props: FinalizedProps?
 
-
     private var changingResource = false
     private var lastEmittedLocator: Locator?
     private let pagedLayoutBehavior = PagedEPUBLayoutBehavior()
@@ -304,7 +310,8 @@ class EPUBView: ExpoView {
 
     private func javascriptStringLiteral(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value),
-              let string = String(data: data, encoding: .utf8) else {
+            let string = String(data: data, encoding: .utf8)
+        else {
             return "\"\""
         }
 
@@ -313,7 +320,8 @@ class EPUBView: ExpoView {
 
     private func javascriptStringArrayLiteral(_ values: [String]) -> String {
         guard let data = try? JSONEncoder().encode(values),
-              let string = String(data: data, encoding: .utf8) else {
+            let string = String(data: data, encoding: .utf8)
+        else {
             return "[]"
         }
 
@@ -326,9 +334,10 @@ class EPUBView: ExpoView {
         // in an array to serialize it and strip the brackets back off.
         let wrapped = [value]
         guard JSONSerialization.isValidJSONObject(wrapped),
-              let data = try? JSONSerialization.data(withJSONObject: wrapped),
-              let string = String(data: data, encoding: .utf8),
-              string.count >= 2 else {
+            let data = try? JSONSerialization.data(withJSONObject: wrapped),
+            let string = String(data: data, encoding: .utf8),
+            string.count >= 2
+        else {
             return "null"
         }
 
@@ -370,12 +379,12 @@ class EPUBView: ExpoView {
         }
 
         switch (lhs.locations.progression, rhs.locations.progression) {
-        case let (lhsProgression?, rhsProgression?):
-            return abs(lhsProgression - rhsProgression) < 0.00001
-        case (nil, nil):
-            return true
-        default:
-            return false
+            case (let lhsProgression?, let rhsProgression?):
+                return abs(lhsProgression - rhsProgression) < 0.00001
+            case (nil, nil):
+                return true
+            default:
+                return false
         }
     }
 
@@ -393,9 +402,8 @@ class EPUBView: ExpoView {
             return false
         }
 
-        return locator.locations.fragments.first != nil ||
-            locator.locations.progression != nil ||
-            charOffset(locator) != nil
+        return locator.locations.fragments.first != nil || locator.locations.progression != nil
+            || charOffset(locator) != nil
     }
 
     private func emitInitialCurrentLocatorIfReady() async {
@@ -419,7 +427,8 @@ class EPUBView: ExpoView {
         layoutBehavior(for: props!).preferences(for: self)
     }
 
-    fileprivate func preferences(for props: FinalizedProps, scroll: Bool? = nil) -> EPUBPreferences {
+    fileprivate func preferences(for props: FinalizedProps, scroll: Bool? = nil) -> EPUBPreferences
+    {
         if let scroll {
             return EPUBPreferences(
                 backgroundColor: props.background,
@@ -429,7 +438,7 @@ class EPUBView: ExpoView {
                 paragraphSpacing: props.paragraphSpacing,
                 scroll: scroll,
                 textAlign: props.textAlign,
-                textColor: props.foreground
+                textColor: props.foreground,
             )
         }
 
@@ -440,7 +449,7 @@ class EPUBView: ExpoView {
             lineHeight: props.lineHeight,
             paragraphSpacing: props.paragraphSpacing,
             textAlign: props.textAlign,
-            textColor: props.foreground
+            textColor: props.foreground,
         )
     }
 
@@ -453,51 +462,60 @@ class EPUBView: ExpoView {
             isPlaying: pendingProps.isPlaying ?? oldProps?.isPlaying ?? false,
             highlights: pendingProps.highlights ?? oldProps?.highlights ?? [],
             bookmarks: pendingProps.bookmarks ?? oldProps?.bookmarks ?? [],
-            readaloudColor: pendingProps.readaloudColor ?? oldProps?.readaloudColor ?? Color(color: .yellow)!,
-            readaloudDecoratorStyle: pendingProps.readaloudDecoratorStyle ?? oldProps?.readaloudDecoratorStyle ?? "highlight",
+            readaloudColor: pendingProps.readaloudColor ?? oldProps?.readaloudColor ?? Color(
+                color: .yellow
+            )!,
+            readaloudDecoratorStyle: pendingProps.readaloudDecoratorStyle ?? oldProps?
+                .readaloudDecoratorStyle ?? "highlight",
             customFonts: pendingProps.customFonts ?? oldProps?.customFonts ?? [],
             foreground: pendingProps.foreground ?? oldProps?.foreground ?? Color(hex: "#111111")!,
             background: pendingProps.background ?? oldProps?.background ?? Color(hex: "#FFFFFF")!,
-            fontFamily: pendingProps.fontFamily ?? oldProps?.fontFamily ?? FontFamily(rawValue: "Literata"),
+            fontFamily: pendingProps.fontFamily ?? oldProps?.fontFamily
+                ?? FontFamily(rawValue: "Literata"),
             lineHeight: pendingProps.lineHeight ?? oldProps?.lineHeight ?? 1.4,
             paragraphSpacing: pendingProps.paragraphSpacing ?? oldProps?.paragraphSpacing ?? 0.5,
             fontSize: pendingProps.fontSize ?? oldProps?.fontSize ?? 1.0,
             textAlign: pendingProps.textAlign ?? oldProps?.textAlign ?? TextAlignment.justify,
             marginLeft: pendingProps.marginLeft ?? oldProps?.marginLeft ?? 0,
             marginRight: pendingProps.marginRight ?? oldProps?.marginRight ?? 0,
-            scrollMode: pendingProps.scrollMode ?? oldProps?.scrollMode ?? false
+            scrollMode: pendingProps.scrollMode ?? oldProps?.scrollMode ?? false,
         )
 
         props = finalProps
         let scrollModeChanged = oldProps.map { finalProps.scrollMode != $0.scrollMode } ?? false
         let enteredPageLayout = oldProps?.scrollMode == true && !finalProps.scrollMode
-        let locatorChangedFromExternalUpdate = finalProps.locator != nil &&
-            !isSameLocatorPosition(finalProps.locator, oldProps?.locator) &&
-            !isSameLocatorPosition(finalProps.locator, lastEmittedLocator)
+        let locatorChangedFromExternalUpdate =
+            finalProps.locator != nil
+            && !isSameLocatorPosition(finalProps.locator, oldProps?.locator)
+            && !isSameLocatorPosition(finalProps.locator, lastEmittedLocator)
         let playbackStarted = finalProps.isPlaying && oldProps?.isPlaying != true
         let layoutChange = EPUBLayoutChange(
             finalProps: finalProps,
             layoutModeChanged: scrollModeChanged,
             enteredPageLayout: enteredPageLayout,
             locatorChangedFromExternalUpdate: locatorChangedFromExternalUpdate,
-            playbackStarted: playbackStarted
+            playbackStarted: playbackStarted,
         )
         let layoutBehavior = layoutBehavior(for: finalProps)
 
-        if finalProps.bookId != oldProps?.bookId || finalProps.customFonts != oldProps?.customFonts {
+        if finalProps.bookId != oldProps?.bookId || finalProps.customFonts != oldProps?.customFonts
+        {
             destroyNavigator()
             initializeNavigator()
         }
 
         layoutBehavior.submitModePreferences(on: self, change: layoutChange)
-        let shouldNavigateToLocator = layoutBehavior.shouldNavigateToLocator(on: self, change: layoutChange)
+        let shouldNavigateToLocator = layoutBehavior.shouldNavigateToLocator(
+            on: self,
+            change: layoutChange,
+        )
         if shouldNavigateToLocator, let locator = finalProps.locator {
             layoutBehavior.navigate(to: locator, on: self)
         } else {
             layoutBehavior.handleExternalLocatorChange(
                 on: self,
                 change: layoutChange,
-                didNavigateToLocator: false
+                didNavigateToLocator: false,
             )
         }
 
@@ -519,7 +537,7 @@ class EPUBView: ExpoView {
                 on: self,
                 change: layoutChange,
                 newFragment: newFragment,
-                oldFragment: oldFragment
+                oldFragment: oldFragment,
             )
         } else {
             clearReadaloudDecoration()
@@ -536,7 +554,7 @@ class EPUBView: ExpoView {
         layoutBehavior.keepPlayingLocatorVisible(
             on: self,
             change: layoutChange,
-            didNavigateToLocator: shouldNavigateToLocator
+            didNavigateToLocator: shouldNavigateToLocator,
         )
         layoutBehavior.submitReadingPreferences(on: self, change: layoutChange)
     }
@@ -555,63 +573,85 @@ class EPUBView: ExpoView {
 
         let resources = Bundle.main.resourceURL!
 
-        let fontFamilyDeclarations = [
-            CSSFontFamilyDeclaration(
-                fontFamily: FontFamily(rawValue: "OpenDyslexic"),
-                fontFaces: [
-                    CSSFontFace(
-                        file: FileURL(url:resources.appendingPathComponent("OpenDyslexic-Regular.otf"))!,
-                        style: .normal, weight: .standard(.normal)
-                    ),
-                    CSSFontFace(
-                        file: FileURL(url:resources.appendingPathComponent("OpenDyslexic-Bold.otf"))!,
-                        style: .normal, weight: .standard(.bold)
-                    ),
-                    CSSFontFace(
-                        file: FileURL(url:resources.appendingPathComponent("OpenDyslexic-Italic.otf"))!,
-                        style: .italic, weight: .standard(.normal)
-                    ),
-                    CSSFontFace(
-                        file: FileURL(url:resources.appendingPathComponent("OpenDyslexic-Bold-Italic.otf"))!,
-                        style: .italic, weight: .standard(.bold)
-                    ),
-                ]
-            ).eraseToAnyHTMLFontFamilyDeclaration(),
-            CSSFontFamilyDeclaration(
-                fontFamily: FontFamily(rawValue: "Literata"),
-                fontFaces: [
-                    CSSFontFace(
-                        file: FileURL(url:resources.appendingPathComponent("Literata_500Medium.ttf"))!,
-                        style: .normal, weight: .standard(.normal)
-                    ),
-                ]
-            ).eraseToAnyHTMLFontFamilyDeclaration(),
-        ] + props!.customFonts.map {
-            CSSFontFamilyDeclaration(
-                fontFamily: FontFamily(rawValue: $0.name),
-                fontFaces: [
-                    CSSFontFace(
-                        file: FileURL(string: $0.uri)!,
-                        style: .normal,
-                        weight: .variable(200...900)
-                    )
-            ]).eraseToAnyHTMLFontFamilyDeclaration()
-        }
+        let fontFamilyDeclarations =
+            [
+                CSSFontFamilyDeclaration(
+                    fontFamily: FontFamily(rawValue: "OpenDyslexic"),
+                    fontFaces: [
+                        CSSFontFace(
+                            file: FileURL(
+                                url: resources.appendingPathComponent("OpenDyslexic-Regular.otf")
+                            )!,
+                            style: .normal,
+                            weight: .standard(.normal),
+                        ),
+                        CSSFontFace(
+                            file: FileURL(
+                                url: resources.appendingPathComponent("OpenDyslexic-Bold.otf")
+                            )!,
+                            style: .normal,
+                            weight: .standard(.bold),
+                        ),
+                        CSSFontFace(
+                            file: FileURL(
+                                url: resources.appendingPathComponent("OpenDyslexic-Italic.otf")
+                            )!,
+                            style: .italic,
+                            weight: .standard(.normal),
+                        ),
+                        CSSFontFace(
+                            file: FileURL(
+                                url: resources.appendingPathComponent(
+                                    "OpenDyslexic-Bold-Italic.otf"
+                                )
+                            )!,
+                            style: .italic,
+                            weight: .standard(.bold),
+                        ),
+                    ],
+                ).eraseToAnyHTMLFontFamilyDeclaration(),
+                CSSFontFamilyDeclaration(
+                    fontFamily: FontFamily(rawValue: "Literata"),
+                    fontFaces: [
+                        CSSFontFace(
+                            file: FileURL(
+                                url: resources.appendingPathComponent("Literata_500Medium.ttf")
+                            )!,
+                            style: .normal,
+                            weight: .standard(.normal),
+                        )
+                    ],
+                ).eraseToAnyHTMLFontFamilyDeclaration(),
+            ]
+            + props!.customFonts.map {
+                CSSFontFamilyDeclaration(
+                    fontFamily: FontFamily(rawValue: $0.name),
+                    fontFaces: [
+                        CSSFontFace(
+                            file: FileURL(string: $0.uri)!,
+                            style: .normal,
+                            weight: .variable(200...900),
+                        )
+                    ],
+                ).eraseToAnyHTMLFontFamilyDeclaration()
+            }
 
-        guard let navigator = try? EPUBNavigatorViewController(
-            publication: publication,
-            initialLocation: props!.locator.map { forNavigation($0) },
-            config: .init(
-                preferences: layoutPreferences(),
-                defaults: EPUBDefaults(
-                    publisherStyles: false
+        guard
+            let navigator = try? EPUBNavigatorViewController(
+                publication: publication,
+                initialLocation: props!.locator.map { forNavigation($0) },
+                config: .init(
+                    preferences: layoutPreferences(),
+                    defaults: EPUBDefaults(
+                        publisherStyles: false
+                    ),
+                    disablePageTurnsWhileScrolling: true,
+                    decorationTemplates: templates,
+                    fontFamilyDeclarations: fontFamilyDeclarations,
                 ),
-                disablePageTurnsWhileScrolling: true,
-                decorationTemplates: templates,
-                fontFamilyDeclarations: fontFamilyDeclarations
-            ),
-            httpServer: GCDHTTPServer(assetRetriever: BookService.shared.retriever)
-        ) else {
+                httpServer: GCDHTTPServer(assetRetriever: BookService.shared.retriever),
+            )
+        else {
             initialLocatorEmissionInProgress = false
             print("Failed to create Navigator instance")
             return
@@ -626,7 +666,9 @@ class EPUBView: ExpoView {
             guard let rect = event.rect else {
                 return
             }
-            self?.onHighlightTap(["decoration": event.decoration.id, "x": rect.midX, "y": rect.minY])
+            self?.onHighlightTap([
+                "decoration": event.decoration.id, "x": rect.midX, "y": rect.minY,
+            ])
         }
         EPUBView.current = self
 
@@ -660,7 +702,7 @@ class EPUBView: ExpoView {
     private func propLocatorVisibility(
         _ propLocator: Locator?,
         currentLocator: Locator,
-        navigator epubNav: EPUBNavigatorViewController
+        navigator epubNav: EPUBNavigatorViewController,
     ) async -> Bool? {
         if let offset = charOffset(propLocator) {
             let result = await epubNav.evaluateJavaScript(
@@ -668,12 +710,12 @@ class EPUBView: ExpoView {
             )
 
             switch result {
-            case .failure(let e):
-                print(e)
-            case .success(let anyValue):
-                if let visible = anyValue as? Bool {
-                    return visible
-                }
+                case .failure(let e):
+                    print(e)
+                case .success(let anyValue):
+                    if let visible = anyValue as? Bool {
+                        return visible
+                    }
             }
         }
 
@@ -683,11 +725,11 @@ class EPUBView: ExpoView {
             )
 
             switch result {
-            case .failure(let e):
-                print(e)
-                return nil
-            case .success(let anyValue):
-                return anyValue as? Bool
+                case .failure(let e):
+                    print(e)
+                    return nil
+                case .success(let anyValue):
+                    return anyValue as? Bool
             }
         }
 
@@ -695,7 +737,7 @@ class EPUBView: ExpoView {
             return await layoutBehavior().isProgressionVisible(
                 on: self,
                 currentLocator: currentLocator,
-                progression: progression
+                progression: progression,
             )
         }
 
@@ -714,7 +756,7 @@ class EPUBView: ExpoView {
         let isPropLocatorOnPage = await propLocatorVisibility(
             propLocator,
             currentLocator: currentLocator,
-            navigator: epubNav
+            navigator: epubNav,
         )
 
         let found = await navigator!.firstVisibleElementLocator()
@@ -752,8 +794,9 @@ class EPUBView: ExpoView {
         // If the locator specified by the prop is still on the page,
         // we still need to emit if we're adding fragments that we didn't
         // have initially
-        if isPropLocatorOnPage &&
-            ((props?.locator?.locations.fragments.count ?? 0) > 0 || charOffset(propLocator) != nil)
+        if isPropLocatorOnPage
+            && ((props?.locator?.locations.fragments.count ?? 0) > 0
+                || charOffset(propLocator) != nil)
         {
             return
         }
@@ -791,7 +834,7 @@ class EPUBView: ExpoView {
             return Decoration(
                 id: highlight.id,
                 locator: highlight.locator,
-                style: style
+                style: style,
             )
         }
         navigator?.apply(decorations: decorations, in: "highlights")
@@ -802,15 +845,17 @@ class EPUBView: ExpoView {
             return
         }
 
-        let style: Decoration.Style = if props!.readaloudDecoratorStyle == "underline" {
-            .underline(tint: props!.foreground.uiColor)
-        } else {
-            .highlight(tint: props!.readaloudColor.uiColor, isActive: true)
-        }
+        let style: Decoration.Style =
+            if props!.readaloudDecoratorStyle == "underline" {
+                .underline(tint: props!.foreground.uiColor)
+            } else {
+                .highlight(tint: props!.readaloudColor.uiColor, isActive: true)
+            }
         let decoration = Decoration(
             id: id,
             locator: locator,
-            style: style)
+            style: style,
+        )
 
         navigator?.apply(decorations: [decoration], in: "overlay")
     }
@@ -825,7 +870,8 @@ class EPUBView: ExpoView {
         }
 
         guard let idData = try? JSONEncoder().encode(id),
-              let idJson = String(data: idData, encoding: .utf8) else {
+            let idJson = String(data: idData, encoding: .utf8)
+        else {
             return
         }
 
@@ -842,11 +888,11 @@ class EPUBView: ExpoView {
         )
 
         switch result {
-        case .success(let value):
-            return (value as? Bool) ?? false
-        case .failure(let e):
-            print(e)
-            return false
+            case .success(let value):
+                return (value as? Bool) ?? false
+            case .failure(let e):
+                print(e)
+                return false
         }
     }
 
@@ -867,17 +913,17 @@ class EPUBView: ExpoView {
         )
 
         switch result {
-        case .success(let value):
-            return value as? Bool
-        case .failure(let e):
-            print(e)
-            return nil
+            case .success(let value):
+                return value as? Bool
+            case .failure(let e):
+                print(e)
+                return nil
         }
     }
 
     fileprivate func isPagedProgressionVisible(
         currentLocator: Locator,
-        progression: Double
+        progression: Double,
     ) async -> Bool? {
         guard let navigator else { return nil }
 
@@ -887,11 +933,11 @@ class EPUBView: ExpoView {
         )
 
         switch result {
-        case .success(let value):
-            return value as? Bool
-        case .failure(let e):
-            print(e)
-            return nil
+            case .success(let value):
+                return value as? Bool
+            case .failure(let e):
+                print(e)
+                return nil
         }
     }
 
@@ -903,12 +949,12 @@ class EPUBView: ExpoView {
         )
 
         switch result {
-        case .success(let value):
-            guard let dict = value as? [String: Any] else { return nil }
-            return dict
-        case .failure(let e):
-            print(e)
-            return nil
+            case .success(let value):
+                guard let dict = value as? [String: Any] else { return nil }
+                return dict
+            case .failure(let e):
+                print(e)
+                return nil
         }
     }
 
@@ -922,22 +968,24 @@ class EPUBView: ExpoView {
                 layoutModeChanged: false,
                 enteredPageLayout: false,
                 locatorChangedFromExternalUpdate: false,
-                playbackStarted: false
+                playbackStarted: false,
             ),
             newFragment: fragmentId,
-            oldFragment: nil
+            oldFragment: nil,
         )
     }
 
     fileprivate func schedulePagedClipChanged(fragmentId: String) {
         Task {
-            guard let result = await getFragmentPageProportion(fragmentId: fragmentId) else { return }
+            guard let result = await getFragmentPageProportion(fragmentId: fragmentId) else {
+                return
+            }
             guard let crossesPage = result["crossesPage"] as? Bool, crossesPage else { return }
             guard let proportion = result["proportionOnCurrentPage"] as? Double else { return }
 
             await AudiobookPlayerActor.shared.scheduleClipEvent(
                 fragmentId: fragmentId,
-                fragmentProgress: proportion
+                fragmentProgress: proportion,
             ) { [weak self] in
                 guard let self else { return }
 
@@ -975,7 +1023,9 @@ class EPUBView: ExpoView {
             return
         }
 
-        let bookmarkCandidates = props!.bookmarks.enumerated().compactMap { index, bookmark -> [String: Any]? in
+        let bookmarkCandidates = props!.bookmarks.enumerated().compactMap {
+            index,
+            bookmark -> [String: Any]? in
             guard bookmark.href.isEquivalentTo(locator.href) else {
                 return nil
             }
@@ -991,8 +1041,9 @@ class EPUBView: ExpoView {
         }
 
         guard JSONSerialization.isValidJSONObject(bookmarkCandidates),
-              let bookmarksData = try? JSONSerialization.data(withJSONObject: bookmarkCandidates),
-              let bookmarksJson = String(data: bookmarksData, encoding: .utf8) else {
+            let bookmarksData = try? JSONSerialization.data(withJSONObject: bookmarkCandidates),
+            let bookmarksJson = String(data: bookmarksData, encoding: .utf8)
+        else {
             onBookmarksActivate(["activeBookmarks": []])
             return
         }
@@ -1003,21 +1054,21 @@ class EPUBView: ExpoView {
             )
 
             switch result {
-            case .failure(let e):
-                print(e)
-                self.onBookmarksActivate(["activeBookmarks": []])
-            case .success(let anyValue):
-                guard let value = anyValue as? [NSNumber] else {
+                case .failure(let e):
+                    print(e)
                     self.onBookmarksActivate(["activeBookmarks": []])
-                    return
-                }
+                case .success(let anyValue):
+                    guard let value = anyValue as? [NSNumber] else {
+                        self.onBookmarksActivate(["activeBookmarks": []])
+                        return
+                    }
 
-                let activeIndexes = Set(value.map(\.intValue))
-                let found = self.props!.bookmarks.enumerated().compactMap { index, bookmark in
-                    activeIndexes.contains(index) ? bookmark : nil
-                }
+                    let activeIndexes = Set(value.map(\.intValue))
+                    let found = self.props!.bookmarks.enumerated().compactMap { index, bookmark in
+                        activeIndexes.contains(index) ? bookmark : nil
+                    }
 
-                self.onBookmarksActivate(["activeBookmarks": found.map(\.json)])
+                    self.onBookmarksActivate(["activeBookmarks": found.map(\.json)])
             }
         }
     }
@@ -1042,43 +1093,57 @@ class EPUBView: ExpoView {
                 "globalThis.storyteller?.findBookmarksOnPage(\(currentProgressionJson), \(jsProgressionsArray)) ?? []"
             )
             switch result {
-            case .failure(let e):
-                print(e)
-                self.onBookmarksActivate(["activeBookmarks": []])
-            case .success(let anyValue):
-                guard let value = anyValue as? [Double] else {
+                case .failure(let e):
+                    print(e)
                     self.onBookmarksActivate(["activeBookmarks": []])
-                    return
-                }
-
-                let found = self.props!.bookmarks.filter {
-                    guard let progression = $0.locations.progression else {
-                        return false
+                case .success(let anyValue):
+                    guard let value = anyValue as? [Double] else {
+                        self.onBookmarksActivate(["activeBookmarks": []])
+                        return
                     }
-                    return value.contains(progression)
-                }
 
-                self.onBookmarksActivate(["activeBookmarks": found.map(\.json)])
+                    let found = self.props!.bookmarks.filter {
+                        guard let progression = $0.locations.progression else {
+                            return false
+                        }
+                        return value.contains(progression)
+                    }
+
+                    self.onBookmarksActivate(["activeBookmarks": found.map(\.json)])
             }
         }
     }
 }
 
 extension EPUBView: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer,
+    ) -> Bool {
         true
     }
 }
 
 extension EPUBView: WKScriptMessageHandler {
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) -> Void {
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+    ) {
         Task {
             switch message.name {
                 case "storytellerDoubleClick":
                     guard let fragment = message.body as? String else { return }
-                    guard let currentLocator = navigator?.currentLocation ?? props!.locator else { return }
+                    guard let currentLocator = navigator?.currentLocation ?? props!.locator else {
+                        return
+                    }
 
-                    guard let locator = try? await BookService.shared.getLocatorFor(bookId: props!.bookId, href: currentLocator.href.string, fragment: fragment) else {
+                    guard
+                        let locator = try? await BookService.shared.getLocatorFor(
+                            bookId: props!.bookId,
+                            href: currentLocator.href.string,
+                            fragment: fragment,
+                        )
+                    else {
                         return
                     }
 
@@ -1105,16 +1170,30 @@ extension EPUBView: EPUBNavigatorDelegate {
         return .zero
     }
 
-    func navigator(_ navigator: any SelectableNavigator, shouldShowMenuForSelection selection: Selection) -> Bool {
-        onSelection(["x": selection.frame?.midX as Any, "y": selection.frame?.minY as Any, "locator": selection.locator.json])
+    func navigator(
+        _ navigator: any SelectableNavigator,
+        shouldShowMenuForSelection selection: Selection,
+    ) -> Bool {
+        onSelection([
+            "x": selection.frame?.midX as Any, "y": selection.frame?.minY as Any,
+            "locator": selection.locator.json,
+        ])
         return false
     }
 
-    func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
+    func navigator(
+        _ navigator: EPUBNavigatorViewController,
+        setupUserScripts userContentController: WKUserContentController,
+    ) {
         if let scriptURL = Bundle.main.url(forResource: "storyteller-reader", withExtension: "js"),
-           let scriptSource = try? String(contentsOf: scriptURL, encoding: .utf8) {
+            let scriptSource = try? String(contentsOf: scriptURL, encoding: .utf8)
+        {
             userContentController.addUserScript(
-                WKUserScript(source: scriptSource, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+                WKUserScript(
+                    source: scriptSource,
+                    injectionTime: .atDocumentEnd,
+                    forMainFrameOnly: true,
+                )
             )
         }
 
@@ -1122,18 +1201,27 @@ extension EPUBView: EPUBNavigatorDelegate {
             return
         }
 
-        let fragments = BookService.shared.getFragments(for: props!.bookId, locator: currentLocator)
+        let fragments = BookService.shared.getFragments(
+            for: props!.bookId,
+            locator: currentLocator,
+        )
         let setupOptions: [String: Any] = [
             "fragmentIds": fragments.map(\.fragmentId),
             "initialHref": currentLocator.href.string,
             "platform": "ios",
-            "wideReadingColumns": traitCollection.userInterfaceIdiom == .phone
+            "wideReadingColumns": traitCollection.userInterfaceIdiom == .phone,
         ]
         let setupOptionsJson = javascriptJsonLiteral(setupOptions)
 
-        userContentController.addUserScript(WKUserScript(source: """
-            globalThis.storyteller?.setup(\(setupOptionsJson));
-        """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        userContentController.addUserScript(
+            WKUserScript(
+                source: """
+                        globalThis.storyteller?.setup(\(setupOptionsJson));
+                    """,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true,
+            )
+        )
         userContentController.add(self, name: "storytellerDoubleClick")
         userContentController.add(self, name: "storytellerNavPrev")
         userContentController.add(self, name: "storytellerNavNext")
@@ -1145,7 +1233,10 @@ extension EPUBView: EPUBNavigatorDelegate {
         setCssVar("--st-padding-right", "\(props!.marginRight)px")
     }
 
-    func navigator(_ navigator: ReadiumNavigator.Navigator, presentError error: ReadiumNavigator.NavigatorError) {
+    func navigator(
+        _ navigator: ReadiumNavigator.Navigator,
+        presentError error: ReadiumNavigator.NavigatorError,
+    ) {
         self.onError(["errorDescription": error.localizedDescription as Any])
     }
 
@@ -1158,14 +1249,19 @@ extension EPUBView: EPUBNavigatorDelegate {
             if locator.href != props!.locator?.href || changingResource {
                 changingResource = false
 
-                let fragments = BookService.shared.getFragments(for: props!.bookId, locator: locator)
+                let fragments = BookService.shared.getFragments(
+                    for: props!.bookId,
+                    locator: locator,
+                )
 
                 let jsFragmentsArray = javascriptStringArrayLiteral(fragments.map(\.fragmentId))
 
                 await navigator.evaluateJavaScript(
                     "globalThis.storyteller?.setFragmentIds(\(jsFragmentsArray))"
                 )
-                if props!.isPlaying, props!.locator?.href == locator.href, let propLocator = props!.locator {
+                if props!.isPlaying, props!.locator?.href == locator.href,
+                    let propLocator = props!.locator
+                {
                     applyReadaloudDecoration(locator: propLocator)
                 }
             }
@@ -1178,7 +1274,12 @@ extension EPUBView: EPUBNavigatorDelegate {
         }
     }
 
-    func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: ReadiumShared.Link, content: String, referrer: String?) -> Bool {
+    func navigator(
+        _ navigator: Navigator,
+        shouldNavigateToNoteAt link: ReadiumShared.Link,
+        content: String,
+        referrer: String?,
+    ) -> Bool {
         onShowFootnote(["content": content])
         return false
     }

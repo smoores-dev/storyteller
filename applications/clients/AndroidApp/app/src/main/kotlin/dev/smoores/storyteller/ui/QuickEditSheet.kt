@@ -27,10 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.smoores.storyteller.model.seriesDrafts
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.QuickEditFields
 import dev.smoores.storyteller.model.QuickEditResult
+import dev.smoores.storyteller.model.seriesDrafts
 import kotlinx.coroutines.launch
 
 // Android's take on the iOS Quick Edit mode: the same field set edited in a sheet,
@@ -57,16 +57,17 @@ internal fun QuickEditSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var errorField by remember { mutableStateOf<String?>(null) }
 
-    fun changedFields(): QuickEditFields = QuickEditFields(
-        title = title.takeIf { it != book.title },
-        subtitle = subtitle.takeIf { it != (book.subtitle ?: "") },
-        description = description.takeIf { it != (book.description ?: "") },
-        authors = authors.takeIf { it != book.authorNames.joinToString(", ") },
-        narrators = narrators.takeIf { it != book.narrators.joinToString(", ") },
-        series = series.takeIf { it != originalSeries },
-        publicationDate = publicationDate.takeIf { it != book.publicationYear },
-        tags = tags.takeIf { it != book.tags.joinToString(", ") },
-    )
+    fun changedFields(): QuickEditFields =
+        QuickEditFields(
+            title = title.takeIf { it != book.title },
+            subtitle = subtitle.takeIf { it != (book.subtitle ?: "") },
+            description = description.takeIf { it != (book.description ?: "") },
+            authors = authors.takeIf { it != book.authorNames.joinToString(", ") },
+            narrators = narrators.takeIf { it != book.narrators.joinToString(", ") },
+            series = series.takeIf { it != originalSeries },
+            publicationDate = publicationDate.takeIf { it != book.publicationYear },
+            tags = tags.takeIf { it != book.tags.joinToString(", ") },
+        )
 
     val isDirty = changedFields() != QuickEditFields()
 
@@ -75,8 +76,7 @@ internal fun QuickEditSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 24.dp),
@@ -175,7 +175,9 @@ internal fun QuickEditSheet(
                             isSaving = true
                             errorMessage = null
                             errorField = null
-                            val result = runCatching { save(book, changedFields()) }
+                            val result = runCatching {
+                                save(book, changedFields())
+                            }
                                 .getOrElse {
                                     QuickEditResult(
                                         outcome = "failed",
@@ -190,12 +192,15 @@ internal fun QuickEditSheet(
                                     errorField = result.field
                                     errorMessage = result.message
                                 }
-                                else -> errorMessage = result.message
-                                    ?: "The changes could not be saved."
+                                else ->
+                                    errorMessage =
+                                        result.message ?: "The changes could not be saved."
                             }
                         }
                     },
-                ) { Text("Save") }
+                ) {
+                    Text("Save")
+                }
             }
         }
     }

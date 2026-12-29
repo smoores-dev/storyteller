@@ -30,25 +30,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -62,9 +62,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,18 +85,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.smoores.storyteller.R
-import kotlin.math.roundToInt
 import dev.smoores.storyteller.bridge.CoverResolutionStatus
 import dev.smoores.storyteller.model.AlignmentOverrideState
 import dev.smoores.storyteller.model.Book
@@ -111,6 +110,7 @@ import dev.smoores.storyteller.model.QuickEditResult
 import dev.smoores.storyteller.model.RatingContext
 import dev.smoores.storyteller.model.RatingDraft
 import dev.smoores.storyteller.model.RatingSaveResult
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -136,17 +136,21 @@ internal fun BookDetailsScreen(
     openCategory: (LibraryCategoryKind, String) -> Unit = { _, _ -> },
     loadIdentifierContext: (suspend (Book) -> IdentifierContext)? = null,
     saveIdentifiers: suspend (Book, List<IdentifierRow>) -> Boolean = { _, _ -> false },
-    createIdentifierType: suspend (String, String, String) -> IdentifierType =
-        { _, _, _ -> throw IllegalStateException("unavailable") },
+    createIdentifierType: suspend (String, String, String) -> IdentifierType = { _, _, _ ->
+        throw IllegalStateException("unavailable")
+    },
     loadQuickEditContext: (suspend (Book) -> QuickEditContext)? = null,
-    updateMetadata: suspend (Book, QuickEditFields) -> QuickEditResult =
-        { _, _ -> QuickEditResult("failed", null, null) },
+    updateMetadata: suspend (Book, QuickEditFields) -> QuickEditResult = { _, _ ->
+        QuickEditResult("failed", null, null)
+    },
     loadAlignmentReport: (suspend (Book) -> BookAlignmentReport)? = null,
     saveAlignmentOverrides: suspend (Book, AlignmentOverrideState) -> Boolean = { _, _ -> false },
     shelves: List<PersonalShelf>,
     prioritizeCovers: (suspend (Book) -> CoverResolutionStatus)? = null,
     loadStatuses: suspend (Book) -> List<dev.smoores.storyteller.model.NamedUuid> = { emptyList() },
-    saveStatus: suspend (Book, dev.smoores.storyteller.model.NamedUuid?) -> Boolean = { _, _ -> false },
+    saveStatus: suspend (Book, dev.smoores.storyteller.model.NamedUuid?) -> Boolean = { _, _ ->
+        false
+    },
 ) {
     var showAlignmentReport by remember(book.id) { mutableStateOf(false) }
     var coverStatus by remember(book.id) { mutableStateOf<CoverResolutionStatus?>(null) }
@@ -184,40 +188,53 @@ internal fun BookDetailsScreen(
     }
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val colorfulnessKey = CoverColorSettings.key
-    val fallbackPalette = remember(darkTheme, colorfulnessKey) {
-        coverBackgroundPalette(null, darkTheme)
-    }
+    val fallbackPalette =
+        remember(darkTheme, colorfulnessKey) {
+            coverBackgroundPalette(null, darkTheme)
+        }
     var primaryCoverBitmap by remember(book.id) { mutableStateOf<Bitmap?>(null) }
-    val backgroundPalette = primaryCoverBitmap?.let {
-        rememberCoverBackgroundPalette(it, darkTheme, book = book)
-    } ?: fallbackPalette
+    val backgroundPalette =
+        primaryCoverBitmap?.let {
+            rememberCoverBackgroundPalette(it, darkTheme, book = book)
+        } ?: fallbackPalette
     val heroColor = backgroundPalette.surface
     val onHero = if (heroColor.luminance() < 0.48f) Color.White else Color(0xff171717)
-    val relatedSeries = remember(book, library) {
-        val series = book.series.sortedByDescending { it.featured }.firstOrNull()?.name
-        if (series == null) emptyList() else library.filter {
-            it.id != book.id && it.series.any { value -> value.name.equals(series, ignoreCase = true) }
-        }.take(12)
-    }
-    val relatedAuthor = remember(book, library, relatedSeries) {
-        val author = book.authorNames.firstOrNull()
-        val excluded = relatedSeries.mapTo(mutableSetOf(), Book::id)
-        if (author == null) emptyList() else library.filter {
-            it.id != book.id && it.id !in excluded &&
-                it.authorNames.any { value -> value.equals(author, ignoreCase = true) }
-        }.take(12)
-    }
+    val relatedSeries =
+        remember(book, library) {
+            val series = book.series.sortedByDescending { it.featured }.firstOrNull()?.name
+            if (series == null) emptyList()
+            else
+                library
+                    .filter {
+                        it.id != book.id &&
+                            it.series.any { value -> value.name.equals(series, ignoreCase = true) }
+                    }
+                    .take(12)
+        }
+    val relatedAuthor =
+        remember(book, library, relatedSeries) {
+            val author = book.authorNames.firstOrNull()
+            val excluded = relatedSeries.mapTo(mutableSetOf(), Book::id)
+            if (author == null) emptyList()
+            else
+                library
+                    .filter {
+                        it.id != book.id &&
+                            it.id !in excluded &&
+                            it.authorNames.any { value -> value.equals(author, ignoreCase = true) }
+                    }
+                    .take(12)
+        }
     var pendingDeletion by remember { mutableStateOf<MediaActionOption?>(null) }
     Column(
         modifier
             .fillMaxSize()
             .background(backgroundPalette.playerGradient)
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp),
+            .padding(bottom = 24.dp)
     ) {
         Column(
-            Modifier
-                .fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(top = 12.dp)
@@ -233,7 +250,7 @@ internal fun BookDetailsScreen(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(onHero.copy(alpha = 0.08f))
                         .border(1.dp, onHero.copy(alpha = 0.16f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 8.dp)
                 ) {
                     IconButton(onClick = openSettings, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings", tint = onHero)
@@ -243,11 +260,17 @@ internal fun BookDetailsScreen(
                         var optionsExpanded by remember { mutableStateOf(false) }
                         IconButton(
                             onClick = { optionsExpanded = true },
-                            enabled = webURL != null || removable.isNotEmpty() ||
-                                quickEditState?.editable == true,
+                            enabled =
+                                webURL != null ||
+                                    removable.isNotEmpty() ||
+                                    quickEditState?.editable == true,
                             modifier = Modifier.size(40.dp),
                         ) {
-                            Icon(Icons.Default.MoreHoriz, contentDescription = "Options", tint = onHero)
+                            Icon(
+                                Icons.Default.MoreHoriz,
+                                contentDescription = "Options",
+                                tint = onHero,
+                            )
                         }
                         DropdownMenu(
                             expanded = optionsExpanded,
@@ -275,7 +298,7 @@ internal fun BookDetailsScreen(
                                         optionsExpanded = false
                                         runCatching {
                                             context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(url))
                                             )
                                         }
                                     },
@@ -289,16 +312,17 @@ internal fun BookDetailsScreen(
                                     },
                                     onClick = {
                                         optionsExpanded = false
-                                        pendingDeletion = removable.first().let { media ->
-                                            MediaActionOption(
-                                                category = media.category,
-                                                title = mediaTitle(media.category),
-                                                downloaded = true,
-                                                removable = true,
-                                                downloadState = media.downloadState,
-                                                progress = media.downloadProgress,
-                                            )
-                                        }
+                                        pendingDeletion =
+                                            removable.first().let { media ->
+                                                MediaActionOption(
+                                                    category = media.category,
+                                                    title = mediaTitle(media.category),
+                                                    downloaded = true,
+                                                    removable = true,
+                                                    downloadState = media.downloadState,
+                                                    progress = media.downloadProgress,
+                                                )
+                                            }
                                     },
                                 )
                             }
@@ -332,8 +356,13 @@ internal fun BookDetailsScreen(
                 fontWeight = FontWeight.Bold,
             )
             book.subtitle?.takeIf(String::isNotBlank)?.let {
-                Text(it, color = onHero.copy(alpha = 0.78f), style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                Text(
+                    it,
+                    color = onHero.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
             }
             CreatorSummary(book, onHero, openCategory)
             if (book.series.isNotEmpty()) {
@@ -372,7 +401,8 @@ internal fun BookDetailsScreen(
                                             review = "",
                                         ),
                                     )
-                                }.getOrNull()
+                                }
+                                    .getOrNull()
                                 if (result?.outcome == "saved") {
                                     ratingState = ratingContext.copy(record = result.record)
                                 }
@@ -380,9 +410,12 @@ internal fun BookDetailsScreen(
                         },
                     )
                     Box(
-                        modifier = Modifier
-                            .size(width = 48.dp, height = 28.dp)
-                            .clickable(role = Role.Button) { showRatingEditor = true },
+                        modifier =
+                            Modifier.size(width = 48.dp, height = 28.dp).clickable(
+                                role = Role.Button
+                            ) {
+                                showRatingEditor = true
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -448,8 +481,7 @@ internal fun BookDetailsScreen(
                         userReview?.let { review ->
                             if (description != null) HorizontalDivider()
                             Text(
-                                ratingState?.reviewerName?.let { "Review by $it" }
-                                    ?: "User Review",
+                                ratingState?.reviewerName?.let { "Review by $it" } ?: "User Review",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.SemiBold,
@@ -493,11 +525,12 @@ internal fun BookDetailsScreen(
                         if (identifiers.displayRows.isNotEmpty() || identifiers.editable) {
                             IdentifiersSection(
                                 context = identifiers,
-                                onEdit = if (identifiers.editable) {
-                                    { showIdentifierEditor = true }
-                                } else {
-                                    null
-                                },
+                                onEdit =
+                                    if (identifiers.editable) {
+                                        { showIdentifierEditor = true }
+                                    } else {
+                                        null
+                                    },
                             )
                         }
                     }
@@ -522,9 +555,8 @@ internal fun BookDetailsScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showAlignmentReport = true },
+                            modifier =
+                                Modifier.fillMaxWidth().clickable { showAlignmentReport = true },
                         ) {
                             GradePill(summary.grade)
                             Text("Alignment report", modifier = Modifier.weight(1f))
@@ -598,10 +630,14 @@ internal fun BookDetailsScreen(
             title = { Text("Delete download?") },
             text = { Text("Remove the downloaded ${option.title.lowercase()} from this device?") },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDeletion = null
-                    deleteDownload(option.category)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(
+                    onClick = {
+                        pendingDeletion = null
+                        deleteDownload(option.category)
+                    }
+                ) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = { TextButton(onClick = { pendingDeletion = null }) { Text("Cancel") } },
         )
@@ -623,7 +659,11 @@ private fun CreatorSummary(
             open = { openCategory(LibraryCategoryKind.Authors, it) },
         )
     } else if (book.authors.isNotBlank()) {
-        Text("Written by ${book.authors}", color = color.copy(alpha = 0.78f), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Written by ${book.authors}",
+            color = color.copy(alpha = 0.78f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
     if (book.narrators.isNotEmpty()) {
         CreatorLine(
@@ -678,20 +718,24 @@ private fun SeriesSummary(
     color: Color,
     openCategory: (LibraryCategoryKind, String) -> Unit,
 ) {
-    book.series.sortedByDescending { it.featured }.forEach { series ->
-        val position = series.position?.let {
-            if (it % 1.0 == 0.0) it.roundToInt().toString() else it.toString()
+    book.series
+        .sortedByDescending { it.featured }
+        .forEach { series ->
+            val position =
+                series.position?.let {
+                    if (it % 1.0 == 0.0) it.roundToInt().toString() else it.toString()
+                }
+            Text(
+                position?.let { "${series.name} • Book $it" } ?: series.name,
+                color = color.copy(alpha = 0.86f),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier =
+                    Modifier.clickable {
+                        openCategory(LibraryCategoryKind.Series, series.name)
+                    },
+            )
         }
-        Text(
-            position?.let { "${series.name} • Book $it" } ?: series.name,
-            color = color.copy(alpha = 0.86f),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.clickable {
-                openCategory(LibraryCategoryKind.Series, series.name)
-            },
-        )
-    }
 }
 
 @Composable
@@ -702,30 +746,53 @@ private fun CommunityRatingLinks(book: Book, color: Color) {
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         book.communityRatings.forEach { rating ->
-            val link = rating.url?.let { url ->
-                Modifier.clickable(role = Role.Button) { uriHandler.openUri(url) }
-            } ?: Modifier
+            val link =
+                rating.url?.let { url ->
+                    Modifier.clickable(role = Role.Button) { uriHandler.openUri(url) }
+                } ?: Modifier
             Row(
                 modifier = link.padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 when (rating.sourceName.lowercase()) {
-                    "audible", "audnexus" -> Image(
-                        painterResource(R.drawable.rating_audible), rating.sourceName, Modifier.width(24.dp),
-                    )
-                    "hardcover" -> Image(
-                        painterResource(R.drawable.rating_hardcover), rating.sourceName, Modifier.size(21.dp),
-                    )
-                    "goodreads" -> Box(
-                        Modifier.size(19.dp).background(Color(0xfff5eddb), RoundedCornerShape(4.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("g", fontFamily = FontFamily.Serif, fontSize = 17.sp,
-                            lineHeight = 18.sp, color = Color(0xff38210f),
-                            modifier = Modifier.clearAndSetSemantics { contentDescription = rating.sourceName })
-                    }
-                    else -> Text(rating.sourceName, color = color, style = MaterialTheme.typography.labelMedium)
+                    "audible",
+                    "audnexus" ->
+                        Image(
+                            painterResource(R.drawable.rating_audible),
+                            rating.sourceName,
+                            Modifier.width(24.dp),
+                        )
+                    "hardcover" ->
+                        Image(
+                            painterResource(R.drawable.rating_hardcover),
+                            rating.sourceName,
+                            Modifier.size(21.dp),
+                        )
+                    "goodreads" ->
+                        Box(
+                            Modifier.size(19.dp)
+                                .background(Color(0xfff5eddb), RoundedCornerShape(4.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "g",
+                                fontFamily = FontFamily.Serif,
+                                fontSize = 17.sp,
+                                lineHeight = 18.sp,
+                                color = Color(0xff38210f),
+                                modifier =
+                                    Modifier.clearAndSetSemantics {
+                                        contentDescription = rating.sourceName
+                                    },
+                            )
+                        }
+                    else ->
+                        Text(
+                            rating.sourceName,
+                            color = color,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                 }
                 Text(
                     rating.value,
@@ -745,12 +812,18 @@ private fun Rating(rating: Double?, color: Color) {
             Icon(
                 Icons.Default.Star,
                 contentDescription = null,
-                tint = if (rating != null && index < rating.roundToInt()) Color(0xffffc107) else color.copy(alpha = 0.22f),
+                tint =
+                    if (rating != null && index < rating.roundToInt()) Color(0xffffc107)
+                    else color.copy(alpha = 0.22f),
                 modifier = Modifier.size(17.dp),
             )
         }
         if (rating != null && rating > 0) {
-            Text(" %.1f".format(rating), color = color.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
+            Text(
+                " %.1f".format(rating),
+                color = color.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
@@ -799,11 +872,13 @@ private fun TagRow(
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f))
-                        .let { base ->
-                            if (openTag == null) base else base.clickable { openTag(tag) }
-                        }
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    modifier =
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(color.copy(alpha = 0.12f))
+                            .let { base ->
+                                if (openTag == null) base else base.clickable { openTag(tag) }
+                            }
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
                 )
             }
         }
@@ -841,7 +916,8 @@ private fun DetailCard(
     var expanded by remember(title) { mutableStateOf(initiallyExpanded) }
     val cardShape = RoundedCornerShape(12.dp)
     Column(
-        Modifier.fillMaxWidth().clip(cardShape)
+        Modifier.fillMaxWidth()
+            .clip(cardShape)
             .background(palette.cardBackground)
             .border(1.dp, palette.cardBorder, cardShape)
             .padding(16.dp),
@@ -932,7 +1008,7 @@ private fun markdownDescription(value: String) = buildAnnotatedString {
                     SpanStyle(
                         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                         fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-                    ),
+                    )
                 ) {
                     append(value.substring(index, next).replace("__", ""))
                 }
@@ -952,9 +1028,8 @@ private fun AlignmentReportDialogHost(
 ) {
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = androidx.compose.material3.rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-        ),
+        sheetState =
+            androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         BookAlignmentReportScreen(
             book = book,
@@ -986,10 +1061,7 @@ private fun IdentifiersSection(
                     Icons.Default.Edit,
                     contentDescription = "Edit identifiers",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(14.dp)
-                        .clickable { it() },
+                    modifier = Modifier.padding(start = 6.dp).size(14.dp).clickable { it() },
                 )
             }
         }
@@ -1018,22 +1090,24 @@ private fun IdentifiersSection(
                     Text(
                         "${row.label}: ${row.value}",
                         textAlign = TextAlign.End,
-                        color = if (row.url != null) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.Unspecified
-                        },
-                        modifier = if (row.url == null) {
-                            Modifier
-                        } else {
-                            Modifier.clickable {
-                                runCatching {
-                                    androidContext.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(row.url)),
-                                    )
+                        color =
+                            if (row.url != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.Unspecified
+                            },
+                        modifier =
+                            if (row.url == null) {
+                                Modifier
+                            } else {
+                                Modifier.clickable {
+                                    runCatching {
+                                        androidContext.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(row.url))
+                                        )
+                                    }
                                 }
-                            }
-                        },
+                            },
                     )
                 }
             }
@@ -1043,6 +1117,7 @@ private fun IdentifiersSection(
 
 private sealed interface BookInfoRow {
     data class Plain(val label: String, val value: String) : BookInfoRow
+
     data class Linked(
         val label: String,
         val values: List<String>,
@@ -1063,7 +1138,7 @@ private fun BookInfo(
                 add(
                     BookInfoRow.Linked("Published", listOf(published)) { _, _ ->
                         openCategory(LibraryCategoryKind.Years, book.publicationYear)
-                    },
+                    }
                 )
             } else {
                 add(BookInfoRow.Plain("Published", published))
@@ -1073,59 +1148,65 @@ private fun BookInfo(
             add(
                 BookInfoRow.Linked("Tags", book.tags.distinct()) { _, tag ->
                     openCategory(LibraryCategoryKind.Tags, tag)
-                },
+                }
             )
         }
         if (shelves.isNotEmpty()) {
             add(
                 BookInfoRow.Linked("Shelves", shelves.map { it.name }) { index, _ ->
                     openCategory(LibraryCategoryKind.Shelves, shelves[index].uuid)
-                },
+                }
             )
         }
         if (book.collections.isNotEmpty()) {
             add(
                 BookInfoRow.Linked("Collections", book.collections) { _, collection ->
                     openCategory(LibraryCategoryKind.Collections, collection)
-                },
+                }
             )
         }
-        book.createdAtDisplay.takeIf(String::isNotBlank)?.let { add(BookInfoRow.Plain("Added", it)) }
-        book.updatedAtDisplay.takeIf(String::isNotBlank)?.let { add(BookInfoRow.Plain("Updated", it)) }
+        book.createdAtDisplay.takeIf(String::isNotBlank)?.let {
+            add(BookInfoRow.Plain("Added", it))
+        }
+        book.updatedAtDisplay.takeIf(String::isNotBlank)?.let {
+            add(BookInfoRow.Plain("Updated", it))
+        }
     }
     Column {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = bookInfoLabelWidth))
             when (row) {
-                is BookInfoRow.Plain -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(
-                        row.label,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(bookInfoLabelWidth),
-                    )
-                    Text(row.value, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-                }
-                is BookInfoRow.Linked -> Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Text(
-                        row.label,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(bookInfoLabelWidth),
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        // Commas trail each value so wrapped lines never start with one.
-                        row.values.forEachIndexed { valueIndex, value ->
-                            Text(
-                                value + (if (valueIndex < row.values.size - 1) "," else ""),
-                                textAlign = TextAlign.End,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.clickable { row.open(valueIndex, value) },
-                            )
+                is BookInfoRow.Plain ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(
+                            row.label,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(bookInfoLabelWidth),
+                        )
+                        Text(row.value, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                    }
+                is BookInfoRow.Linked ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(
+                            row.label,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(bookInfoLabelWidth),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            // Commas trail each value so wrapped lines never start with one.
+                            row.values.forEachIndexed { valueIndex, value ->
+                                Text(
+                                    value + (if (valueIndex < row.values.size - 1) "," else ""),
+                                    textAlign = TextAlign.End,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { row.open(valueIndex, value) },
+                                )
+                            }
                         }
                     }
-                }
             }
         }
     }
@@ -1137,7 +1218,11 @@ private fun MetadataRows(rows: List<Pair<String, String>>) {
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 104.dp))
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(104.dp))
+                Text(
+                    label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(104.dp),
+                )
                 Text(value, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             }
         }
@@ -1147,16 +1232,25 @@ private fun MetadataRows(rows: List<Pair<String, String>>) {
 @Composable
 private fun MediaInfo(book: Book, coverStatus: CoverResolutionStatus?) {
     val byCategory = book.media.associateBy { it.category }
-    val rows = listOf(
-        Triple("Ebook", Icons.AutoMirrored.Filled.MenuBook, byCategory["ebook"]),
-        Triple("Audiobook", Icons.Default.Headphones, byCategory["audio"]),
-        Triple("Readaloud", Icons.Default.GraphicEq, byCategory["synced"]),
-    )
+    val rows =
+        listOf(
+            Triple("Ebook", Icons.AutoMirrored.Filled.MenuBook, byCategory["ebook"]),
+            Triple("Audiobook", Icons.Default.Headphones, byCategory["audio"]),
+            Triple("Readaloud", Icons.Default.GraphicEq, byCategory["synced"]),
+        )
     Column {
         rows.forEachIndexed { index, (title, icon, media) ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 30.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Column(Modifier.padding(start = 10.dp)) {
                     Text(title, fontWeight = FontWeight.Medium)
                     Text(
@@ -1169,7 +1263,10 @@ private fun MediaInfo(book: Book, coverStatus: CoverResolutionStatus?) {
         }
         coverSummaryLines(book, coverStatus).takeIf(List<String>::isNotEmpty)?.let { lines ->
             HorizontalDivider(Modifier.padding(start = 30.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     Icons.Default.Image,
                     contentDescription = null,
@@ -1210,9 +1307,11 @@ private fun mediaInfoSummary(media: dev.smoores.storyteller.model.BookMedia?): S
         when (media.category) {
             "ebook" -> {
                 media.format?.takeIf(String::isNotBlank)?.let(::add)
-                media.pageCount?.takeIf { it > 0 }?.let {
-                    add("$it ${if (it == 1) "page" else "pages"}")
-                }
+                media.pageCount
+                    ?.takeIf { it > 0 }
+                    ?.let {
+                        add("$it ${if (it == 1) "page" else "pages"}")
+                    }
                 media.fileSizeDisplay.takeIf(String::isNotBlank)?.let(::add)
             }
             "audio" -> {
@@ -1223,9 +1322,11 @@ private fun mediaInfoSummary(media: dev.smoores.storyteller.model.BookMedia?): S
                 media.status?.takeIf(String::isNotBlank)?.let {
                     add(it.lowercase().replaceFirstChar(Char::titlecase))
                 }
-                media.pageCount?.takeIf { it > 0 }?.let {
-                    add("$it ${if (it == 1) "page" else "pages"}")
-                }
+                media.pageCount
+                    ?.takeIf { it > 0 }
+                    ?.let {
+                        add("$it ${if (it == 1) "page" else "pages"}")
+                    }
                 media.durationDisplay.takeIf(String::isNotBlank)?.let(::add)
                 media.fileSizeDisplay.takeIf(String::isNotBlank)?.let(::add)
             }
@@ -1257,7 +1358,13 @@ private fun RelatedShelf(
                         cached = cachedCover,
                         modifier = Modifier.fillMaxWidth().aspectRatio(COVER_PANEL_ASPECT_RATIO),
                     )
-                    Text(related.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
+                    Text(
+                        related.title,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(top = 5.dp),
+                    )
                 }
             }
         }
@@ -1273,20 +1380,23 @@ private fun HeroIconButton(
 ) {
     IconButton(
         onClick = action,
-        modifier = Modifier.size(35.dp).clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.08f))
-            .border(1.dp, color.copy(alpha = 0.16f), RoundedCornerShape(50)),
+        modifier =
+            Modifier.size(35.dp)
+                .clip(RoundedCornerShape(50))
+                .background(color.copy(alpha = 0.08f))
+                .border(1.dp, color.copy(alpha = 0.16f), RoundedCornerShape(50)),
     ) {
         Icon(icon, contentDescription = description, tint = color, modifier = Modifier.size(18.dp))
     }
 }
 
-private fun mediaTitle(category: String): String = when (category) {
-    "ebook" -> "Ebook"
-    "audio" -> "Audiobook"
-    "synced" -> "Readaloud"
-    else -> "Media"
-}
+private fun mediaTitle(category: String): String =
+    when (category) {
+        "ebook" -> "Ebook"
+        "audio" -> "Audiobook"
+        "synced" -> "Readaloud"
+        else -> "Media"
+    }
 
 @Composable
 private fun MediaActions(
@@ -1299,22 +1409,24 @@ private fun MediaActions(
     open: (String) -> Unit,
     requestDelete: (MediaActionOption) -> Unit,
 ) {
-    val options = book.media.mapNotNull { media ->
-        val title = when (media.category) {
-            "ebook" -> "Ebook"
-            "audio" -> "Audiobook"
-            "synced" -> "Readaloud"
-            else -> return@mapNotNull null
+    val options =
+        book.media.mapNotNull { media ->
+            val title =
+                when (media.category) {
+                    "ebook" -> "Ebook"
+                    "audio" -> "Audiobook"
+                    "synced" -> "Readaloud"
+                    else -> return@mapNotNull null
+                }
+            MediaActionOption(
+                category = media.category,
+                title = title,
+                downloaded = media.downloaded,
+                removable = media.removable,
+                downloadState = media.downloadState,
+                progress = media.downloadProgress,
+            )
         }
-        MediaActionOption(
-            category = media.category,
-            title = title,
-            downloaded = media.downloaded,
-            removable = media.removable,
-            downloadState = media.downloadState,
-            progress = media.downloadProgress,
-        )
-    }
     if (options.isEmpty()) return
 
     Row(
@@ -1335,7 +1447,6 @@ private fun MediaActions(
             )
         }
     }
-
 }
 
 private data class MediaActionOption(
@@ -1359,75 +1470,81 @@ private fun MediaAction(
     play: () -> Unit,
     delete: (() -> Unit)?,
 ) {
-    val cancellable = option.downloadState == "queued" ||
-        option.downloadState == "downloading"
-    val finishing = option.downloadState == "importing" ||
-        option.downloadState == "completed"
+    val cancellable = option.downloadState == "queued" || option.downloadState == "downloading"
+    val finishing = option.downloadState == "importing" || option.downloadState == "completed"
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         when {
-            option.downloaded -> Surface(
-                shape = RoundedCornerShape(9.dp),
-                color = palette.accentBackground,
-                contentColor = palette.brightAccent,
-                modifier = Modifier.minimumInteractiveComponentSize().fillMaxWidth(),
-            ) {
-                Row(
-                    Modifier
-                        .combinedClickable(onClick = play, onLongClick = delete)
-                        .heightIn(min = 40.dp)
-                        .padding(MediaActionContentPadding),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+            option.downloaded ->
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = palette.accentBackground,
+                    contentColor = palette.brightAccent,
+                    modifier = Modifier.minimumInteractiveComponentSize().fillMaxWidth(),
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Row(
+                        Modifier.combinedClickable(onClick = play, onLongClick = delete)
+                            .heightIn(min = 40.dp)
+                            .padding(MediaActionContentPadding),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        MediaActionLabel(option.title)
+                    }
+                }
+            cancellable || finishing || pending ->
+                OutlinedButton(
+                    onClick = cancelDownload,
+                    enabled = cancellable,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    border = null,
+                    colors =
+                        ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.accentBackground,
+                            contentColor = palette.brightAccent,
+                            disabledContainerColor = palette.accentBackground,
+                            disabledContentColor = palette.mutedAccent,
+                        ),
+                    contentPadding = MediaActionContentPadding,
+                ) {
+                    MediaProgress(option.progress, palette.brightAccent)
+                    Spacer(Modifier.width(4.dp))
+                    MediaActionLabel(option.title)
+                    if (cancellable) {
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            else ->
+                Button(
+                    onClick = download,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = palette.accentBackground,
+                            contentColor = palette.mutedAccent,
+                        ),
+                    contentPadding = MediaActionContentPadding,
+                ) {
+                    Icon(
+                        Icons.Default.ArrowDownward,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(4.dp))
                     MediaActionLabel(option.title)
                 }
-            }
-            cancellable || finishing || pending -> OutlinedButton(
-                onClick = cancelDownload,
-                enabled = cancellable,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
-                shape = RoundedCornerShape(9.dp),
-                border = null,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.accentBackground,
-                    contentColor = palette.brightAccent,
-                    disabledContainerColor = palette.accentBackground,
-                    disabledContentColor = palette.mutedAccent,
-                ),
-                contentPadding = MediaActionContentPadding,
-            ) {
-                MediaProgress(option.progress, palette.brightAccent)
-                Spacer(Modifier.width(4.dp))
-                MediaActionLabel(option.title)
-                if (cancellable) {
-                    Spacer(Modifier.width(2.dp))
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-            else -> Button(
-                onClick = download,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
-                shape = RoundedCornerShape(9.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accentBackground,
-                    contentColor = palette.mutedAccent,
-                ),
-                contentPadding = MediaActionContentPadding,
-            ) {
-                Icon(
-                    Icons.Default.ArrowDownward,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                MediaActionLabel(option.title)
-            }
         }
     }
 }

@@ -239,7 +239,8 @@ struct BulkSelectionBar: View {
                 }
             }
         }
-        return byUUID
+        return
+            byUUID
             .map { NamedUUID(uuid: $0.key, name: $0.value) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -263,7 +264,8 @@ struct BulkSelectionBar: View {
                 }
             }
         }
-        return byUUID
+        return
+            byUUID
             .map { NamedUUID(uuid: $0.key, name: $0.value) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -437,12 +439,17 @@ private struct BulkDeleteConfirmationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(count == 1 ? "Delete 1 book from the server?" : "Delete \(count) books from the server?")
-                .font(.headline)
-            Text("This permanently removes the selected books and their media from the server. This cannot be undone.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(
+                count == 1
+                    ? "Delete 1 book from the server?" : "Delete \(count) books from the server?"
+            )
+            .font(.headline)
+            Text(
+                "This permanently removes the selected books and their media from the server. This cannot be undone."
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
             Toggle("Prevent re-import", isOn: $preventReImport)
             HStack {
                 Spacer()

@@ -56,11 +56,11 @@ internal fun DockCustomizeCard(
                 backgroundColor = backgroundColor,
                 foregroundColor = foregroundColor,
                 chromeOnCard = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .padding(horizontal = 10.dp)
-                    .padding(top = 4.dp),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(210.dp)
+                        .padding(horizontal = 10.dp)
+                        .padding(top = 4.dp),
             ) {
                 ReaderDock(
                     leadingSlots = dock.leadingSlots,
@@ -80,11 +80,11 @@ internal fun DockCustomizeCard(
             }
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 12.dp),
+                modifier =
+                    Modifier.weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -127,7 +127,7 @@ internal fun DockCustomizeCard(
                                 progressIndicator = enabled,
                                 progressScope = scope,
                                 progressThickness = thickness,
-                            ),
+                            )
                         )
                     },
                 )
@@ -175,8 +175,7 @@ private fun DockCustomization.regionSlots(region: SlotRegion): List<PlayerCompli
 
 internal fun DockCustomization.slotComplication(ref: SlotRef): PlayerComplication {
     val slots = regionSlots(ref.region) ?: return PlayerComplication.NONE
-    return SlotLayout.padded(slots, ref.region)
-        .getOrElse(ref.index) { PlayerComplication.NONE }
+    return SlotLayout.padded(slots, ref.region).getOrElse(ref.index) { PlayerComplication.NONE }
 }
 
 // ReaderDock already swaps regions when mirrored, so the ref names the setting.

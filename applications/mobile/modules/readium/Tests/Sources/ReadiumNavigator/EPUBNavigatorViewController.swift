@@ -42,25 +42,50 @@ public protocol EPUBNavigatorDelegate: AnyObject {
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator)
     func navigator(_ navigator: Navigator, didJumpTo locator: Locator)
     func navigator(_ navigator: Navigator, presentError error: NavigatorError)
-    func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: Link, content: String, referrer: String?) -> Bool
-    func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController)
+    func navigator(
+        _ navigator: Navigator,
+        shouldNavigateToNoteAt link: Link,
+        content: String,
+        referrer: String?,
+    ) -> Bool
+    func navigator(
+        _ navigator: EPUBNavigatorViewController,
+        setupUserScripts userContentController: WKUserContentController,
+    )
     func navigator(_ navigator: EPUBNavigatorViewController, presentError error: NavigatorError)
     func navigator(_ navigator: any VisualNavigator, didTapAt point: CGPoint)
     func navigatorContentInset(_ navigator: VisualNavigator) -> UIEdgeInsets?
-    func navigator(_ navigator: any SelectableNavigator, shouldShowMenuForSelection selection: Selection) -> Bool
+    func navigator(
+        _ navigator: any SelectableNavigator,
+        shouldShowMenuForSelection selection: Selection,
+    ) -> Bool
 }
 
 // EPUBView only implements the subset it cares about; the rest are no-ops, as in
 // the real delegate.
-public extension EPUBNavigatorDelegate {
-    func navigator(_ navigator: Navigator, didJumpTo locator: Locator) {}
-    func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
-    func navigator(_ navigator: Navigator, shouldNavigateToNoteAt link: Link, content: String, referrer: String?) -> Bool { true }
-    func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {}
-    func navigator(_ navigator: EPUBNavigatorViewController, presentError error: NavigatorError) {}
-    func navigator(_ navigator: any VisualNavigator, didTapAt point: CGPoint) {}
-    func navigatorContentInset(_ navigator: VisualNavigator) -> UIEdgeInsets? { nil }
-    func navigator(_ navigator: any SelectableNavigator, shouldShowMenuForSelection selection: Selection) -> Bool { true }
+extension EPUBNavigatorDelegate {
+    public func navigator(_ navigator: Navigator, didJumpTo locator: Locator) {}
+    public func navigator(_ navigator: Navigator, presentError error: NavigatorError) {}
+    public func navigator(
+        _ navigator: Navigator,
+        shouldNavigateToNoteAt link: Link,
+        content: String,
+        referrer: String?,
+    ) -> Bool { true }
+    public func navigator(
+        _ navigator: EPUBNavigatorViewController,
+        setupUserScripts userContentController: WKUserContentController,
+    ) {}
+    public func navigator(
+        _ navigator: EPUBNavigatorViewController,
+        presentError error: NavigatorError,
+    ) {}
+    public func navigator(_ navigator: any VisualNavigator, didTapAt point: CGPoint) {}
+    public func navigatorContentInset(_ navigator: VisualNavigator) -> UIEdgeInsets? { nil }
+    public func navigator(
+        _ navigator: any SelectableNavigator,
+        shouldShowMenuForSelection selection: Selection,
+    ) -> Bool { true }
 }
 
 /// Mirror of `execute(when:pollingInterval:)`
@@ -78,7 +103,7 @@ final class ConditionalExecutor {
     init(
         when condition: @escaping () -> Bool,
         pollingInterval: TimeInterval,
-        block: @escaping () async -> Void
+        block: @escaping () async -> Void,
     ) {
         self.condition = condition
         self.pollingInterval = pollingInterval
@@ -110,7 +135,9 @@ final class ConditionalExecutor {
 }
 
 @MainActor @preconcurrency
-public final class EPUBNavigatorViewController: UIViewController, Navigator, VisualNavigator, SelectableNavigator {
+public final class EPUBNavigatorViewController: UIViewController, Navigator, VisualNavigator,
+    SelectableNavigator
+{
     public struct Config {
         public var preferences: EPUBPreferences?
         public var defaults: EPUBDefaults?
@@ -123,7 +150,7 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
             defaults: EPUBDefaults? = nil,
             disablePageTurnsWhileScrolling: Bool = false,
             decorationTemplates: [Decoration.Style: HTMLDecorationTemplate] = [:],
-            fontFamilyDeclarations: [any HTMLFontFamilyDeclaration] = []
+            fontFamilyDeclarations: [any HTMLFontFamilyDeclaration] = [],
         ) {
             self.preferences = preferences
             self.defaults = defaults
@@ -146,12 +173,12 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
 
         public var pendingLocator: Locator? {
             switch self {
-            case let .loading(pendingLocator: locator):
-                return locator
-            case let .jumping(pendingLocator: locator):
-                return locator
-            default:
-                return nil
+                case .loading(pendingLocator: let locator):
+                    return locator
+                case .jumping(pendingLocator: let locator):
+                    return locator
+                default:
+                    return nil
             }
         }
 
@@ -167,26 +194,26 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
         /// `State.transition(_:)` (:188-226).
         func transition(_ event: Event) -> (state: State, accepted: Bool) {
             switch (self, event) {
-            case let (_, .load(locator)):
-                return (.loading(pendingLocator: locator), true)
-            case (.loading, .loaded):
-                return (.idle, true)
-            case (.loading, _):
-                return (self, false)
-            case let (.idle, .jump(locator)):
-                return (.jumping(pendingLocator: locator), true)
-            case (.idle, .move):
-                return (.moving, true)
-            case (.jumping, .jumped):
-                return (.idle, true)
-            case (.jumping, .jump), (.jumping, .move):
-                return (self, false)
-            case (.moving, .moved):
-                return (.idle, true)
-            case (.moving, .jump), (.moving, .move):
-                return (self, false)
-            default:
-                return (self, false)
+                case (_, .load(let locator)):
+                    return (.loading(pendingLocator: locator), true)
+                case (.loading, .loaded):
+                    return (.idle, true)
+                case (.loading, _):
+                    return (self, false)
+                case (.idle, .jump(let locator)):
+                    return (.jumping(pendingLocator: locator), true)
+                case (.idle, .move):
+                    return (.moving, true)
+                case (.jumping, .jumped):
+                    return (.idle, true)
+                case (.jumping, .jump), (.jumping, .move):
+                    return (self, false)
+                case (.moving, .moved):
+                    return (.idle, true)
+                case (.moving, .jump), (.moving, .move):
+                    return (self, false)
+                default:
+                    return (self, false)
             }
         }
     }
@@ -276,7 +303,7 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
     /// while polling, computing the locator only when it finally runs.
     private lazy var updateCurrentLocation = ConditionalExecutor(
         when: { [weak self] in self?.state == .idle },
-        pollingInterval: updatePollingInterval
+        pollingInterval: updatePollingInterval,
     ) { [weak self] in
         guard let self else {
             return
@@ -298,7 +325,7 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
         publication: Publication,
         initialLocation: Locator?,
         config: Config = Config(),
-        httpServer: Any? = nil
+        httpServer: Any? = nil,
     ) throws {
         self.isScrollMode = config.preferences?.scroll ?? false
         super.init()
@@ -368,14 +395,14 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
             return .failure(NavigatorError.spreadNotLoaded)
         }
         switch scriptEngine.evaluate(script) {
-        case .unknown:
-            return .success(NSNull())
-        case let .bool(value):
-            return .success(value)
-        case let .dictionary(value):
-            return .success(value)
-        case .void:
-            return .success(NSNull())
+            case .unknown:
+                return .success(NSNull())
+            case .bool(let value):
+                return .success(value)
+            case .dictionary(let value):
+                return .success(value)
+            case .void:
+                return .success(NSNull())
         }
     }
 
@@ -383,7 +410,9 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
     /// which returns null unless a known fragment is *entirely* on screen.
     public func firstVisibleElementLocator() async -> Locator? {
         await page.spreadLoaded()
-        guard hasCurrentView, let fragment = page.fragmentIds.first(where: { page.entirelyOnScreen.contains($0) }) else {
+        guard hasCurrentView,
+            let fragment = page.fragmentIds.first(where: { page.entirelyOnScreen.contains($0) })
+        else {
             return nil
         }
         return Locator(
@@ -391,9 +420,9 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
             mediaType: .xhtml,
             locations: Locator.Locations(
                 fragments: [fragment],
-                otherLocations: ["cssSelector": "#\(fragment)"]
+                otherLocations: ["cssSelector": "#\(fragment)"],
             ),
-            text: Locator.Text()
+            text: Locator.Text(),
         )
     }
 
@@ -403,7 +432,7 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
 
     public func observeDecorationInteractions(
         inGroup group: String,
-        _ callback: @escaping (OnDecorationActivatedEvent) -> Void
+        _ callback: @escaping (OnDecorationActivatedEvent) -> Void,
     ) {}
 
     // MARK: - Reporting pipeline
@@ -469,11 +498,11 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
         }
         // `progression(in:)` answers `0 ... 0` when the web view has not reported
         // one (`EPUBReflowableSpreadView.swift:136-144`).
-        let progression = (reportedProgression ?? (0 ... 0)).lowerBound
+        let progression = (reportedProgression ?? (0...0)).lowerBound
         return Locator(
             href: page.href ?? AnyURL(string: "chapter.xhtml"),
             mediaType: .xhtml,
-            locations: Locator.Locations(progression: progression)
+            locations: Locator.Locations(progression: progression),
         )
     }
 
@@ -605,7 +634,7 @@ public final class EPUBNavigatorViewController: UIViewController, Navigator, Vis
     private func applyScroll(to locator: Locator) {
         page.scroll(
             to: locator.locations.progression ?? 0,
-            focusedFragment: locator.locations.fragments.first
+            focusedFragment: locator.locations.fragments.first,
         )
         onReadiumScrollToCalled?()
     }

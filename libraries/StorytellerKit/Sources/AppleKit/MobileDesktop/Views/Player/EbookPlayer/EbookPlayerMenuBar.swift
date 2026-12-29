@@ -89,7 +89,7 @@ struct EbookPlayerMenuBar: View {
                     slots: visibleSlots,
                     display: display,
                     actions: toolbarActions,
-                    tint: toolbarForegroundColor
+                    tint: toolbarForegroundColor,
                 )
                 .frame(maxWidth: .infinity, alignment: .trailing)
 
@@ -335,8 +335,8 @@ struct CustomizeCardView: View {
             case .menuBar:
                 MenuBarCustomizeCard(settingsVM: settingsVM)
             #if os(iOS)
-            case .miniplayer:
-                MiniPlayerCustomizeCard(settingsVM: settingsVM)
+                case .miniplayer:
+                    MiniPlayerCustomizeCard(settingsVM: settingsVM)
             #endif
             case .dock:
                 DockCustomizeCard(settingsVM: settingsVM)

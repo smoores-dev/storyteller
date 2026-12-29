@@ -1320,7 +1320,9 @@ public final class MediaViewModel {
 
     public func collectionName(for key: String) -> String? {
         for book in library.bookMetaData {
-            if let match = book.collections?.first(where: { $0.libraryID(sourceID: book.sourceID) == key }) {
+            if let match = book.collections?.first(where: {
+                $0.libraryID(sourceID: book.sourceID) == key
+            }) {
                 return match.name
             }
         }

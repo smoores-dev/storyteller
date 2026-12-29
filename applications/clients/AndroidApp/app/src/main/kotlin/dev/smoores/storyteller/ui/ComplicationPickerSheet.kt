@@ -68,21 +68,21 @@ internal fun ComplicationPickerSheet(
     onConfigureTitleBlock: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
-    val sections = listOf(
-        null to listOf(PlayerComplication.NONE),
-        "Playback" to SlotLayout.playbackControls(slot.region),
-        "Reader Controls" to SlotLayout.readerControls(slot.region),
-        "Stats" to SlotLayout.statComplications(slot.region),
-    ).filter { it.second.isNotEmpty() }
+    val sections =
+        listOf(
+                null to listOf(PlayerComplication.NONE),
+                "Playback" to SlotLayout.playbackControls(slot.region),
+                "Reader Controls" to SlotLayout.readerControls(slot.region),
+                "Stats" to SlotLayout.statComplications(slot.region),
+            )
+            .filter { it.second.isNotEmpty() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxHeight(0.6f)
-                .padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxHeight(0.6f).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
@@ -97,13 +97,13 @@ internal fun ComplicationPickerSheet(
                 item {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onDismiss()
-                                onConfigureTitleBlock()
-                            }
-                            .padding(vertical = 12.dp),
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .clickable {
+                                    onDismiss()
+                                    onConfigureTitleBlock()
+                                }
+                                .padding(vertical = 12.dp),
                     ) {
                         Icon(Icons.Filled.Tune, contentDescription = null)
                         Spacer(Modifier.width(12.dp))
@@ -154,24 +154,21 @@ private fun ComplicationPickerRow(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(width = 68.dp, height = 36.dp)
-                .background(
-                    MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(8.dp),
-                )
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant,
-                    RoundedCornerShape(8.dp),
-                ),
+            modifier =
+                Modifier.size(width = 68.dp, height = 36.dp)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(8.dp),
+                    )
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(8.dp),
+                    ),
         ) {
             if (complication == PlayerComplication.NONE) {
                 DashedCircle()
@@ -206,23 +203,24 @@ private fun ComplicationPickerRow(
 private fun DashedCircle() {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Box(
-        modifier = Modifier
-            .size(18.dp)
-            .drawBehind {
+        modifier =
+            Modifier.size(18.dp).drawBehind {
                 val stroke = 1.5.dp.toPx()
                 drawCircle(
                     color = color,
                     radius = min(size.width, size.height) / 2 - stroke / 2,
                     center = Offset(size.width / 2, size.height / 2),
-                    style = Stroke(
-                        width = stroke,
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(3.dp.toPx(), 3.dp.toPx()),
-                            0f,
+                    style =
+                        Stroke(
+                            width = stroke,
+                            pathEffect =
+                                PathEffect.dashPathEffect(
+                                    floatArrayOf(3.dp.toPx(), 3.dp.toPx()),
+                                    0f,
+                                ),
                         ),
-                    ),
                 )
-            },
+            }
     )
 }
 
@@ -236,12 +234,13 @@ internal fun LeadingStylePickerSheet(
     cycleShowingSecond: Boolean,
     display: PlayerDisplayModel,
     hasAudioNarration: Boolean,
-    onUpdate: (
-        leadingStyle: MiniPlayerLeadingStyle,
-        cycleFirst: MiniPlayerCycleBlock,
-        cycleSecond: MiniPlayerCycleBlock,
-        cycleShowingSecond: Boolean,
-    ) -> Unit,
+    onUpdate:
+        (
+            leadingStyle: MiniPlayerLeadingStyle,
+            cycleFirst: MiniPlayerCycleBlock,
+            cycleSecond: MiniPlayerCycleBlock,
+            cycleShowingSecond: Boolean,
+        ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var editingSecondCycle by remember { mutableStateOf(cycleShowingSecond) }
@@ -255,18 +254,17 @@ internal fun LeadingStylePickerSheet(
             onUpdate(leadingStyle, updated, cycleSecond, cycleShowingSecond)
         }
     }
-    val components = MiniPlayerCycleComponent.entries.filter {
-        hasAudioNarration || !it.requiresAudio
-    }
+    val components =
+        MiniPlayerCycleComponent.entries.filter {
+            hasAudioNarration || !it.requiresAudio
+        }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxHeight(0.6f)
-                .padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxHeight(0.6f).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
@@ -308,19 +306,20 @@ internal fun LeadingStylePickerSheet(
             if (isCycling) {
                 item {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        listOf(false to "First View", true to "Second View")
-                            .forEachIndexed { index, (second, label) ->
-                                SegmentedButton(
-                                    selected = editingSecondCycle == second,
-                                    onClick = {
-                                        editingSecondCycle = second
-                                        onUpdate(leadingStyle, cycleFirst, cycleSecond, second)
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index, 2),
-                                ) {
-                                    Text(label)
-                                }
+                        listOf(false to "First View", true to "Second View").forEachIndexed {
+                            index,
+                            (second, label) ->
+                            SegmentedButton(
+                                selected = editingSecondCycle == second,
+                                onClick = {
+                                    editingSecondCycle = second
+                                    onUpdate(leadingStyle, cycleFirst, cycleSecond, second)
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                            ) {
+                                Text(label)
                             }
+                        }
                     }
                 }
             }
@@ -377,10 +376,7 @@ private fun LeadingStyleRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
@@ -402,29 +398,27 @@ private fun LeadingStyleRow(
 
 @Composable
 private fun CyclePreview(block: MiniPlayerCycleBlock, display: PlayerDisplayModel) {
-    val sample = PlayerDisplayModel.sample.copy(
-        hasAudioNarration = display.hasAudioNarration,
-    )
+    val sample = PlayerDisplayModel.sample.copy(hasAudioNarration = display.hasAudioNarration)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceVariant,
-                RoundedCornerShape(10.dp),
-            )
-            .padding(10.dp),
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    RoundedCornerShape(10.dp),
+                )
+                .padding(10.dp),
     ) {
         if (block.showCover) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
-                        RoundedCornerShape(6.dp),
-                    ),
+                modifier =
+                    Modifier.size(40.dp)
+                        .background(
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
+                            RoundedCornerShape(6.dp),
+                        ),
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.MenuBook,
@@ -447,9 +441,7 @@ private fun CyclePreview(block: MiniPlayerCycleBlock, display: PlayerDisplayMode
             if (block.line2 != MiniPlayerCycleComponent.NONE) {
                 Text(
                     cycleComponentDisplayText(block.line2, sample),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -6,6 +6,7 @@
 
 package expo.modules.readium
 
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.util.AbsoluteUrl
@@ -17,21 +18,18 @@ import org.readium.r2.shared.util.file.FileResource
 import org.readium.r2.shared.util.file.FileSystemError
 import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.toUrl
-import java.io.File
 
-/**
- * A file system directory as a [Container].
- */
+/** A file system directory as a [Container]. */
 class DirectoryContainer(
     private val root: File,
     override val entries: Set<Url>,
 ) : Container<Resource> {
 
-    override fun get(url: Url): Resource? = url
-        .takeIf { it in entries }
-        ?.let { (it as? RelativeUrl)?.path }
-        ?.let { File(root, it) }
-        ?.let { FileResource(it) }
+    override fun get(url: Url): Resource? =
+        url.takeIf { it in entries }
+            ?.let { (it as? RelativeUrl)?.path }
+            ?.let { File(root, it) }
+            ?.let { FileResource(it) }
 
     override fun close() {}
 
@@ -42,7 +40,8 @@ class DirectoryContainer(
             val entries =
                 try {
                     withContext(Dispatchers.IO) {
-                        root.walk()
+                        root
+                            .walk()
                             .filter { it.isFile }
                             .map { rootUrl.relativize(it.toUrl()) }
                             .toSet()

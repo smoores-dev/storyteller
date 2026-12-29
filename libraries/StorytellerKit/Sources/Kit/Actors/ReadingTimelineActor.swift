@@ -33,13 +33,15 @@ public actor ReadingTimelineActor {
             return
         }
 
-        if var open = bookVisits.last, shouldExtend(
-            open,
-            timestamp: timestamp,
-            reason: reason,
-            source: source,
-            progression: progression,
-        ) {
+        if var open = bookVisits.last,
+            shouldExtend(
+                open,
+                timestamp: timestamp,
+                reason: reason,
+                source: source,
+                progression: progression,
+            )
+        {
             open.endedAt = timestamp
             open.endLocator = locator
             if let progression {

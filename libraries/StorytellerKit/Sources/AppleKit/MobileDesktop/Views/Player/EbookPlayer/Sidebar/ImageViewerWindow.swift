@@ -34,10 +34,12 @@ struct ImageViewerWindow: View {
                 .frame(minWidth: 380, minHeight: 300)
             }
         }
-        .background(WindowFloatingConfigurator(
-            mergeToolbarIntoTitlebar: true,
-            desiredContentSize: desiredWindowSize,
-        ))
+        .background(
+            WindowFloatingConfigurator(
+                mergeToolbarIntoTitlebar: true,
+                desiredContentSize: desiredWindowSize,
+            )
+        )
     }
 
     private func content(item: BookImageItem, viewModel: EbookPlayerViewModel) -> some View {
@@ -278,7 +280,11 @@ struct WindowFloatingConfigurator: NSViewRepresentable {
             var size = desiredContentSize
             if let screen = window.screen ?? NSScreen.main {
                 let limit = screen.visibleFrame.size
-                let scale = min(1, limit.width * 0.9 / size.width, limit.height * 0.9 / size.height)
+                let scale = min(
+                    1,
+                    limit.width * 0.9 / size.width,
+                    limit.height * 0.9 / size.height,
+                )
                 size = CGSize(width: size.width * scale, height: size.height * scale)
             }
             window.setContentSize(size)

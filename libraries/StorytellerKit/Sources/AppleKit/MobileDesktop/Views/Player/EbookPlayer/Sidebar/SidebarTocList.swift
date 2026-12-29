@@ -55,7 +55,8 @@ struct SidebarTocList: View {
                         number: number,
                         duration: duration,
                         sectionIndex: entry.sectionIndex,
-                    ))
+                    )
+                )
             }
         } else {
             for item in viewModel.chapterList {
@@ -67,7 +68,8 @@ struct SidebarTocList: View {
                         number: number,
                         duration: sectionIndex.flatMap { sidebarModel.sectionDurations[$0] },
                         sectionIndex: sectionIndex,
-                    ))
+                    )
+                )
             }
         }
 

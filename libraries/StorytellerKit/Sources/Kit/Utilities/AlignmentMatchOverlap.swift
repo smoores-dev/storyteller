@@ -12,9 +12,11 @@ public enum AlignmentMatchOverlap {
     }
 
     static func normalize(_ token: String) -> String {
-        String(token.lowercased().unicodeScalars.filter {
-            CharacterSet.alphanumerics.contains($0)
-        })
+        String(
+            token.lowercased().unicodeScalars.filter {
+                CharacterSet.alphanumerics.contains($0)
+            }
+        )
     }
 
     // Longest common contiguous run of normalized word tokens, matching the web's

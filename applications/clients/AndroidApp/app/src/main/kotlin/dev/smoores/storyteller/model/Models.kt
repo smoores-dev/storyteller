@@ -50,10 +50,17 @@ data class Book(
     val showOnItem: Map<String, String> = emptyMap(),
     val alignmentSummary: AlignmentSummary? = null,
 ) {
-    val hasEbook: Boolean get() = media.any { it.category == "ebook" }
-    val hasAudio: Boolean get() = media.any { it.category == "audio" }
-    val hasReadaloud: Boolean get() = media.any { it.category == "synced" }
-    val hasDownloadedMedia: Boolean get() = media.any(BookMedia::downloaded)
+    val hasEbook: Boolean
+        get() = media.any { it.category == "ebook" }
+
+    val hasAudio: Boolean
+        get() = media.any { it.category == "audio" }
+
+    val hasReadaloud: Boolean
+        get() = media.any { it.category == "synced" }
+
+    val hasDownloadedMedia: Boolean
+        get() = media.any(BookMedia::downloaded)
 }
 
 data class BookDetails(
@@ -400,7 +407,8 @@ data class ReadingVisit(
     val endText: String?,
     val chapterTitle: String?,
 ) {
-    val durationSeconds: Double get() = maxOf(0.0, (endedAt - startedAt) / 1000)
+    val durationSeconds: Double
+        get() = maxOf(0.0, (endedAt - startedAt) / 1000)
 }
 
 data class ReaderOpenResult(
@@ -410,7 +418,10 @@ data class ReaderOpenResult(
     val title: String,
 )
 
-enum class SessionKind { Readaloud, Audiobook }
+enum class SessionKind {
+    Readaloud,
+    Audiobook,
+}
 
 data class SessionState(
     val kind: SessionKind,
@@ -455,27 +466,30 @@ data class ReaderTheme(
 
     fun availableForDark(): Boolean = appearance != "light"
 
-    fun toEditJson(includeId: Boolean): String = JSONObject().apply {
-        if (includeId) put("id", id)
-        put("name", name)
-        put("appearance", appearance)
-        put("backgroundColor", backgroundColor)
-        put("foregroundColor", foregroundColor)
-        put("highlightColor", highlightColor)
-        put("highlightThickness", highlightThickness)
-        put("readaloudHighlightMode", readaloudHighlightMode)
-        put("userHighlightMode", userHighlightMode)
-        put("userHighlightColors", JSONArray(userHighlightColors))
-        put("userHighlightLabels", JSONArray(userHighlightLabels))
-        put("customCSS", customCSS.orEmpty())
-        put("readaloudHighlightFade", readaloudHighlightFade)
-        put("coverStrengthBackground", coverStrengthBackground)
-        put("coverStrengthForeground", coverStrengthForeground)
-        put("coverStrengthHighlight", coverStrengthHighlight)
-        put("readaloudTextItalic", readaloudTextItalic)
-        put("readaloudTextBold", readaloudTextBold)
-        put("readaloudUnderlineStyle", readaloudUnderlineStyle)
-    }.toString()
+    fun toEditJson(includeId: Boolean): String =
+        JSONObject()
+            .apply {
+                if (includeId) put("id", id)
+                put("name", name)
+                put("appearance", appearance)
+                put("backgroundColor", backgroundColor)
+                put("foregroundColor", foregroundColor)
+                put("highlightColor", highlightColor)
+                put("highlightThickness", highlightThickness)
+                put("readaloudHighlightMode", readaloudHighlightMode)
+                put("userHighlightMode", userHighlightMode)
+                put("userHighlightColors", JSONArray(userHighlightColors))
+                put("userHighlightLabels", JSONArray(userHighlightLabels))
+                put("customCSS", customCSS.orEmpty())
+                put("readaloudHighlightFade", readaloudHighlightFade)
+                put("coverStrengthBackground", coverStrengthBackground)
+                put("coverStrengthForeground", coverStrengthForeground)
+                put("coverStrengthHighlight", coverStrengthHighlight)
+                put("readaloudTextItalic", readaloudTextItalic)
+                put("readaloudTextBold", readaloudTextBold)
+                put("readaloudUnderlineStyle", readaloudUnderlineStyle)
+            }
+            .toString()
 }
 
 // Defaults mirror AndroidReaderSettings, which mirrors SettingsDefaults.swift.
@@ -500,27 +514,30 @@ data class ReaderDisplaySettings(
     val readaloudDimOthers: Boolean = false,
     val readaloudDimAmount: Double = 0.5,
 ) {
-    fun toUpdateJson(): String = JSONObject().apply {
-        put("fontSize", fontSize)
-        put("fontFamily", fontFamily)
-        put("lineSpacing", lineSpacing)
-        put("marginLeftRight", marginLeftRight)
-        put("marginTopBottom", marginTopBottom)
-        put("marginTop", marginTop)
-        put("marginBottom", marginBottom)
-        put("wordSpacing", wordSpacing)
-        put("letterSpacing", letterSpacing)
-        put("paragraphSpacing", paragraphSpacing)
-        put("firstLineIndent", firstLineIndent)
-        put("textAlignment", textAlignment)
-        put("singleColumnMode", singleColumnMode)
-        put("scrollingMode", scrollingMode)
-        put("disableReaderAnimations", disableReaderAnimations)
-        put("enableMarginClickNavigation", enableMarginClickNavigation)
-        put("lockViewToAudio", lockViewToAudio)
-        put("readaloudDimOthers", readaloudDimOthers)
-        put("readaloudDimAmount", readaloudDimAmount)
-    }.toString()
+    fun toUpdateJson(): String =
+        JSONObject()
+            .apply {
+                put("fontSize", fontSize)
+                put("fontFamily", fontFamily)
+                put("lineSpacing", lineSpacing)
+                put("marginLeftRight", marginLeftRight)
+                put("marginTopBottom", marginTopBottom)
+                put("marginTop", marginTop)
+                put("marginBottom", marginBottom)
+                put("wordSpacing", wordSpacing)
+                put("letterSpacing", letterSpacing)
+                put("paragraphSpacing", paragraphSpacing)
+                put("firstLineIndent", firstLineIndent)
+                put("textAlignment", textAlignment)
+                put("singleColumnMode", singleColumnMode)
+                put("scrollingMode", scrollingMode)
+                put("disableReaderAnimations", disableReaderAnimations)
+                put("enableMarginClickNavigation", enableMarginClickNavigation)
+                put("lockViewToAudio", lockViewToAudio)
+                put("readaloudDimOthers", readaloudDimOthers)
+                put("readaloudDimAmount", readaloudDimAmount)
+            }
+            .toString()
 }
 
 data class ReaderSearchResult(
@@ -577,17 +594,20 @@ data class ReaderOverlayOptions(
     val alwaysShowMiniPlayer: Boolean = false,
     val showMiniPlayerStats: Boolean = false,
 ) {
-    fun toUpdateJson(): String = JSONObject().apply {
-        put("showProgress", showProgress)
-        put("showPageNumber", showPageNumber)
-        put("showTimeRemainingInBook", showTimeRemainingInBook)
-        put("showTimeRemainingInChapter", showTimeRemainingInChapter)
-        put("showSkipBackward", showSkipBackward)
-        put("showPlayPause", showPlayPause)
-        put("showSkipForward", showSkipForward)
-        put("alwaysShowMiniPlayer", alwaysShowMiniPlayer)
-        put("showMiniPlayerStats", showMiniPlayerStats)
-    }.toString()
+    fun toUpdateJson(): String =
+        JSONObject()
+            .apply {
+                put("showProgress", showProgress)
+                put("showPageNumber", showPageNumber)
+                put("showTimeRemainingInBook", showTimeRemainingInBook)
+                put("showTimeRemainingInChapter", showTimeRemainingInChapter)
+                put("showSkipBackward", showSkipBackward)
+                put("showPlayPause", showPlayPause)
+                put("showSkipForward", showSkipForward)
+                put("alwaysShowMiniPlayer", alwaysShowMiniPlayer)
+                put("showMiniPlayerStats", showMiniPlayerStats)
+            }
+            .toString()
 }
 
 data class ReaderState(
@@ -643,15 +663,20 @@ data class ReaderState(
 )
 
 internal fun Book.seriesDrafts(): List<SeriesDraft> =
-    series.sortedByDescending { it.featured }.mapIndexed { index, entry ->
-        val position = entry.position?.let { value ->
-            if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+    series
+        .sortedByDescending { it.featured }
+        .mapIndexed { index, entry ->
+            val position =
+                entry.position?.let { value ->
+                    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
+                }
+            SeriesDraft(entry.uuid, entry.name, position.orEmpty(), index == 0 && entry.featured)
         }
-        SeriesDraft(entry.uuid, entry.name, position.orEmpty(), index == 0 && entry.featured)
-    }
 
 internal fun List<SeriesDraft>.withFeaturedSeries(index: Int?): List<SeriesDraft> =
-    mapIndexed { i, entry -> entry.copy(featured = i == index) }
+    mapIndexed { i, entry ->
+        entry.copy(featured = i == index)
+    }
 
 data class SeriesDraft(
     val uuid: String?,

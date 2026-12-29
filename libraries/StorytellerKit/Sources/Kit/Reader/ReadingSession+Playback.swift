@@ -180,7 +180,9 @@ extension ReadingSession {
         if paused {
             navigation.freeBrowseCooldown?.cancel()
             navigation.freeBrowseCooldown = nil
-            if navigation.lastPlayedLocator == nil { navigation.lastPlayedLocator = await currentAudioLocator() }
+            if navigation.lastPlayedLocator == nil {
+                navigation.lastPlayedLocator = await currentAudioLocator()
+            }
         }
         let fragmentChanged = playback.lastObservedFragment != state.currentFragment
         playback.lastObservedFragment = state.currentFragment

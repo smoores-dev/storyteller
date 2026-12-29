@@ -4,9 +4,9 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -21,10 +21,10 @@ import android.os.Looper
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.RenderProcessGoneDetail
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection
@@ -35,21 +35,21 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,15 +88,14 @@ import dev.smoores.storyteller.model.MiniPlayerCustomization
 import dev.smoores.storyteller.model.MiniPlayerProgressScope
 import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.ReaderDisplaySettings
-import dev.smoores.storyteller.model.customizationUpdateJson
-import dev.smoores.storyteller.model.readaloudModesUpdateJson
-import dev.smoores.storyteller.model.hasActiveComplication
-import dev.smoores.storyteller.platform.EinkDisplay
 import dev.smoores.storyteller.model.ReaderOpenResult
 import dev.smoores.storyteller.model.ReaderOverlayOptions
 import dev.smoores.storyteller.model.ReaderSearchState
 import dev.smoores.storyteller.model.ReaderState
 import dev.smoores.storyteller.model.ReadingVisit
+import dev.smoores.storyteller.model.customizationUpdateJson
+import dev.smoores.storyteller.model.readaloudModesUpdateJson
+import dev.smoores.storyteller.platform.EinkDisplay
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -128,8 +127,12 @@ internal fun ReaderScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val readerPreferences = remember { context.getSharedPreferences("readerControls", android.content.Context.MODE_PRIVATE) }
-    var themeMode by remember { mutableStateOf(readerPreferences.getString("themeMode", "device") ?: "device") }
+    val readerPreferences = remember {
+        context.getSharedPreferences("readerControls", android.content.Context.MODE_PRIVATE)
+    }
+    var themeMode by remember {
+        mutableStateOf(readerPreferences.getString("themeMode", "device") ?: "device")
+    }
     var keepAwake by remember { mutableStateOf(readerPreferences.getBoolean("keepAwake", true)) }
     val appDark = LocalAppDark.current
     val isDark = themeMode == "dark" || (themeMode == "device" && appDark)
@@ -137,12 +140,13 @@ internal fun ReaderScreen(
     val systemReduceMotion = !ValueAnimator.areAnimatorsEnabled()
 
     var rendererEpoch by remember(book.id, mode) { mutableIntStateOf(0) }
-    val webView = remember(book.id, mode, rendererEpoch) {
-        createReaderWebView(UiScale.unscaledContext(context), readerMessageFromJS) {
-            readerControl("readerUnavailable", 0.0, "")
-            rendererEpoch++
+    val webView =
+        remember(book.id, mode, rendererEpoch) {
+            createReaderWebView(UiScale.unscaledContext(context), readerMessageFromJS) {
+                readerControl("readerUnavailable", 0.0, "")
+                rendererEpoch++
+            }
         }
-    }
 
     var displaySettings by remember(book.id, mode) { mutableStateOf(ReaderDisplaySettings()) }
     var settingsInitialized by remember(book.id, mode) { mutableStateOf(false) }
@@ -207,7 +211,6 @@ internal fun ReaderScreen(
         webView.loadUrl(READER_PAGE_URL)
     }
 
-
     // Page turns leave ghosting in the system's default fast mode; ask the
     // firmware for a full-quality waveform after the WebView repaints. Keyed
     // off page numbers so audio narration playback does not
@@ -220,11 +223,12 @@ internal fun ReaderScreen(
 
     LaunchedEffect(isOrientationLocked) {
         val activity = context.findActivity() ?: return@LaunchedEffect
-        activity.requestedOrientation = if (isOrientationLocked) {
-            ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        activity.requestedOrientation =
+            if (isOrientationLocked) {
+                ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -233,13 +237,14 @@ internal fun ReaderScreen(
         }
     }
 
-    val coverSource by produceState<Bitmap?>(
-        initialValue = cachedCover(book, false),
-        book.id,
-        coverRevision,
-    ) {
-        cover(book, false, 240, 240)?.let { value = it }
-    }
+    val coverSource by
+        produceState<Bitmap?>(
+            initialValue = cachedCover(book, false),
+            book.id,
+            coverRevision,
+        ) {
+            cover(book, false, 240, 240)?.let { value = it }
+        }
     val coverBitmap: ImageBitmap? = remember(coverSource) { coverSource?.asImageBitmap() }
     val coverPalette = rememberCoverBackgroundPalette(coverSource, isDark, book = book)
 
@@ -276,42 +281,45 @@ internal fun ReaderScreen(
 
     // An always-visible mini player owns the bottom, so the stats move up.
     val statsAtTop = hasAudioNarration && overlayOptions.alwaysShowMiniPlayer
-    val miniPlayerVisible = hasAudioNarration &&
-        (chromeVisible || overlayOptions.alwaysShowMiniPlayer)
+    val miniPlayerVisible =
+        hasAudioNarration && (chromeVisible || overlayOptions.alwaysShowMiniPlayer)
     fun dockSlotsActive(slots: List<PlayerComplication>): Boolean = slots.any {
         it != PlayerComplication.NONE && (hasAudioNarration || !it.requiresAudio)
     }
-    val hasEnabledDockItems = dockSlotsActive(
-        dockConfig.leadingSlots + dockConfig.trailingSlots + dockConfig.centerSlots,
-    )
+    val hasEnabledDockItems =
+        dockSlotsActive(dockConfig.leadingSlots + dockConfig.trailingSlots + dockConfig.centerSlots)
     // Sizing must ignore transient visibility so the band height stays stable.
     val dockControlsEnabled = dockSlotsActive(dockConfig.centerSlots)
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val reservedBottomInset = when {
-        statsAtTop -> readerAudioCardCompactHeight(
-            config = miniConfig,
-            hasAudioNarration = hasAudioNarration,
-            navInset = navInset,
-        )
-        hasEnabledDockItems -> DockMetrics.reservedBottomInset(
-            withPlaybackControls = dockControlsEnabled,
-        )
-        else -> 0.dp
-    }
+    val reservedBottomInset =
+        when {
+            statsAtTop ->
+                readerAudioCardCompactHeight(
+                    config = miniConfig,
+                    hasAudioNarration = hasAudioNarration,
+                    navInset = navInset,
+                )
+            hasEnabledDockItems ->
+                DockMetrics.reservedBottomInset(withPlaybackControls = dockControlsEnabled)
+            else -> 0.dp
+        }
 
-    val tocIndex = selectedTocIndex(
-        readerState?.toc.orEmpty(),
-        readerState?.selectedChapterId,
-    )
+    val tocIndex =
+        selectedTocIndex(
+            readerState?.toc.orEmpty(),
+            readerState?.selectedChapterId,
+        )
     val chapterLabel = tocIndex?.let { readerState?.toc?.getOrNull(it)?.label }
-    val displayModel = readerDisplayModel(
-        book = book,
-        readerState = readerState,
-        chapterLabel = chapterLabel,
-        cover = coverBitmap,
-        sessionStartMillis = sessionStartMillis,
-        scrollingMode = displaySettings.scrollingMode,
-    ).copy(readerThemeMode = themeMode, keepAwake = keepAwake)
+    val displayModel =
+        readerDisplayModel(
+                book = book,
+                readerState = readerState,
+                chapterLabel = chapterLabel,
+                cover = coverBitmap,
+                sessionStartMillis = sessionStartMillis,
+                scrollingMode = displaySettings.scrollingMode,
+            )
+            .copy(readerThemeMode = themeMode, keepAwake = keepAwake)
 
     fun updateMiniPlayer(miniPlayer: MiniPlayerCustomization) {
         readerControl("updateCustomization", 0.0, customizationUpdateJson(miniPlayer = miniPlayer))
@@ -328,60 +336,69 @@ internal fun ReaderScreen(
         readerControl("toggleFreeBrowse", 0.0, "")
     }
 
-    val playerActions = PlayerActions(
-        onPlayPause = { readerControl("togglePlayPause", 0.0, "") },
-        onSkipBackward = { readerControl("prevSentence", 0.0, "") },
-        onSkipForward = { readerControl("nextSentence", 0.0, "") },
-        onRateChange = { readerControl("setRate", it, "") },
-        onSeek = { readerControl("seekToFraction", it, "") },
-        onLeadingTap = {
-            updateMiniPlayer(miniConfig.copy(cycleShowingSecond = !miniConfig.cycleShowingSecond))
-        },
-        onOpenChapters = { showToc = true },
-        onOpenBookmarks = { showBookmarks = true },
-        onToggleBookmark = { readerControl("toggleBookmark", 0.0, "") },
-        onCycleReaderTheme = {
-            themeMode = when (themeMode) { "light" -> "dark"; "dark" -> "device"; else -> "light" }
-            readerPreferences.edit().putString("themeMode", themeMode).apply()
-        },
-        onToggleKeepAwake = {
-            keepAwake = !keepAwake
-            readerPreferences.edit().putBoolean("keepAwake", keepAwake).apply()
-            onKeepAwakeChanged(keepAwake)
-        },
-        onOpenReadingTimeline = { showReadingTimeline = true },
-        onOpenImageGallery = { showImageGallery = true },
-        onOpenSearch = { showSearch = true },
-        onOpenTextSettings = { customizeCard = CustomizeCard.TEXT_LAYOUT },
-        onOpenSleepTimer = { showSleepTimer = true },
-        onToggleMirror = {
-            updateMiniPlayer(miniConfig.copy(mirrored = !miniConfig.mirrored))
-        },
-        onToggleScrollingMode = { toggleScrollingMode() },
-        onToggleFreeBrowse = { toggleFreeBrowse() },
-        onToggleOrientationLock = { isOrientationLocked = !isOrientationLocked },
-    )
+    val playerActions =
+        PlayerActions(
+            onPlayPause = { readerControl("togglePlayPause", 0.0, "") },
+            onSkipBackward = { readerControl("prevSentence", 0.0, "") },
+            onSkipForward = { readerControl("nextSentence", 0.0, "") },
+            onRateChange = { readerControl("setRate", it, "") },
+            onSeek = { readerControl("seekToFraction", it, "") },
+            onLeadingTap = {
+                updateMiniPlayer(
+                    miniConfig.copy(cycleShowingSecond = !miniConfig.cycleShowingSecond)
+                )
+            },
+            onOpenChapters = { showToc = true },
+            onOpenBookmarks = { showBookmarks = true },
+            onToggleBookmark = { readerControl("toggleBookmark", 0.0, "") },
+            onCycleReaderTheme = {
+                themeMode =
+                    when (themeMode) {
+                        "light" -> "dark"
+                        "dark" -> "device"
+                        else -> "light"
+                    }
+                readerPreferences.edit().putString("themeMode", themeMode).apply()
+            },
+            onToggleKeepAwake = {
+                keepAwake = !keepAwake
+                readerPreferences.edit().putBoolean("keepAwake", keepAwake).apply()
+                onKeepAwakeChanged(keepAwake)
+            },
+            onOpenReadingTimeline = { showReadingTimeline = true },
+            onOpenImageGallery = { showImageGallery = true },
+            onOpenSearch = { showSearch = true },
+            onOpenTextSettings = { customizeCard = CustomizeCard.TEXT_LAYOUT },
+            onOpenSleepTimer = { showSleepTimer = true },
+            onToggleMirror = {
+                updateMiniPlayer(miniConfig.copy(mirrored = !miniConfig.mirrored))
+            },
+            onToggleScrollingMode = { toggleScrollingMode() },
+            onToggleFreeBrowse = { toggleFreeBrowse() },
+            onToggleOrientationLock = { isOrientationLocked = !isOrientationLocked },
+        )
     // Port of the EbookPlayerMenuBar override: an active timer cancels
     // instead of reopening the picker.
-    val menuBarActions = playerActions.copy(
-        onOpenSleepTimer = {
-            if (readerState?.sleepTimerActive == true) {
-                readerControl("cancelSleepTimer", 0.0, "")
-            } else {
-                showSleepTimer = true
+    val menuBarActions =
+        playerActions.copy(
+            onOpenSleepTimer = {
+                if (readerState?.sleepTimerActive == true) {
+                    readerControl("cancelSleepTimer", 0.0, "")
+                } else {
+                    showSleepTimer = true
+                }
             }
-        },
-    )
+        )
 
     Box(modifier = modifier.fillMaxSize().background(chromeBg)) {
         AndroidView(
             factory = { webView },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    top = with(density) { webViewTopInset.toDp() },
-                    bottom = reservedBottomInset,
-                ),
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(
+                        top = with(density) { webViewTopInset.toDp() },
+                        bottom = reservedBottomInset,
+                    ),
         )
         if (openResult == null) {
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -402,44 +419,48 @@ internal fun ReaderScreen(
                 positionAtTop = statsAtTop,
                 mirrored = miniConfig.mirrored,
                 isOrientationLocked = isOrientationLocked,
-                modifier = Modifier.align(
-                    if (statsAtTop) Alignment.TopCenter else Alignment.BottomCenter
-                ),
+                modifier =
+                    Modifier.align(if (statsAtTop) Alignment.TopCenter else Alignment.BottomCenter),
             )
         }
 
         // Port of EbookPlayerView.playbackProgressBar: the visible chrome's
         // trio decides enablement, scope, and thickness.
         val progressOnMiniPlayer = miniPlayerVisible
-        val progressEnabled = if (progressOnMiniPlayer) {
-            miniConfig.progressIndicator
-        } else {
-            dockConfig.progressIndicator
-        }
+        val progressEnabled =
+            if (progressOnMiniPlayer) {
+                miniConfig.progressIndicator
+            } else {
+                dockConfig.progressIndicator
+            }
         if (progressEnabled) {
-            val progressScope = if (progressOnMiniPlayer) {
-                miniConfig.progressScope
-            } else {
-                dockConfig.progressScope
-            }
-            val progressThickness = if (progressOnMiniPlayer) {
-                miniConfig.progressThickness
-            } else {
-                dockConfig.progressThickness
-            }
-            DockProgressLine(
-                progress = if (progressScope == MiniPlayerProgressScope.BOOK) {
-                    readerState?.bookFraction ?: 0.0
+            val progressScope =
+                if (progressOnMiniPlayer) {
+                    miniConfig.progressScope
                 } else {
-                    readerState?.chapterFraction ?: 0.0
-                },
+                    dockConfig.progressScope
+                }
+            val progressThickness =
+                if (progressOnMiniPlayer) {
+                    miniConfig.progressThickness
+                } else {
+                    dockConfig.progressThickness
+                }
+            DockProgressLine(
+                progress =
+                    if (progressScope == MiniPlayerProgressScope.BOOK) {
+                        readerState?.bookFraction ?: 0.0
+                    } else {
+                        readerState?.chapterFraction ?: 0.0
+                    },
                 thickness = progressThickness.dp,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
 
-        if (readerState?.timelineBackDescription != null ||
-            readerState?.timelineForwardDescription != null
+        if (
+            readerState?.timelineBackDescription != null ||
+                readerState?.timelineForwardDescription != null
         ) {
             TimelineBreadcrumbs(
                 backDescription = readerState.timelineBackDescription,
@@ -449,43 +470,61 @@ internal fun ReaderScreen(
                 onBack = { readerControl("timelineGoBack", 0.0, "") },
                 onForward = { readerControl("timelineGoForward", 0.0, "") },
                 onDismiss = { readerControl("dismissTimelineBreadcrumbs", 0.0, "") },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 16.dp, bottom = reservedBottomInset + 70.dp),
+                modifier =
+                    Modifier.align(Alignment.BottomStart)
+                        .padding(start = 16.dp, bottom = reservedBottomInset + 70.dp),
             )
         }
 
-        val hasFreeBrowseComplication = (menuBarConfig.slots + dockConfig.leadingSlots + dockConfig.trailingSlots +
-            dockConfig.centerSlots + miniConfig.contentRowSlots + miniConfig.scrubRowSlots + miniConfig.extraSlots)
-            .contains(PlayerComplication.FREE_BROWSE_LOCK)
-        if (chromeVisible && readerState?.canSnapBack == true && !hasFreeBrowseComplication && !snapbackDismissed) {
+        val hasFreeBrowseComplication =
+            (menuBarConfig.slots +
+                    dockConfig.leadingSlots +
+                    dockConfig.trailingSlots +
+                    dockConfig.centerSlots +
+                    miniConfig.contentRowSlots +
+                    miniConfig.scrubRowSlots +
+                    miniConfig.extraSlots)
+                .contains(PlayerComplication.FREE_BROWSE_LOCK)
+        if (
+            chromeVisible &&
+                readerState?.canSnapBack == true &&
+                !hasFreeBrowseComplication &&
+                !snapbackDismissed
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = reservedBottomInset + 70.dp)
-                    .background(chromeBg, RoundedCornerShape(24.dp)),
+                modifier =
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = reservedBottomInset + 70.dp)
+                        .background(chromeBg, RoundedCornerShape(24.dp)),
             ) {
                 TextButton(onClick = { readerControl("returnToPlayhead", 0.0, "") }) {
                     Text("Snap back", color = chromeFg)
                 }
                 IconButton(onClick = { snapbackDismissed = true }) {
-                    Icon(Icons.Default.Close, contentDescription = "Dismiss snapback", tint = chromeFg)
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Dismiss snapback",
+                        tint = chromeFg,
+                    )
                 }
             }
         }
 
         AnimatedVisibility(
             visible = chromeVisible,
-            enter = if (systemReduceMotion) {
-                EnterTransition.None
-            } else {
-                fadeIn()
-            },
-            exit = if (systemReduceMotion) {
-                ExitTransition.None
-            } else {
-                fadeOut()
-            },
+            enter =
+                if (systemReduceMotion) {
+                    EnterTransition.None
+                } else {
+                    fadeIn()
+                },
+            exit =
+                if (systemReduceMotion) {
+                    ExitTransition.None
+                } else {
+                    fadeOut()
+                },
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             ReaderMenuBar(
@@ -527,13 +566,15 @@ internal fun ReaderScreen(
                 onDismissRequest = { readerControl("declineServerPosition", 0.0, "") },
                 title = { Text("Server Has Newer Position") },
                 text = {
-                    val location = listOfNotNull(
-                        position.title,
-                        position.totalProgression?.let { "${(it * 100).roundToInt()}%" },
-                    ).joinToString(", ")
+                    val location =
+                        listOfNotNull(
+                                position.title,
+                                position.totalProgression?.let { "${(it * 100).roundToInt()}%" },
+                            )
+                            .joinToString(", ")
                     Text(
                         "Another device has synced a more recent reading position" +
-                            if (location.isBlank()) "." else " ($location).",
+                            if (location.isBlank()) "." else " ($location)."
                     )
                 },
                 confirmButton = {
@@ -616,10 +657,13 @@ internal fun ReaderScreen(
                 initialNote = "",
                 isEditing = false,
                 onSave = { colorId, note ->
-                    val payload = JSONObject().apply {
-                        colorId?.let { put("colorId", it) }
-                        put("note", note)
-                    }.toString()
+                    val payload =
+                        JSONObject()
+                            .apply {
+                                colorId?.let { put("colorId", it) }
+                                put("note", note)
+                            }
+                            .toString()
                     readerControl("saveHighlight", 0.0, payload)
                 },
                 onDelete = null,
@@ -636,11 +680,14 @@ internal fun ReaderScreen(
                 initialNote = edit.note.orEmpty(),
                 isEditing = true,
                 onSave = { colorId, note ->
-                    val payload = JSONObject().apply {
-                        put("id", edit.id)
-                        colorId?.let { put("colorId", it) }
-                        put("note", note)
-                    }.toString()
+                    val payload =
+                        JSONObject()
+                            .apply {
+                                put("id", edit.id)
+                                colorId?.let { put("colorId", it) }
+                                put("note", note)
+                            }
+                            .toString()
                     readerControl("saveHighlight", 0.0, payload)
                 },
                 onDelete = {
@@ -655,11 +702,14 @@ internal fun ReaderScreen(
             ReaderSearchSheet(
                 search = readerState?.search ?: ReaderSearchState(),
                 onSearch = { query, matchCase, matchWholeWords ->
-                    val request = JSONObject().apply {
-                        put("query", query)
-                        put("matchCase", matchCase)
-                        put("matchWholeWords", matchWholeWords)
-                    }.toString()
+                    val request =
+                        JSONObject()
+                            .apply {
+                                put("query", query)
+                                put("matchCase", matchCase)
+                                put("matchWholeWords", matchWholeWords)
+                            }
+                            .toString()
                     readerControl("startSearch", 0.0, request)
                 },
                 onClear = { readerControl("clearSearch", 0.0, "") },
@@ -674,10 +724,11 @@ internal fun ReaderScreen(
         if (showToc) {
             ReaderTocSheet(
                 toc = readerState?.toc.orEmpty(),
-                selectedIndex = selectedTocIndex(
-                    readerState?.toc.orEmpty(),
-                    readerState?.selectedChapterId,
-                ),
+                selectedIndex =
+                    selectedTocIndex(
+                        readerState?.toc.orEmpty(),
+                        readerState?.selectedChapterId,
+                    ),
                 onSelect = { index ->
                     readerControl("selectTocEntry", index.toDouble(), "")
                     showToc = false
@@ -759,161 +810,173 @@ internal fun ReaderEditors(
         )
     }
 
-    val activeTheme = state.themes.firstOrNull { it.id == state.activeThemeId }
-        ?: state.themes.firstOrNull()
+    val activeTheme =
+        state.themes.firstOrNull { it.id == state.activeThemeId } ?: state.themes.firstOrNull()
     when (customizeCard) {
-        CustomizeCard.TEXT_LAYOUT -> TextLayoutCustomizeCard(
-            settings = displaySettings,
-            themes = state.themes,
-            selectedLightThemeId = state.selectedLightThemeId,
-            selectedDarkThemeId = state.selectedDarkThemeId,
-            onPreview = onPreview,
-            onCommit = {
-                onPreview(it)
-                readerControl("updateReaderSettings", 0.0, it.toUpdateJson())
-            },
-            onSelectLightTheme = { readerControl("selectLightTheme", 0.0, it) },
-            onSelectDarkTheme = { readerControl("selectDarkTheme", 0.0, it) },
-            onManageThemes = { showManageThemes = true },
-            onReset = {
-                readerControl("resetReaderSettings", 0.0, "")
-                onResetDisplay()
-            },
-            onDone = onDone,
-            activeThemeBackground = chromeBg,
-            activeThemeForeground = chromeFg,
-        )
-        CustomizeCard.READALOUD -> if (activeTheme != null) {
-            ReadaloudHighlightCard(
-                hasAudioNarration = hasAudioNarration,
-                experimentalSettings = state.experimentalSettings,
-                activeTheme = activeTheme,
-                resolvedBackground = chromeBg,
-                resolvedForeground = chromeFg,
-                resolvedHighlight = coverPalette.readerHighlight,
-                dimOthers = displaySettings.readaloudDimOthers,
-                dimAmount = displaySettings.readaloudDimAmount,
-                highlightVisibility = playbackModes.readaloudHighlightVisibility,
-                doubleTapPlay = playbackModes.doubleTapPlay,
-                playbackSpeed = state.playbackRate,
-                onUpdateFocus = { dimOthers, dimAmount ->
-                    val updated = displaySettings.copy(
-                        readaloudDimOthers = dimOthers,
-                        readaloudDimAmount = dimAmount,
-                    )
-                    onPreview(updated)
-                    readerControl("updateReaderSettings", 0.0, updated.toUpdateJson())
+        CustomizeCard.TEXT_LAYOUT ->
+            TextLayoutCustomizeCard(
+                settings = displaySettings,
+                themes = state.themes,
+                selectedLightThemeId = state.selectedLightThemeId,
+                selectedDarkThemeId = state.selectedDarkThemeId,
+                onPreview = onPreview,
+                onCommit = {
+                    onPreview(it)
+                    readerControl("updateReaderSettings", 0.0, it.toUpdateJson())
                 },
-                onUpdateModes = { visibility, doubleTap ->
-                    readerControl("updateCustomization", 0.0, readaloudModesUpdateJson(visibility, doubleTap))
-                },
-                onUpdatePlaybackSpeed = { readerControl("setRate", it, "") },
-                onEditThemeReadaloud = { showReadaloudThemeEditor = true },
+                onSelectLightTheme = { readerControl("selectLightTheme", 0.0, it) },
+                onSelectDarkTheme = { readerControl("selectDarkTheme", 0.0, it) },
+                onManageThemes = { showManageThemes = true },
                 onReset = {
-                    val updated = displaySettings.copy(
-                        readaloudDimOthers = false,
-                        readaloudDimAmount = 0.5,
+                    readerControl("resetReaderSettings", 0.0, "")
+                    onResetDisplay()
+                },
+                onDone = onDone,
+                activeThemeBackground = chromeBg,
+                activeThemeForeground = chromeFg,
+            )
+        CustomizeCard.READALOUD ->
+            if (activeTheme != null) {
+                ReadaloudHighlightCard(
+                    hasAudioNarration = hasAudioNarration,
+                    experimentalSettings = state.experimentalSettings,
+                    activeTheme = activeTheme,
+                    resolvedBackground = chromeBg,
+                    resolvedForeground = chromeFg,
+                    resolvedHighlight = coverPalette.readerHighlight,
+                    dimOthers = displaySettings.readaloudDimOthers,
+                    dimAmount = displaySettings.readaloudDimAmount,
+                    highlightVisibility = playbackModes.readaloudHighlightVisibility,
+                    doubleTapPlay = playbackModes.doubleTapPlay,
+                    playbackSpeed = state.playbackRate,
+                    onUpdateFocus = { dimOthers, dimAmount ->
+                        val updated =
+                            displaySettings.copy(
+                                readaloudDimOthers = dimOthers,
+                                readaloudDimAmount = dimAmount,
+                            )
+                        onPreview(updated)
+                        readerControl("updateReaderSettings", 0.0, updated.toUpdateJson())
+                    },
+                    onUpdateModes = { visibility, doubleTap ->
+                        readerControl(
+                            "updateCustomization",
+                            0.0,
+                            readaloudModesUpdateJson(visibility, doubleTap),
+                        )
+                    },
+                    onUpdatePlaybackSpeed = { readerControl("setRate", it, "") },
+                    onEditThemeReadaloud = { showReadaloudThemeEditor = true },
+                    onReset = {
+                        val updated =
+                            displaySettings.copy(
+                                readaloudDimOthers = false,
+                                readaloudDimAmount = 0.5,
+                            )
+                        onPreview(updated)
+                        readerControl("updateReaderSettings", 0.0, updated.toUpdateJson())
+                        readerControl("updateCustomization", 0.0, readaloudModesUpdateJson())
+                        readerControl("setRate", 1.0, "")
+                    },
+                    onDone = onDone,
+                )
+            }
+        CustomizeCard.MENU_BAR ->
+            MenuBarCustomizeCard(
+                menuBar = state.menuBar,
+                hasAudioNarration = hasAudioNarration,
+                backgroundColor = chromeBg,
+                foregroundColor = chromeFg,
+                onUpdateMenuBar = { sendCustomization(menuBar = it) },
+                onReset = { sendCustomization(menuBar = MenuBarCustomization()) },
+                onDone = onDone,
+            )
+        CustomizeCard.FULL_PLAYER ->
+            FullPlayerCustomizeCard(
+                fullPlayer = state.fullPlayer,
+                hasAudioNarration = hasAudioNarration,
+                palette = coverPalette,
+                backgroundColor = chromeBg,
+                foregroundColor = chromeFg,
+                onUpdateFullPlayer = { sendCustomization(fullPlayer = it) },
+                onReset = { sendCustomization(fullPlayer = FullPlayerCustomization()) },
+                onDone = onDone,
+            )
+        CustomizeCard.MINIPLAYER ->
+            MiniPlayerCustomizeCard(
+                miniPlayer = state.miniPlayer,
+                dock = state.dock,
+                alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
+                hasAudioNarration = hasAudioNarration,
+                isScrollingMode = displaySettings.scrollingMode,
+                freeBrowseMode = playbackModes.freeBrowseMode,
+                isOrientationLocked = isOrientationLocked,
+                backgroundColor = chromeBg,
+                foregroundColor = chromeFg,
+                onUpdateMiniPlayer = { sendCustomization(miniPlayer = it) },
+                onUpdateAlwaysShow = {
+                    readerControl(
+                        "updateOverlayOptions",
+                        0.0,
+                        overlayOptions.copy(alwaysShowMiniPlayer = it).toUpdateJson(),
                     )
-                    onPreview(updated)
-                    readerControl("updateReaderSettings", 0.0, updated.toUpdateJson())
-                    readerControl("updateCustomization", 0.0, readaloudModesUpdateJson())
-                    readerControl("setRate", 1.0, "")
+                },
+                onToggleScrollingMode = toggleScrollingMode,
+                onToggleFreeBrowse = toggleFreeBrowse,
+                onToggleOrientationLock = onToggleOrientationLock,
+                onReset = {
+                    sendCustomization(miniPlayer = MiniPlayerCustomization())
+                    readerControl(
+                        "updateOverlayOptions",
+                        0.0,
+                        overlayOptions.copy(alwaysShowMiniPlayer = false).toUpdateJson(),
+                    )
                 },
                 onDone = onDone,
             )
-        }
-        CustomizeCard.MENU_BAR -> MenuBarCustomizeCard(
-            menuBar = state.menuBar,
-            hasAudioNarration = hasAudioNarration,
-            backgroundColor = chromeBg,
-            foregroundColor = chromeFg,
-            onUpdateMenuBar = { sendCustomization(menuBar = it) },
-            onReset = { sendCustomization(menuBar = MenuBarCustomization()) },
-            onDone = onDone,
-        )
-        CustomizeCard.FULL_PLAYER -> FullPlayerCustomizeCard(
-            fullPlayer = state.fullPlayer,
-            hasAudioNarration = hasAudioNarration,
-            palette = coverPalette,
-            backgroundColor = chromeBg,
-            foregroundColor = chromeFg,
-            onUpdateFullPlayer = { sendCustomization(fullPlayer = it) },
-            onReset = { sendCustomization(fullPlayer = FullPlayerCustomization()) },
-            onDone = onDone,
-        )
-        CustomizeCard.MINIPLAYER -> MiniPlayerCustomizeCard(
-            miniPlayer = state.miniPlayer,
-            dock = state.dock,
-            alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
-            hasAudioNarration = hasAudioNarration,
-            isScrollingMode = displaySettings.scrollingMode,
-            freeBrowseMode = playbackModes.freeBrowseMode,
-            isOrientationLocked = isOrientationLocked,
-            backgroundColor = chromeBg,
-            foregroundColor = chromeFg,
-            onUpdateMiniPlayer = { sendCustomization(miniPlayer = it) },
-            onUpdateAlwaysShow = {
-                readerControl(
-                    "updateOverlayOptions",
-                    0.0,
-                    overlayOptions.copy(alwaysShowMiniPlayer = it).toUpdateJson(),
-                )
-            },
-            onToggleScrollingMode = toggleScrollingMode,
-            onToggleFreeBrowse = toggleFreeBrowse,
-            onToggleOrientationLock = onToggleOrientationLock,
-            onReset = {
-                sendCustomization(miniPlayer = MiniPlayerCustomization())
-                readerControl(
-                    "updateOverlayOptions",
-                    0.0,
-                    overlayOptions.copy(alwaysShowMiniPlayer = false).toUpdateJson(),
-                )
-            },
-            onDone = onDone,
-        )
-        CustomizeCard.DOCK -> DockCustomizeCard(
-            dock = state.dock,
-            miniPlayer = state.miniPlayer,
-            alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
-            hasAudioNarration = hasAudioNarration,
-            isScrollingMode = displaySettings.scrollingMode,
-            freeBrowseMode = playbackModes.freeBrowseMode,
-            isOrientationLocked = isOrientationLocked,
-            backgroundColor = chromeBg,
-            foregroundColor = chromeFg,
-            onUpdateDock = { sendCustomization(dock = it) },
-            onToggleCycleShowingSecond = {
-                sendCustomization(
-                    miniPlayer = state.miniPlayer.copy(
-                        cycleShowingSecond = !state.miniPlayer.cycleShowingSecond,
-                    ),
-                )
-            },
-            onToggleMirror = {
-                sendCustomization(
-                    miniPlayer = state.miniPlayer.copy(
-                        mirrored = !state.miniPlayer.mirrored,
-                    ),
-                )
-            },
-            onToggleScrollingMode = toggleScrollingMode,
-            onToggleFreeBrowse = toggleFreeBrowse,
-            onToggleOrientationLock = onToggleOrientationLock,
-            onReset = { sendCustomization(dock = DockCustomization()) },
-            onDone = onDone,
-        )
-        CustomizeCard.THEME -> ThemeCustomizeCard(
-            themes = state.themes,
-            selectedLightThemeId = state.selectedLightThemeId,
-            selectedDarkThemeId = state.selectedDarkThemeId,
-            onSelectLightTheme = { readerControl("selectLightTheme", 0.0, it) },
-            onSelectDarkTheme = { readerControl("selectDarkTheme", 0.0, it) },
-            onSaveTheme = { readerControl("saveTheme", 0.0, it) },
-            onDeleteTheme = { readerControl("deleteTheme", 0.0, it) },
-            onResetTheme = { readerControl("resetTheme", 0.0, it) },
-            onDone = onDone,
-        )
+        CustomizeCard.DOCK ->
+            DockCustomizeCard(
+                dock = state.dock,
+                miniPlayer = state.miniPlayer,
+                alwaysShowMiniPlayer = overlayOptions.alwaysShowMiniPlayer,
+                hasAudioNarration = hasAudioNarration,
+                isScrollingMode = displaySettings.scrollingMode,
+                freeBrowseMode = playbackModes.freeBrowseMode,
+                isOrientationLocked = isOrientationLocked,
+                backgroundColor = chromeBg,
+                foregroundColor = chromeFg,
+                onUpdateDock = { sendCustomization(dock = it) },
+                onToggleCycleShowingSecond = {
+                    sendCustomization(
+                        miniPlayer =
+                            state.miniPlayer.copy(
+                                cycleShowingSecond = !state.miniPlayer.cycleShowingSecond
+                            )
+                    )
+                },
+                onToggleMirror = {
+                    sendCustomization(
+                        miniPlayer = state.miniPlayer.copy(mirrored = !state.miniPlayer.mirrored)
+                    )
+                },
+                onToggleScrollingMode = toggleScrollingMode,
+                onToggleFreeBrowse = toggleFreeBrowse,
+                onToggleOrientationLock = onToggleOrientationLock,
+                onReset = { sendCustomization(dock = DockCustomization()) },
+                onDone = onDone,
+            )
+        CustomizeCard.THEME ->
+            ThemeCustomizeCard(
+                themes = state.themes,
+                selectedLightThemeId = state.selectedLightThemeId,
+                selectedDarkThemeId = state.selectedDarkThemeId,
+                onSelectLightTheme = { readerControl("selectLightTheme", 0.0, it) },
+                onSelectDarkTheme = { readerControl("selectDarkTheme", 0.0, it) },
+                onSaveTheme = { readerControl("saveTheme", 0.0, it) },
+                onDeleteTheme = { readerControl("deleteTheme", 0.0, it) },
+                onResetTheme = { readerControl("resetTheme", 0.0, it) },
+                onDone = onDone,
+            )
     }
     if (showReadaloudThemeEditor && activeTheme != null) {
         ThemeEditorDialog(
@@ -954,35 +1017,37 @@ private fun readerDisplayModel(
     cover: ImageBitmap?,
     sessionStartMillis: Long,
     scrollingMode: Boolean,
-): PlayerDisplayModel = PlayerDisplayModel(
-    bookTitle = readerState?.title?.takeIf(String::isNotBlank) ?: book.title,
-    chapterTitle = chapterLabel,
-    authorName = readerState?.author?.takeIf(String::isNotBlank) ?: book.authors,
-    cover = cover,
-    isPlaying = readerState?.isPlaying == true,
-    playbackRate = readerState?.playbackRate ?: 1.0,
-    chapterProgress = readerState?.chapterFraction ?: 0.0,
-    chapterElapsedSeconds = readerState?.chapterElapsedSeconds,
-    chapterTotalSeconds = readerState?.chapterTotalSeconds,
-    bookTimeRemaining = readerState?.bookTimeRemaining,
-    bookFraction = readerState?.bookFraction,
-    currentPage = readerState?.chapterCurrentPage,
-    totalPages = readerState?.chapterTotalPages,
-    scrollingPageText = readerState?.scrollingPageText,
-    chapterIndex = readerState?.selectedChapterId,
-    chapterCount = readerState?.chapterCount,
-    sleepTimerRemaining = if (readerState?.sleepTimerActive == true) {
-        readerState.sleepTimerRemaining
-    } else {
-        null
-    },
-    sleepTimerEndOfChapter = readerState?.sleepTimerEndOfChapter == true,
-    sessionStartMillis = sessionStartMillis,
-    hasAudioNarration = readerState?.hasAudioNarration == true,
-    isScrollingMode = scrollingMode,
-    freeBrowseMode = if (readerState?.freeBrowseIndicatorActive == true) "always" else "never",
-    isBookmarked = readerState?.isBookmarked == true,
-)
+): PlayerDisplayModel =
+    PlayerDisplayModel(
+        bookTitle = readerState?.title?.takeIf(String::isNotBlank) ?: book.title,
+        chapterTitle = chapterLabel,
+        authorName = readerState?.author?.takeIf(String::isNotBlank) ?: book.authors,
+        cover = cover,
+        isPlaying = readerState?.isPlaying == true,
+        playbackRate = readerState?.playbackRate ?: 1.0,
+        chapterProgress = readerState?.chapterFraction ?: 0.0,
+        chapterElapsedSeconds = readerState?.chapterElapsedSeconds,
+        chapterTotalSeconds = readerState?.chapterTotalSeconds,
+        bookTimeRemaining = readerState?.bookTimeRemaining,
+        bookFraction = readerState?.bookFraction,
+        currentPage = readerState?.chapterCurrentPage,
+        totalPages = readerState?.chapterTotalPages,
+        scrollingPageText = readerState?.scrollingPageText,
+        chapterIndex = readerState?.selectedChapterId,
+        chapterCount = readerState?.chapterCount,
+        sleepTimerRemaining =
+            if (readerState?.sleepTimerActive == true) {
+                readerState.sleepTimerRemaining
+            } else {
+                null
+            },
+        sleepTimerEndOfChapter = readerState?.sleepTimerEndOfChapter == true,
+        sessionStartMillis = sessionStartMillis,
+        hasAudioNarration = readerState?.hasAudioNarration == true,
+        isScrollingMode = scrollingMode,
+        freeBrowseMode = if (readerState?.freeBrowseIndicatorActive == true) "always" else "never",
+        isBookmarked = readerState?.isBookmarked == true,
+    )
 
 @Composable
 private fun SystemBarsVisibility(visible: Boolean) {
@@ -1007,11 +1072,12 @@ private fun SystemBarsVisibility(visible: Boolean) {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
 
 private val selectionActionMessages =
     setOf("SelectionDefine", "SelectionShare", "SelectionCopy", "SelectionTranslate")
@@ -1036,18 +1102,20 @@ private fun handleSelectionActionMessage(context: Context, name: String, body: S
 }
 
 private fun shareSelection(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
     context.startActivity(Intent.createChooser(send, null))
 }
 
-private fun processTextIntent(text: String) = Intent(Intent.ACTION_PROCESS_TEXT).apply {
-    type = "text/plain"
-    putExtra(Intent.EXTRA_PROCESS_TEXT, text)
-    putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-}
+private fun processTextIntent(text: String) =
+    Intent(Intent.ACTION_PROCESS_TEXT).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+        putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+    }
 
 private fun defineSelection(context: Context, text: String) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1089,24 +1157,25 @@ private object WebSheetSession {
         if (binding || session != null) return
         val pkg = CustomTabsClient.getPackageName(context, null) ?: return
         binding = true
-        val bound = CustomTabsClient.bindCustomTabsService(
-            context.applicationContext,
-            pkg,
-            object : CustomTabsServiceConnection() {
-                override fun onCustomTabsServiceConnected(
-                    name: ComponentName,
-                    client: CustomTabsClient,
-                ) {
-                    client.warmup(0)
-                    session = client.newSession(null)
-                }
+        val bound =
+            CustomTabsClient.bindCustomTabsService(
+                context.applicationContext,
+                pkg,
+                object : CustomTabsServiceConnection() {
+                    override fun onCustomTabsServiceConnected(
+                        name: ComponentName,
+                        client: CustomTabsClient,
+                    ) {
+                        client.warmup(0)
+                        session = client.newSession(null)
+                    }
 
-                override fun onServiceDisconnected(name: ComponentName) {
-                    session = null
-                    binding = false
-                }
-            },
-        )
+                    override fun onServiceDisconnected(name: ComponentName) {
+                        session = null
+                        binding = false
+                    }
+                },
+            )
         if (!bound) binding = false
     }
 }
@@ -1114,14 +1183,14 @@ private object WebSheetSession {
 private fun openWebSheet(context: Context, url: String) {
     WebSheetSession.warmUp(context)
     val heightPx = (context.resources.displayMetrics.heightPixels * 0.6).toInt()
-    val builder = WebSheetSession.session
-        ?.let { CustomTabsIntent.Builder(it) }
-        ?: CustomTabsIntent.Builder()
-    val tab = builder
-        .setInitialActivityHeightPx(heightPx, CustomTabsIntent.ACTIVITY_HEIGHT_FIXED)
-        .setToolbarCornerRadiusDp(16)
-        .setShowTitle(true)
-        .build()
+    val builder =
+        WebSheetSession.session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
+    val tab =
+        builder
+            .setInitialActivityHeightPx(heightPx, CustomTabsIntent.ACTIVITY_HEIGHT_FIXED)
+            .setToolbarCornerRadiusDp(16)
+            .setShowTitle(true)
+            .build()
     tab.launchUrl(context, Uri.parse(url))
 }
 
@@ -1132,8 +1201,9 @@ private fun copySelection(context: Context, text: String) {
 
 private fun hasTranslateHandler(context: Context): Boolean {
     val pm = context.packageManager
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-        Intent(Intent.ACTION_TRANSLATE).resolveActivity(pm) != null
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            Intent(Intent.ACTION_TRANSLATE).resolveActivity(pm) != null
     ) {
         return true
     }
@@ -1146,18 +1216,21 @@ private fun createReaderWebView(
     readerMessageFromJS: (String, String) -> Unit,
     onRendererGone: () -> Unit,
 ): WebView {
-    val assetLoader = WebViewAssetLoader.Builder()
-        .addPathHandler(
-            "/reader/",
-            MimeFixingPathHandler(WebViewAssetLoader.AssetsPathHandler(context)) { "reader/$it" },
-        )
-        .addPathHandler(
-            "/appdata/",
-            MimeFixingPathHandler(
-                WebViewAssetLoader.InternalStoragePathHandler(context, context.filesDir)
-            ),
-        )
-        .build()
+    val assetLoader =
+        WebViewAssetLoader.Builder()
+            .addPathHandler(
+                "/reader/",
+                MimeFixingPathHandler(WebViewAssetLoader.AssetsPathHandler(context)) {
+                    "reader/$it"
+                },
+            )
+            .addPathHandler(
+                "/appdata/",
+                MimeFixingPathHandler(
+                    WebViewAssetLoader.InternalStoragePathHandler(context, context.filesDir)
+                ),
+            )
+            .build()
 
     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
         WebView.setWebContentsDebuggingEnabled(true)
@@ -1166,10 +1239,11 @@ private fun createReaderWebView(
         // Compose's AndroidView leaves child LayoutParams at WRAP_CONTENT, and a
         // wrap-content WebView switches Chromium into grow-to-content layout
         // where percentage and vh heights resolve to 0 (blank reader).
-        layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-        )
+        layoutParams =
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
@@ -1202,6 +1276,7 @@ private class ReaderWebViewClient(
         onRendererGone()
         return true
     }
+
     // Fallback for WebViews without DOCUMENT_START_SCRIPT support.
     var fallbackStartScripts: List<String> = emptyList()
 
@@ -1219,7 +1294,8 @@ private class ReaderWebViewClient(
 // The shared web stack posts through window.webkit.messageHandlers (WKWebView's
 // channel); a Proxy forwards every named handler to the StorytellerNative
 // JavascriptInterface so the same JS runs unmodified on Android.
-private const val MESSAGE_HANDLER_POLYFILL = """
+private const val MESSAGE_HANDLER_POLYFILL =
+    """
     (function() {
         if (window.webkit) { return; }
         window.webkit = {
@@ -1239,7 +1315,8 @@ private const val MESSAGE_HANDLER_POLYFILL = """
     })();
 """
 
-private const val CONSOLE_OVERRIDE = """
+private const val CONSOLE_OVERRIDE =
+    """
     (function() {
         function format(args) {
             return args.map(function(arg) {
@@ -1337,9 +1414,8 @@ private fun readerContentUrl(filesDir: File, readerPath: String): String? {
     val target = File(readerPath).canonicalFile
     val relative = target.relativeToOrNull(base) ?: return null
     if (relative.path.isEmpty() || relative.path.startsWith("..")) return null
-    val encoded = relative.invariantSeparatorsPath
-        .split("/")
-        .joinToString("/") { android.net.Uri.encode(it) }
+    val encoded =
+        relative.invariantSeparatorsPath.split("/").joinToString("/") { android.net.Uri.encode(it) }
     return "$READER_ORIGIN/appdata/$encoded/"
 }
 
@@ -1358,11 +1434,14 @@ private class MimeFixingPathHandler(
 // module scripts and XHTML refuse to load with a wrong type.
 private fun readerMimeType(path: String): String? =
     when (path.substringAfterLast('.', "").lowercase()) {
-        "xhtml", "xht" -> "application/xhtml+xml"
-        "opf", "ncx" -> "application/xml"
+        "xhtml",
+        "xht" -> "application/xhtml+xml"
+        "opf",
+        "ncx" -> "application/xml"
         "smil" -> "application/smil+xml"
         "json" -> "application/json"
-        "js", "mjs" -> "text/javascript"
+        "js",
+        "mjs" -> "text/javascript"
         "css" -> "text/css"
         "svg" -> "image/svg+xml"
         else -> null

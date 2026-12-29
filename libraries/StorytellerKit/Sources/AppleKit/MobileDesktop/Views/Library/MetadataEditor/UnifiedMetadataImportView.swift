@@ -362,21 +362,30 @@ struct UnifiedMetadataImportView: View {
     }
 
     @ViewBuilder
-    private func communityRatingChoice(_ column: UnifiedMetadataImportViewModel.Column) -> some View {
+    private func communityRatingChoice(_ column: UnifiedMetadataImportViewModel.Column) -> some View
+    {
         if column == .current {
-            if (currentBook.originalMetadata.externalData ?? []).contains(where: { $0.displayValue != nil }) {
+            if (currentBook.originalMetadata.externalData ?? []).contains(where: {
+                $0.displayValue != nil
+            }) {
                 CommunityRatingLinks(book: currentBook.originalMetadata)
             } else {
                 Text("None").font(.caption).foregroundStyle(.secondary)
             }
         } else if let rating = viewModel.communityRatingImport(for: column) {
-            Toggle("\(rating.sourceName) \(UserBookRating.format(rating.rating))", isOn: Binding(
-                get: { viewModel.selectedRatingColumns.contains(column) },
-                set: { enabled in
-                    if enabled { viewModel.selectedRatingColumns.insert(column) }
-                    else { viewModel.selectedRatingColumns.remove(column) }
-                }
-            ))
+            Toggle(
+                "\(rating.sourceName) \(UserBookRating.format(rating.rating))",
+                isOn: Binding(
+                    get: { viewModel.selectedRatingColumns.contains(column) },
+                    set: { enabled in
+                        if enabled {
+                            viewModel.selectedRatingColumns.insert(column)
+                        } else {
+                            viewModel.selectedRatingColumns.remove(column)
+                        }
+                    },
+                ),
+            )
             .help("Import this community rating without changing your personal rating")
         } else {
             Text(viewModel.hasCandidate(column) ? "No rating" : "Select a match first")

@@ -10,9 +10,9 @@ import ReadiumShared
 
 public struct TextFragment {
     public var href: String
-    
+
     public var fragment: String
-    
+
     public var locator: Locator?
 }
 
@@ -22,29 +22,29 @@ public struct OverlayPar: Sendable {
     public let textResource: String
     public let start: Double
     public let end: Double
-    
-    func toJson() -> [String:Any] {
+
+    func toJson() -> [String: Any] {
         return [
             "relativeUrl": relativeUrl,
             "fragmentId": fragmentId,
             "textResource": textResource,
             "start": start,
             "end": end,
-            "duration": end - start
+            "duration": end - start,
         ]
     }
-    
+
     static func fromReadiumClip(clip: Clip, textResource: String) -> OverlayPar {
         return OverlayPar(
             relativeUrl: clip.relativeUrl,
             fragmentId: clip.fragmentId,
             textResource: textResource,
             start: clip.start,
-            end: clip.end
+            end: clip.end,
         )
     }
-    
-    static func fromJson(_ map: [String:Any]) throws -> OverlayPar {
+
+    static func fromJson(_ map: [String: Any]) throws -> OverlayPar {
         let rawFragmentId = map["fragmentId"] as! String
 
         let fragmentId: String
@@ -61,27 +61,27 @@ public struct OverlayPar: Sendable {
             fragmentId: fragmentId,
             textResource: map["textResource"] as! String,
             start: map["start"] as! Double,
-            end: map["end"] as! Double
+            end: map["end"] as! Double,
         )
     }
 }
 
-public class STMediaOverlays : Loggable {
+public class STMediaOverlays: Loggable {
     public var nodes: [STMediaOverlayNode]!
     public let link: Link
-    
+
     init(link: Link) {
         self.link = link
         self.nodes = [STMediaOverlayNode]()
     }
-    
+
     public func append(_ newNode: STMediaOverlayNode) {
         nodes.append(newNode)
     }
-    
+
     public func clips() -> [OverlayPar] {
         return collectNodes(inNodes: nodes).compactMap {
-            guard let textResource = $0.text.flatMap({RelativeURL(epubHREF: $0)?.path}) else {
+            guard let textResource = $0.text.flatMap({ RelativeURL(epubHREF: $0)?.path }) else {
                 return nil
             }
             guard let clip = $0.clip else {
@@ -90,11 +90,11 @@ public class STMediaOverlays : Loggable {
 
             return OverlayPar.fromReadiumClip(
                 clip: clip,
-                textResource: textResource
+                textResource: textResource,
             )
         }
     }
-    
+
     // Get the audio `Clip` associated to an audio Fragment id.
     /// The fragment id can be found in the HTML document in <p> & <span> tags,
     /// it refer to a element of one of the SMIL files, providing informations
@@ -110,14 +110,14 @@ public class STMediaOverlays : Loggable {
 
         do {
             let fragmentNode = try node(forFragmentId: id)
-            
+
             guard let clip = fragmentNode.clip, let textResource = fragmentNode.text else {
                 return nil
             }
 
             par = OverlayPar.fromReadiumClip(
                 clip: clip,
-                textResource: textResource
+                textResource: textResource,
             )
         }
         return par
@@ -147,12 +147,12 @@ public class STMediaOverlays : Loggable {
 
             par = OverlayPar.fromReadiumClip(
                 clip: clip,
-                textResource: textResource
+                textResource: textResource,
             )
         }
         return par
     }
-    
+
     // Return the `MediaOverlayNode` found for the given 'fragment id'.
     ///
     /// - Parameter forFragment: The SMIL fragment identifier.
@@ -189,9 +189,10 @@ public class STMediaOverlays : Loggable {
     ///   - nodes: The set of MediaOverlayNodes where to search. Default to
     ///            self children.
     /// - Returns: The node we found ?? nil.
-    private func _findNode(forFragment fragment: String?,
-                           inNodes nodes: [STMediaOverlayNode]) -> STMediaOverlayNode?
-    {
+    private func _findNode(
+        forFragment fragment: String?,
+        inNodes nodes: [STMediaOverlayNode],
+    ) -> STMediaOverlayNode? {
         // For each node of the current scope..
         for node in nodes {
             // If the node is a "section" (<seq> sequence element)..
@@ -222,9 +223,10 @@ public class STMediaOverlays : Loggable {
     ///   - nodes: The set of MediaOverlayNodes where to search. Default to
     ///            self children.
     /// - Returns: The node we found ?? nil.
-    private func _findNextNode(forFragment fragment: String?,
-                               inNodes nodes: [STMediaOverlayNode]) -> (found: STMediaOverlayNode?, prevFound: Bool)
-    {
+    private func _findNextNode(
+        forFragment fragment: String?,
+        inNodes nodes: [STMediaOverlayNode],
+    ) -> (found: STMediaOverlayNode?, prevFound: Bool) {
         var previousNodeFoundFlag = false
 
         // For each node of the current scope..
@@ -259,7 +261,7 @@ public class STMediaOverlays : Loggable {
         // If nothing found, return nil.
         return (nil, previousNodeFoundFlag)
     }
-    
+
     // Returns the closest non section children node found.
     ///
     /// - Parameter node: The section node
@@ -276,7 +278,7 @@ public class STMediaOverlays : Loggable {
         }
         return nil
     }
-    
+
     public func fragments() -> [TextFragment] {
         let nodes = collectNodes(inNodes: nodes)
         return nodes.compactMap(\.text).compactMap { (text: String) -> TextFragment? in
@@ -288,7 +290,7 @@ public class STMediaOverlays : Loggable {
             return TextFragment(href: String(components[0]), fragment: String(components[1]))
         }
     }
-    
+
     public func fragment(clipUrl: URL, position: Double) -> TextFragment? {
         let node = findNode(clipUrl: clipUrl, position: position, inNodes: nodes)
         guard let text = node?.text else {
@@ -301,7 +303,7 @@ public class STMediaOverlays : Loggable {
         }
         return TextFragment(href: String(components[0]), fragment: String(components[1]))
     }
-    
+
     private func collectNodes(inNodes nodes: [STMediaOverlayNode]) -> [STMediaOverlayNode] {
         var collected: [STMediaOverlayNode] = []
         for node in nodes {
@@ -313,22 +315,28 @@ public class STMediaOverlays : Loggable {
         }
         return collected
     }
-    
-    private func findNode(clipUrl: URL, position: Double, inNodes nodes: [STMediaOverlayNode]) -> STMediaOverlayNode? {
+
+    private func findNode(clipUrl: URL, position: Double, inNodes nodes: [STMediaOverlayNode])
+        -> STMediaOverlayNode?
+    {
         for node in nodes {
             // If the node is a "section" (<seq> sequence element)..
             // FIXME: ask if really usefull?
             if node.role.contains("section") {
                 // Try to find par nodes inside.
-                if let found = findNode(clipUrl: clipUrl, position: position, inNodes: node.children) {
+                if let found = findNode(
+                    clipUrl: clipUrl,
+                    position: position,
+                    inNodes: node.children,
+                ) {
                     return found
                 }
             }
-            
+
             guard let clip = node.clip, let start = clip.start, let end = clip.end else {
                 continue
             }
-            
+
             if clip.relativeUrl == clipUrl && start <= position && end > position {
                 return node
             }

@@ -13,12 +13,13 @@ struct QuickBookSwitcherStrip: View {
 
     private var recents: [BookMetadata] {
         guard let mediaViewModel else { return [] }
-        let ordered = HomeSectionDeriver.sections(
-            kinds: [.currentlyReading],
-            books: mediaViewModel.library.bookMetaData,
-            progress: mediaViewModel.bookProgressCache,
-            limit: .max,
-        ).first?.books ?? []
+        let ordered =
+            HomeSectionDeriver.sections(
+                kinds: [.currentlyReading],
+                books: mediaViewModel.library.bookMetaData,
+                progress: mediaViewModel.bookProgressCache,
+                limit: .max,
+            ).first?.books ?? []
         return ordered.lazy
             .filter { book in
                 mediaViewModel.isCategoryDownloaded(.synced, for: book)

@@ -36,19 +36,24 @@ class SlotLayoutTest {
     @Test
     fun menuBarAppendsAndCompactsBeyondTenSlots() {
         val start = MenuBarCustomization(List(10) { PlayerComplication.SEARCH })
-        val added = start.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.PLAYBACK_SPEED)
+        val added =
+            start.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.PLAYBACK_SPEED)
         assertEquals(start.slots + PlayerComplication.PLAYBACK_SPEED, added.slots)
         val removed = added.withSlot(SlotRef(SlotRegion.MENU_BAR, 0), PlayerComplication.NONE)
         assertEquals(added.slots.drop(1), removed.slots)
-        assertEquals(removed, removed.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.NONE))
+        assertEquals(
+            removed,
+            removed.withSlot(SlotRef(SlotRegion.MENU_BAR, 10), PlayerComplication.NONE),
+        )
     }
 
     @Test
     fun sanitizedBlanksDisallowedComplications() {
-        val result = SlotLayout.sanitized(
-            listOf(PlayerComplication.TITLE_BLOCK, PlayerComplication.STAT_CLOCK),
-            SlotRegion.DOCK_LEADING,
-        )
+        val result =
+            SlotLayout.sanitized(
+                listOf(PlayerComplication.TITLE_BLOCK, PlayerComplication.STAT_CLOCK),
+                SlotRegion.DOCK_LEADING,
+            )
         assertEquals(
             listOf(PlayerComplication.NONE, PlayerComplication.STAT_CLOCK),
             result,
@@ -57,14 +62,15 @@ class SlotLayoutTest {
 
     @Test
     fun dockOnlyStatsAreDisallowedOutsideDockSides() {
-        for (region in listOf(
-            SlotRegion.MINI_CONTENT_ROW,
-            SlotRegion.MINI_STAT_BAND,
-            SlotRegion.MINI_SCRUB_ROW,
-            SlotRegion.MINI_EXTRA_ROW,
-            SlotRegion.DOCK_CENTER,
-            SlotRegion.MENU_BAR,
-        )) {
+        for (region in
+            listOf(
+                SlotRegion.MINI_CONTENT_ROW,
+                SlotRegion.MINI_STAT_BAND,
+                SlotRegion.MINI_SCRUB_ROW,
+                SlotRegion.MINI_EXTRA_ROW,
+                SlotRegion.DOCK_CENTER,
+                SlotRegion.MENU_BAR,
+            )) {
             val allowed = SlotLayout.allowedComplications(region)
             assertFalse("$region", PlayerComplication.STAT_CLOCK in allowed)
             assertFalse("$region", PlayerComplication.STAT_BATTERY in allowed)
@@ -83,14 +89,15 @@ class SlotLayoutTest {
             (listOf(PlayerComplication.NONE) + SlotLayout.stats).toSet(),
             allowed.toSet(),
         )
-        val result = SlotLayout.sanitized(
-            listOf(
-                PlayerComplication.PLAY_PAUSE,
-                PlayerComplication.CHAPTERS,
-                PlayerComplication.STAT_PERCENT,
-            ),
-            SlotRegion.MINI_STAT_BAND,
-        )
+        val result =
+            SlotLayout.sanitized(
+                listOf(
+                    PlayerComplication.PLAY_PAUSE,
+                    PlayerComplication.CHAPTERS,
+                    PlayerComplication.STAT_PERCENT,
+                ),
+                SlotRegion.MINI_STAT_BAND,
+            )
         assertEquals(
             listOf(
                 PlayerComplication.NONE,
@@ -122,12 +129,13 @@ class SlotLayoutTest {
 
     @Test
     fun dockCenterAndMenuBarShareTransportControls() {
-        val expected = listOf(
-            PlayerComplication.PLAY_PAUSE,
-            PlayerComplication.SKIP_BACKWARD,
-            PlayerComplication.SKIP_FORWARD,
-            PlayerComplication.PLAYBACK_SPEED,
-        )
+        val expected =
+            listOf(
+                PlayerComplication.PLAY_PAUSE,
+                PlayerComplication.SKIP_BACKWARD,
+                PlayerComplication.SKIP_FORWARD,
+                PlayerComplication.PLAYBACK_SPEED,
+            )
         assertEquals(expected, SlotLayout.playbackControls(SlotRegion.DOCK_CENTER))
         assertEquals(expected, SlotLayout.playbackControls(SlotRegion.MENU_BAR))
     }

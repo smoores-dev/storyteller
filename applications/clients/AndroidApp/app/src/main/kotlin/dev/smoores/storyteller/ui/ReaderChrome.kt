@@ -3,7 +3,6 @@ package dev.smoores.storyteller.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -27,32 +28,30 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.CallToAction
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WebAsset
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +59,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -69,7 +67,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.PlayerComplication
 import dev.smoores.storyteller.model.ReaderHighlight
@@ -78,7 +75,6 @@ import dev.smoores.storyteller.model.ReaderSearchState
 import dev.smoores.storyteller.model.ReaderTocEntry
 import java.util.Locale
 import kotlin.math.roundToInt
-import org.json.JSONObject
 
 // Fallback matching ReaderTheme.builtInLight/builtInDark for frames where the
 // Swift side has not yet published effective theme colors.
@@ -102,15 +98,16 @@ internal fun selectedTocIndex(toc: List<ReaderTocEntry>, sectionIndex: Int?): In
     return toc.indexOfLast { it.sectionIndex < sectionIndex }.takeIf { it >= 0 }
 }
 
-internal val customizeMenuItems = listOf(
-    Triple("Text & Layout", Icons.Filled.FormatSize, CustomizeCard.TEXT_LAYOUT),
-    Triple("Readaloud", Icons.Filled.Brush, CustomizeCard.READALOUD),
-    Triple("Theme", Icons.Filled.Palette, CustomizeCard.THEME),
-    Triple("Menu Bar", Icons.Filled.WebAsset, CustomizeCard.MENU_BAR),
-    Triple("Miniplayer", Icons.Filled.SmartDisplay, CustomizeCard.MINIPLAYER),
-    Triple("Dock", Icons.Filled.CallToAction, CustomizeCard.DOCK),
-    Triple("Full Player", Icons.Filled.PlayCircle, CustomizeCard.FULL_PLAYER),
-)
+internal val customizeMenuItems =
+    listOf(
+        Triple("Text & Layout", Icons.Filled.FormatSize, CustomizeCard.TEXT_LAYOUT),
+        Triple("Readaloud", Icons.Filled.Brush, CustomizeCard.READALOUD),
+        Triple("Theme", Icons.Filled.Palette, CustomizeCard.THEME),
+        Triple("Menu Bar", Icons.Filled.WebAsset, CustomizeCard.MENU_BAR),
+        Triple("Miniplayer", Icons.Filled.SmartDisplay, CustomizeCard.MINIPLAYER),
+        Triple("Dock", Icons.Filled.CallToAction, CustomizeCard.DOCK),
+        Triple("Full Player", Icons.Filled.PlayCircle, CustomizeCard.FULL_PLAYER),
+    )
 
 // Port of EbookPlayerMenuBar.swift: back chevron, then the configured slots,
 // then the Customize menu, which always stays last.
@@ -132,11 +129,11 @@ internal fun ReaderMenuBar(
     }
     Surface(color = backgroundColor, contentColor = contentColor, modifier = modifier) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .height(48.dp)
-                .padding(horizontal = 4.dp),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(48.dp)
+                    .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -212,20 +209,21 @@ internal fun HighlightEditorDialog(
                         palette.forEach { entry ->
                             val swatch = parseHexColor(entry.color) ?: Color.Gray
                             Box(
-                                modifier = Modifier
-                                    .width(32.dp)
-                                    .height(32.dp)
-                                    .background(swatch, CircleShape)
-                                    .border(
-                                        width = if (entry.id == colorId) 3.dp else 1.dp,
-                                        color = if (entry.id == colorId) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            Color.Gray.copy(alpha = 0.5f)
-                                        },
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { colorId = entry.id },
+                                modifier =
+                                    Modifier.width(32.dp)
+                                        .height(32.dp)
+                                        .background(swatch, CircleShape)
+                                        .border(
+                                            width = if (entry.id == colorId) 3.dp else 1.dp,
+                                            color =
+                                                if (entry.id == colorId) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    Color.Gray.copy(alpha = 0.5f)
+                                                },
+                                            shape = CircleShape,
+                                        )
+                                        .clickable { colorId = entry.id }
                             )
                         }
                     }
@@ -246,9 +244,7 @@ internal fun HighlightEditorDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onSave(if (bookmarkOnly) null else colorId, note.trim()) },
-            ) {
+            TextButton(onClick = { onSave(if (bookmarkOnly) null else colorId, note.trim()) }) {
                 Text("Save")
             }
         },
@@ -297,10 +293,10 @@ internal fun ReaderBookmarksSheet(
             itemsIndexed(highlights) { _, highlight ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(highlight) }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clickable { onSelect(highlight) }
+                            .padding(horizontal = 24.dp, vertical = 10.dp),
                 ) {
                     if (highlight.isBookmark) {
                         Icon(
@@ -311,13 +307,13 @@ internal fun ReaderBookmarksSheet(
                         )
                     } else {
                         Box(
-                            modifier = Modifier
-                                .width(14.dp)
-                                .height(14.dp)
-                                .background(
-                                    paletteColors[highlight.colorId] ?: Color.Gray,
-                                    CircleShape,
-                                ),
+                            modifier =
+                                Modifier.width(14.dp)
+                                    .height(14.dp)
+                                    .background(
+                                        paletteColors[highlight.colorId] ?: Color.Gray,
+                                        CircleShape,
+                                    )
                         )
                     }
                     Column(
@@ -329,14 +325,16 @@ internal fun ReaderBookmarksSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 2,
                         )
-                        highlight.note?.takeIf { it.isNotBlank() }?.let { note ->
-                            Text(
-                                note,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                            )
-                        }
+                        highlight.note
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { note ->
+                                Text(
+                                    note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                )
+                            }
                         highlight.chapterTitle?.let { chapter ->
                             Text(
                                 chapter,
@@ -380,10 +378,8 @@ internal fun ReaderSearchSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxHeight(0.75f)
-                .padding(horizontal = 24.dp)
-                .navigationBarsPadding(),
+            modifier =
+                Modifier.fillMaxHeight(0.75f).padding(horizontal = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             OutlinedTextField(
@@ -399,7 +395,7 @@ internal fun ReaderSearchSheet(
                             onClick = {
                                 query = ""
                                 onClear()
-                            },
+                            }
                         ) {
                             Icon(Icons.Filled.Close, contentDescription = "Clear search")
                         }
@@ -469,10 +465,10 @@ internal fun ReaderSearchSheet(
                                 append(result.post)
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelect(result.cfi) }
-                                .padding(vertical = 8.dp),
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .clickable { onSelect(result.cfi) }
+                                    .padding(vertical = 8.dp),
                         )
                     }
                 }
@@ -515,9 +511,8 @@ internal fun ReaderTocSheet(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (selectedIndex ?: 0).coerceAtLeast(0),
-    )
+    val listState =
+        rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex ?: 0).coerceAtLeast(0))
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -533,21 +528,22 @@ internal fun ReaderTocSheet(
                 Text(
                     entry.label,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(index) }
-                        .padding(
-                            start = (24 + entry.level * 20).dp,
-                            end = 24.dp,
-                            top = 12.dp,
-                            bottom = 12.dp,
-                        ),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clickable { onSelect(index) }
+                            .padding(
+                                start = (24 + entry.level * 20).dp,
+                                end = 24.dp,
+                                top = 12.dp,
+                                bottom = 12.dp,
+                            ),
                 )
             }
         }
@@ -586,9 +582,7 @@ internal fun SettingSlider(
                     icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .size(16.dp),
+                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
                 )
             }
             Text(
@@ -650,4 +644,3 @@ internal fun ChipRow(
         }
     }
 }
-

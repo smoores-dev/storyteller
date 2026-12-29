@@ -11,21 +11,23 @@ import androidx.compose.ui.unit.sp
 
 internal val eyebrowLetterSpacing: TextUnit = 1.sp
 
-internal fun editorialTitle(size: Int): TextStyle = TextStyle(
-    fontFamily = FontFamily.Serif,
-    fontWeight = FontWeight.Medium,
-    fontSize = size.sp,
-)
+internal fun editorialTitle(size: Int): TextStyle =
+    TextStyle(
+        fontFamily = FontFamily.Serif,
+        fontWeight = FontWeight.Medium,
+        fontSize = size.sp,
+    )
 
 @Composable
 internal fun EditorialEyebrow(text: String, modifier: Modifier = Modifier) {
     Text(
         text.uppercase(),
-        style = TextStyle(
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 2.sp,
-        ),
+        style =
+            TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 2.sp,
+            ),
         modifier = modifier,
     )
 }

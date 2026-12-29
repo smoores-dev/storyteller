@@ -18,21 +18,24 @@ class LastOpenBookStore(context: Context) {
         return runCatching {
             val route = JSONObject(raw)
             LastOpenBookRoute(
-                bookID = BookID(
-                    sourceID = route.getString("sourceID"),
-                    uuid = route.getString("uuid"),
-                ),
+                bookID =
+                    BookID(
+                        sourceID = route.getString("sourceID"),
+                        uuid = route.getString("uuid"),
+                    ),
                 mode = route.getString("mode"),
             )
-        }.getOrNull()
+        }
+            .getOrNull()
     }
 
     fun save(bookID: BookID, mode: String) {
-        val route = JSONObject().apply {
-            put("sourceID", bookID.sourceID)
-            put("uuid", bookID.uuid)
-            put("mode", mode)
-        }
+        val route =
+            JSONObject().apply {
+                put("sourceID", bookID.sourceID)
+                put("uuid", bookID.uuid)
+                put("mode", mode)
+            }
         preferences.edit().putString(routeKey, route.toString()).apply()
     }
 

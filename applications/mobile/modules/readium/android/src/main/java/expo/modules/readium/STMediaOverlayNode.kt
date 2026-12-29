@@ -8,7 +8,6 @@ package expo.modules.readium
  * LICENSE file present in the project repository where this source code is maintained.
  */
 
-import org.readium.r2.shared.publication.Locator
 import java.io.Serializable
 import org.readium.r2.shared.util.Url
 
@@ -28,12 +27,16 @@ class MediaOverlayNode(
 
     val audioFile: String?
         get() = audio?.removeFragment()?.toString()
+
     val audioTime: String?
         get() = audio?.fragment
+
     val textFile: String
         get() = text.removeFragment().toString()
+
     val fragmentId: String?
         get() = text.fragment
+
     val clip: Clip?
         get() {
             val audio = audio ?: throw Exception("audio")

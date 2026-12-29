@@ -78,7 +78,9 @@ public actor FolderSourceActor: BookSourceActor {
     }
 
     private func startWatchingFolderIfNeeded() async {
-        guard folderWatchToken == nil, let watcher = StorytellerPlatform.folderWatcher else { return }
+        guard folderWatchToken == nil, let watcher = StorytellerPlatform.folderWatcher else {
+            return
+        }
         do {
             try await retainFolderAccessForResolvedMedia()
         } catch {

@@ -5,8 +5,8 @@ import android.system.Os
 import java.io.File
 
 /**
- * Performs process-wide Android setup before either the activity or media
- * service can load the Swift runtime.
+ * Performs process-wide Android setup before either the activity or media service can load the
+ * Swift runtime.
  */
 class StorytellerApplication : Application() {
     override fun onCreate() {
@@ -24,10 +24,11 @@ class StorytellerApplication : Application() {
 private fun extractReaderFonts(application: Application) {
     val target = File(application.filesDir, "reader-fonts")
     val stamp = File(target, ".apk-stamp")
-    val lastUpdate = application.packageManager
-        .getPackageInfo(application.packageName, 0)
-        .lastUpdateTime
-        .toString()
+    val lastUpdate =
+        application.packageManager
+            .getPackageInfo(application.packageName, 0)
+            .lastUpdateTime
+            .toString()
     if (stamp.exists() && stamp.readText() == lastUpdate) return
     target.deleteRecursively()
     target.mkdirs()
@@ -50,10 +51,8 @@ private fun configureSwiftTemporaryDirectory(cacheDirectory: File) {
 private fun configureSwiftNetworking(filesDirectory: File) {
     val bundle = File(filesDirectory, "android-system-cacerts.pem")
     if (!bundle.exists()) {
-        val certificates = File("/system/etc/security/cacerts")
-            .listFiles()
-            ?.sortedBy { it.name }
-            .orEmpty()
+        val certificates =
+            File("/system/etc/security/cacerts").listFiles()?.sortedBy { it.name }.orEmpty()
         bundle.outputStream().buffered().use { output ->
             certificates.forEach { certificate ->
                 certificate.inputStream().use { it.copyTo(output) }

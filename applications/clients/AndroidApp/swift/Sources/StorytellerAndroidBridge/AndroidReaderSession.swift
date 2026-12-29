@@ -1810,7 +1810,10 @@ final class AndroidReaderSession {
     }
 
     static func preferencesJSON(
-        dark: Bool, command: String, value: Double, text: String
+        dark: Bool,
+        command: String,
+        value: Double,
+        text: String,
     ) async throws -> String {
         let editor = AndroidReaderSession()
         await editor.loadPersistedConfig()
@@ -2119,7 +2122,8 @@ private enum SlotLayout {
             ]
         }
         return [
-            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline,
+            .imageGallery, .search, .textSettings,
             .sleepTimer, .mirror, .scrollMode, .freeBrowseLock, .orientationLock,
         ]
     }

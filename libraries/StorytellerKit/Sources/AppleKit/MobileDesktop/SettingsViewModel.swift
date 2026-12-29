@@ -76,10 +76,14 @@ public final class SettingsViewModel {
     public var miniPlayerSize: MiniPlayerSize = .compact
     public var miniPlayerLeadingStyle: MiniPlayerLeadingStyle = .single
     public var miniPlayerCycleFirst: MiniPlayerCycleBlock = MiniPlayerCycleBlock(
-        showCover: true, line1: .bookTitle, line2: .chapterTitle,
+        showCover: true,
+        line1: .bookTitle,
+        line2: .chapterTitle,
     )
     public var miniPlayerCycleSecond: MiniPlayerCycleBlock = MiniPlayerCycleBlock(
-        showCover: true, line1: .statPage, line2: .statPercent,
+        showCover: true,
+        line1: .statPage,
+        line2: .statPercent,
     )
     public var miniPlayerCycleShowingSecond: Bool = false
     public var miniPlayerProgressScope: MiniPlayerProgressScope = .chapter
@@ -719,7 +723,11 @@ extension SettingsViewModel {
         }
     }
 
-    public func themeHex(_ raw: String?, role: CoverReaderChrome.Role, for colorScheme: ColorScheme)
+    public func themeHex(
+        _ raw: String?,
+        role: CoverReaderChrome.Role,
+        for colorScheme: ColorScheme,
+    )
         -> String?
     {
         CoverReaderChrome.resolvedHex(

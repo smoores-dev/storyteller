@@ -44,7 +44,6 @@ private func makeBook(
     )
 }
 
-
 @Test func gradeRanksRunFromFOneToAPlusEight() {
     #expect(AlignmentGradeScale.rank(for: "F") == 1)
     #expect(AlignmentGradeScale.rank(for: "D") == 2)
@@ -83,7 +82,6 @@ private func makeBook(
     #expect(sorted.map(\.uuid) == ["b2", "b3", "b1"])
 }
 
-
 @Test func facetsKeepFixedBestToWorstOrder() {
     let facets = AlignmentGradeScale.orderedFacets(from: [
         "F": 3, "A+": 1, "B-": 2, "A": 4,
@@ -102,7 +100,6 @@ private func makeBook(
 @Test func emptyFacetsProduceNoChips() {
     #expect(AlignmentGradeScale.orderedFacets(from: [:]).isEmpty)
 }
-
 
 @Test func assemblyEncodesFalseByOmissionButAlwaysSendsMaps() {
     let overrides = AlignmentOverridesAssembly.assemble(
@@ -162,7 +159,6 @@ private func makeBook(
     let audioFiles = try #require(object["audioFiles"] as? [String: Any])
     #expect(audioFiles["Audio Files/part 01.mp3"] != nil)
 }
-
 
 @Test func bookPayloadDecodesAlignmentSummaryLeniently() throws {
     let withSummary = """

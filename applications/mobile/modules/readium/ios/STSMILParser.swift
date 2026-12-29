@@ -5,8 +5,8 @@
 //
 
 import Foundation
-import ReadiumShared
 import ReadiumFuzi
+import ReadiumShared
 
 /// The object containing the methods used to parse SMIL files.
 final class STSMILParser {
@@ -19,7 +19,13 @@ final class STSMILParser {
     ///   - parent: The parent MediaOverlayNode of the "to be creatred" nodes.
     ///   - readingOrder:
     ///   - base: The base location of the file for path normalization.
-    internal static func parseSequences(_ publication: Publication, in element: ReadiumFuzi.XMLElement, withParent parent: STMediaOverlayNode, mediaOverlays: STMediaOverlays, base: String) async {
+    internal static func parseSequences(
+        _ publication: Publication,
+        in element: ReadiumFuzi.XMLElement,
+        withParent parent: STMediaOverlayNode,
+        mediaOverlays: STMediaOverlays,
+        base: String,
+    ) async {
         guard let baseHREF = RelativeURL(epubHREF: base) else {
             return
         }
@@ -34,21 +40,27 @@ final class STSMILParser {
             guard let textref = RelativeURL(epubHREF: href).flatMap(baseHREF.resolve)?.string else {
                 continue
             }
-            
+
             newNode.text = textref
 
             await parseParallels(publication, in: sequence, withParent: newNode, base: base)
-            await parseSequences(publication, in: sequence, withParent: newNode, mediaOverlays: mediaOverlays, base: base)
+            await parseSequences(
+                publication,
+                in: sequence,
+                withParent: newNode,
+                mediaOverlays: mediaOverlays,
+                base: base,
+            )
 
             let baseHrefParent = parent.text?.components(separatedBy: "#")[0]
 
             guard let baseHref = newNode.text?.components(separatedBy: "#")[0],
-                  baseHref != baseHrefParent
+                baseHref != baseHrefParent
             else {
                 parent.children.append(newNode)
                 continue
             }
-            
+
             mediaOverlays.append(newNode)
         }
     }
@@ -77,16 +89,21 @@ final class STSMILParser {
     /// - Parameters:
     ///   - element: The XML element which should contain <par>.
     ///   - parent: The parent MediaOverlayNode of the "to be creatred" nodes.
-    internal static func parseParallels(_ publication: Publication, in element: ReadiumFuzi.XMLElement, withParent parent: STMediaOverlayNode, base: String) async {
+    internal static func parseParallels(
+        _ publication: Publication,
+        in element: ReadiumFuzi.XMLElement,
+        withParent parent: STMediaOverlayNode,
+        base: String,
+    ) async {
         guard let baseHREF = RelativeURL(epubHREF: base) else {
             return
         }
-        
+
         // For each <par> in the current scope.
         for parameterElement in element.xpath("smil:par") {
             guard let href = parameterElement.firstChild(xpath: "smil:text")?.attr("src"),
-                  let audioElement = parameterElement.firstChild(xpath: "smil:audio"),
-                  let audioClip = parse(base: baseHREF, audioElement: audioElement)
+                let audioElement = parameterElement.firstChild(xpath: "smil:audio"),
+                let audioClip = parse(base: baseHREF, audioElement: audioElement)
             else {
                 continue
             }
@@ -96,7 +113,7 @@ final class STSMILParser {
             }
 
             let newNode = STMediaOverlayNode(nodeText, clip: audioClip)
-            
+
             parent.children.append(newNode)
         }
     }
@@ -129,7 +146,8 @@ final class STSMILParser {
     ///
     /// - Parameter audioElement: The audio XML element.
     /// - Returns: The formated string representing the data.
-    fileprivate static func parse(base: RelativeURL, audioElement: ReadiumFuzi.XMLElement) -> Clip? {
+    fileprivate static func parse(base: RelativeURL, audioElement: ReadiumFuzi.XMLElement) -> Clip?
+    {
         guard let audioSrc = audioElement.attr("src") else {
             return nil
         }
@@ -182,7 +200,7 @@ internal enum SmilTimeFormat: Int {
     case hour
 }
 
-internal extension SmilTimeFormat {
+extension SmilTimeFormat {
     /// Return the seconds double value from a possible SS.MS format.
     ///
     /// - Parameter seconds: The seconds String.
@@ -209,35 +227,37 @@ internal extension SmilTimeFormat {
         var seconds = 0.0
 
         switch self {
-        case .milisecond:
-            let ms = Double(time.replacingOccurrences(of: "ms", with: ""))
-            seconds = (ms ?? 0) / 1000.0
-        case .second:
-            seconds = Double(time.replacingOccurrences(of: "s", with: "")) ?? 0
-        case .hour:
-            let hourMin = time.replacingOccurrences(of: "h", with: "").components(separatedBy: ".")
-            let hoursToSeconds = (Double(hourMin[0]) ?? 0) * 3600.0
-            let minutesToSeconds = (Double(hourMin[1]) ?? 0) * 0.6 * 60.0
+            case .milisecond:
+                let ms = Double(time.replacingOccurrences(of: "ms", with: ""))
+                seconds = (ms ?? 0) / 1000.0
+            case .second:
+                seconds = Double(time.replacingOccurrences(of: "s", with: "")) ?? 0
+            case .hour:
+                let hourMin = time.replacingOccurrences(of: "h", with: "").components(
+                    separatedBy: "."
+                )
+                let hoursToSeconds = (Double(hourMin[0]) ?? 0) * 3600.0
+                let minutesToSeconds = (Double(hourMin[1]) ?? 0) * 0.6 * 60.0
 
-            seconds = hoursToSeconds + minutesToSeconds
-        case .splitMonadic:
-            return time
-        case .splitDyadic:
-            let minSec = time.components(separatedBy: ":")
+                seconds = hoursToSeconds + minutesToSeconds
+            case .splitMonadic:
+                return time
+            case .splitDyadic:
+                let minSec = time.components(separatedBy: ":")
 
-            // Min
-            seconds += (Double(minSec[0]) ?? 0.0) * 60
-            // Sec
-            seconds += parseSeconds(minSec[1])
-        case .splitTriadic:
-            let hourMinSec = time.components(separatedBy: ":")
+                // Min
+                seconds += (Double(minSec[0]) ?? 0.0) * 60
+                // Sec
+                seconds += parseSeconds(minSec[1])
+            case .splitTriadic:
+                let hourMinSec = time.components(separatedBy: ":")
 
-            // Hour
-            seconds += (Double(hourMinSec[0]) ?? 0.0) * 3600.0
-            // Min
-            seconds += (Double(hourMinSec[1]) ?? 0.0) * 60
-            // Sec
-            seconds += parseSeconds(hourMinSec[2])
+                // Hour
+                seconds += (Double(hourMinSec[0]) ?? 0.0) * 3600.0
+                // Min
+                seconds += (Double(hourMinSec[1]) ?? 0.0) * 60
+                // Sec
+                seconds += parseSeconds(hourMinSec[2])
         }
         return String(seconds)
     }

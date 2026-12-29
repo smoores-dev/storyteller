@@ -1,13 +1,11 @@
 package expo.modules.readium
 
-import org.json.JSONObject
+import java.io.Serializable
+import java.net.URI
 import org.readium.r2.shared.InternalReadiumApi
-import org.readium.r2.shared.extensions.toMap
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.Url
-import java.io.Serializable
-import java.net.URI
 
 data class TextFragment(val href: Url, val fragment: String) : Serializable {
     var locator: Locator? = null
@@ -47,13 +45,14 @@ data class OverlayPar(
         fun fromJson(map: Map<String, Any>): OverlayPar {
             val rawFragmentId = map["fragmentId"] as String
 
-            val fragmentId = rawFragmentId.lastIndexOf('#').let { idx ->
-                if (idx >= 0) rawFragmentId.substring(idx + 1)
-                else rawFragmentId.lastIndexOf("%23").let { enc ->
-                    if (enc >= 0) rawFragmentId.substring(enc + 3)
-                    else rawFragmentId
+            val fragmentId =
+                rawFragmentId.lastIndexOf('#').let { idx ->
+                    if (idx >= 0) rawFragmentId.substring(idx + 1)
+                    else
+                        rawFragmentId.lastIndexOf("%23").let { enc ->
+                            if (enc >= 0) rawFragmentId.substring(enc + 3) else rawFragmentId
+                        }
                 }
-            }
 
             return OverlayPar(
                 map["relativeUrl"] as String,
@@ -87,11 +86,13 @@ class STMediaOverlays(val link: Link, private val nodes: List<MediaOverlayNode> 
 
     fun fragments(): List<TextFragment> {
         val nodes = collectNodes(this.nodes)
-        return nodes.map { it.text }.mapNotNull { text: Url ->
-            val href = text.removeFragment()
-            val fragment = text.fragment ?: return@mapNotNull null
-            return@mapNotNull TextFragment(href = href, fragment = fragment)
-        }
+        return nodes
+            .map { it.text }
+            .mapNotNull { text: Url ->
+                val href = text.removeFragment()
+                val fragment = text.fragment ?: return@mapNotNull null
+                return@mapNotNull TextFragment(href = href, fragment = fragment)
+            }
     }
 
     fun fragment(clipUrl: String, position: Double): TextFragment? {
@@ -105,20 +106,16 @@ class STMediaOverlays(val link: Link, private val nodes: List<MediaOverlayNode> 
     private fun collectNodes(nodes: List<MediaOverlayNode>): List<MediaOverlayNode> {
         val collected: MutableList<MediaOverlayNode> = mutableListOf()
         for (node in nodes) {
-            if (node.role.contains("section"))
-                collected.addAll(collectNodes(node.children))
-            else
-                collected.add(node)
+            if (node.role.contains("section")) collected.addAll(collectNodes(node.children))
+            else collected.add(node)
         }
         return collected
     }
 
     private fun findNode(ref: String?, inNodes: List<MediaOverlayNode>): MediaOverlayNode? {
         for (node in inNodes) {
-            if (node.role.contains("section"))
-                return findNode(ref, node.children)
-            else if (ref == null || node.text.fragment == ref)
-                return node
+            if (node.role.contains("section")) return findNode(ref, node.children)
+            else if (ref == null || node.text.fragment == ref) return node
         }
         return null
     }
@@ -126,7 +123,7 @@ class STMediaOverlays(val link: Link, private val nodes: List<MediaOverlayNode> 
     private fun findNode(
         clipUrl: String?,
         position: Double,
-        nodes: List<MediaOverlayNode>
+        nodes: List<MediaOverlayNode>,
     ): MediaOverlayNode? {
         for (node in nodes) {
             if (node.role.contains("section")) {
@@ -140,11 +137,13 @@ class STMediaOverlays(val link: Link, private val nodes: List<MediaOverlayNode> 
             val start = clip.start
             val end = clip.end
 
-            if (URI(
-                    null,
-                    clip.audioResource,
-                    null
-                ).toASCIIString() == clipUrl && start <= position && end >= position
+            if (
+                URI(
+                        null,
+                        clip.audioResource,
+                        null,
+                    )
+                    .toASCIIString() == clipUrl && start <= position && end >= position
             ) {
                 return node
             }

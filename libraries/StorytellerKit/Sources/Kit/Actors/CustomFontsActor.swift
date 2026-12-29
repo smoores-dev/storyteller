@@ -90,7 +90,8 @@ public actor CustomFontsActor {
     }
 
     @discardableResult
-    public func addObserver(_ callback: @Sendable @StorytellerUIActor @escaping () -> Void) -> UUID {
+    public func addObserver(_ callback: @Sendable @StorytellerUIActor @escaping () -> Void) -> UUID
+    {
         let id = UUID()
         observers[id] = callback
         return id
@@ -256,8 +257,11 @@ public actor CustomFontsActor {
         for font in Self.bundledReaderFonts where font.family == family {
             let url = dir.appendingPathComponent(font.file)
             if let block = fontFaceBlock(
-                family: font.family, url: url, weight: font.weight, italic: font.italic)
-            {
+                family: font.family,
+                url: url,
+                weight: font.weight,
+                italic: font.italic,
+            ) {
                 css += block
             }
         }
@@ -269,9 +273,11 @@ public actor CustomFontsActor {
         for family in cachedFamilies {
             for variant in family.variants {
                 if let block = fontFaceBlock(
-                    family: family.name, url: variant.fileURL, weight: "\(variant.weight)",
-                    italic: variant.isItalic)
-                {
+                    family: family.name,
+                    url: variant.fileURL,
+                    weight: "\(variant.weight)",
+                    italic: variant.isItalic,
+                ) {
                     css += block
                 }
             }

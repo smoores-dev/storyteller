@@ -169,7 +169,10 @@ struct MediaGridInfoSidebar: View {
                 help: "Rate and review",
                 action: { showingRatingEditor = true },
             ) {
-                heroPersonalStars(starSize: BookDetailRatingView.starSize, spacing: BookDetailRatingView.spacing)
+                heroPersonalStars(
+                    starSize: BookDetailRatingView.starSize,
+                    spacing: BookDetailRatingView.spacing,
+                )
             }
             #else
             heroPersonalStars(starSize: 15, spacing: 4)
@@ -211,7 +214,11 @@ struct MediaGridInfoSidebar: View {
     private var seriesEditButton: some View {
         Button {
             Task {
-                await inlineEdit.beginFieldEdit(.series, for: currentItem, mediaViewModel: mediaViewModel)
+                await inlineEdit.beginFieldEdit(
+                    .series,
+                    for: currentItem,
+                    mediaViewModel: mediaViewModel,
+                )
             }
         } label: {
             Image(systemName: "pencil")
@@ -514,7 +521,8 @@ struct MediaGridInfoSidebar: View {
         } else if let seriesList = currentItem.series, !seriesList.isEmpty {
             hoverEditable(.series, help: "Edit series") {
                 VStack(spacing: 3) {
-                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset) { _, series in
+                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset)
+                    { _, series in
                         let label =
                             series.formattedPosition.map {
                                 "\(series.name) • Book \($0)"
@@ -547,15 +555,18 @@ struct MediaGridInfoSidebar: View {
         @ViewBuilder content: @escaping () -> C,
     ) -> some View {
         if isServerBook {
-            InlineMetadataHoverEdit(help: help, action: {
-                Task {
-                    await inlineEdit.beginFieldEdit(
-                        field,
-                        for: currentItem,
-                        mediaViewModel: mediaViewModel,
-                    )
-                }
-            }) {
+            InlineMetadataHoverEdit(
+                help: help,
+                action: {
+                    Task {
+                        await inlineEdit.beginFieldEdit(
+                            field,
+                            for: currentItem,
+                            mediaViewModel: mediaViewModel,
+                        )
+                    }
+                },
+            ) {
                 content()
             }
         } else {
@@ -851,8 +862,10 @@ struct MediaGridInfoSidebar: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 3) {
-                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset) {
-                        _, series in
+                    ForEach(Array(BookSeries.featuredFirst(seriesList).enumerated()), id: \.offset)
+                    {
+                        _,
+                        series in
                         let label =
                             series.formattedPosition.map {
                                 "\(series.name) • Book \($0)"

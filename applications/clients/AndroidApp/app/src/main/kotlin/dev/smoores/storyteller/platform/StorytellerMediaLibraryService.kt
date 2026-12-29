@@ -33,6 +33,10 @@ import dev.smoores.storyteller.R
 import dev.smoores.storyteller.bridge.StorytellerBridgeClient
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.BookID
+import java.io.ByteArrayOutputStream
+import kotlin.coroutines.resume
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,10 +49,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.ByteArrayOutputStream
-import kotlin.coroutines.resume
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** Hosts Storyteller's now-playing Player and downloaded audio catalog for Android Auto. */
 @OptIn(UnstableApi::class)
@@ -60,19 +60,20 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
     private var bootstrapped = false
     private lateinit var client: StorytellerBridgeClient
 
-    private val buttonPreferencesListener = object : Player.Listener {
-        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-            refreshMediaButtonPreferences()
-        }
+    private val buttonPreferencesListener =
+        object : Player.Listener {
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                refreshMediaButtonPreferences()
+            }
 
-        override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
-            refreshMediaButtonPreferences()
-        }
+            override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
+                refreshMediaButtonPreferences()
+            }
 
-        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            refreshMediaButtonPreferences()
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                refreshMediaButtonPreferences()
+            }
         }
-    }
 
     private fun refreshMediaButtonPreferences() {
         val session = session ?: return
@@ -82,18 +83,20 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         client = StorytellerBridgeClient(applicationContext)
-        val sessionActivity = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        val sessionActivity =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
         val player = AndroidNowPlayingBridge.sessionPlayer()
-        session = MediaLibrarySession.Builder(this, player, libraryCallback)
-            .setSessionActivity(sessionActivity)
-            .setMediaButtonPreferences(mediaButtonPreferences(player))
-            .setPeriodicPositionUpdateEnabled(false)
-            .build()
+        session =
+            MediaLibrarySession.Builder(this, player, libraryCallback)
+                .setSessionActivity(sessionActivity)
+                .setMediaButtonPreferences(mediaButtonPreferences(player))
+                .setPeriodicPositionUpdateEnabled(false)
+                .build()
         player.addListener(buttonPreferencesListener)
         serviceScope.launch {
             runCatching { client.observeLibraryChanges(::onCatalogChanged) }
@@ -122,91 +125,94 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    private val libraryCallback = object : MediaLibrarySession.Callback {
-        override fun onConnect(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-        ): MediaSession.ConnectionResult {
-            val sessionCommands =
-                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-                    .buildUpon()
-                    .add(cyclePlaybackRateCommand)
+    private val libraryCallback =
+        object : MediaLibrarySession.Callback {
+            override fun onConnect(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+            ): MediaSession.ConnectionResult {
+                val sessionCommands =
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                        .add(cyclePlaybackRateCommand)
+                        .build()
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(sessionCommands)
                     .build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(sessionCommands)
-                .build()
-        }
+            }
 
-        override fun onGetLibraryRoot(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(rootMediaItem, params))
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?,
+            ): ListenableFuture<LibraryResult<MediaItem>> =
+                Futures.immediateFuture(LibraryResult.ofItem(rootMediaItem, params))
 
-        override fun onGetChildren(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            parentId: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            if (parentId == ROOT_MEDIA_ID) {
-                return Futures.immediateFuture(
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?,
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                if (parentId == ROOT_MEDIA_ID) {
+                    return Futures.immediateFuture(
+                        LibraryResult.ofItemList(
+                            AutoCategory.entries
+                                .map(AutoCategory::folderItem)
+                                .requestedPage(page, pageSize),
+                            params,
+                        )
+                    )
+                }
+                val category =
+                    AutoCategory.forFolderId(parentId)
+                        ?: return Futures.immediateFuture(
+                            LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params)
+                        )
+                return serviceFuture {
                     LibraryResult.ofItemList(
-                        AutoCategory.entries.map(AutoCategory::folderItem)
+                        bookMediaItems(downloadedBooks(category), category)
                             .requestedPage(page, pageSize),
                         params,
-                    ),
-                )
-            }
-            val category = AutoCategory.forFolderId(parentId)
-                ?: return Futures.immediateFuture(
-                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE, params),
-                )
-            return serviceFuture {
-                LibraryResult.ofItemList(
-                    bookMediaItems(downloadedBooks(category), category)
-                        .requestedPage(page, pageSize),
-                    params,
-                )
-            }
-        }
-
-        override fun onGetItem(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            mediaId: String,
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            if (mediaId == ROOT_MEDIA_ID) {
-                return Futures.immediateFuture(LibraryResult.ofItem(rootMediaItem, null))
-            }
-            AutoCategory.forFolderId(mediaId)?.let {
-                return Futures.immediateFuture(LibraryResult.ofItem(it.folderItem, null))
-            }
-            return serviceFuture {
-                val book = resolveBook(mediaId)
-                if (book == null) {
-                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-                } else {
-                    LibraryResult.ofItem(bookMediaItem(book.first, book.second), null)
+                    )
                 }
             }
-        }
 
-        override fun onSetMediaItems(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: List<MediaItem>,
-            startIndex: Int,
-            startPositionMs: Long,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
-            serviceFuture {
-                val requestedID = mediaItems.singleOrNull()?.mediaId
-                    ?: throw IllegalArgumentException("Expected one Storyteller book")
-                val (book, category) = resolveBook(requestedID)
-                    ?: throw IllegalArgumentException("Book is not downloaded: $requestedID")
+            override fun onGetItem(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                mediaId: String,
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                if (mediaId == ROOT_MEDIA_ID) {
+                    return Futures.immediateFuture(LibraryResult.ofItem(rootMediaItem, null))
+                }
+                AutoCategory.forFolderId(mediaId)?.let {
+                    return Futures.immediateFuture(LibraryResult.ofItem(it.folderItem, null))
+                }
+                return serviceFuture {
+                    val book = resolveBook(mediaId)
+                    if (book == null) {
+                        LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                    } else {
+                        LibraryResult.ofItem(bookMediaItem(book.first, book.second), null)
+                    }
+                }
+            }
+
+            override fun onSetMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: List<MediaItem>,
+                startIndex: Int,
+                startPositionMs: Long,
+            ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = serviceFuture {
+                val requestedID =
+                    mediaItems.singleOrNull()?.mediaId
+                        ?: throw IllegalArgumentException("Expected one Storyteller book")
+                val (book, category) =
+                    resolveBook(requestedID)
+                        ?: throw IllegalArgumentException("Book is not downloaded: $requestedID")
 
                 client.openHeadlessPlayback(book.id, category.mediaCategory)
                 awaitPlaybackCommands()
@@ -217,105 +223,108 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
                 )
             }
 
-        // Hardware track keys skip by interval; chapter jumps stay on the
-        // explicit chapter controls.
-        override fun onMediaButtonEvent(
-            session: MediaSession,
-            controllerInfo: MediaSession.ControllerInfo,
-            intent: Intent,
-        ): Boolean {
-            @Suppress("DEPRECATION")
-            val event = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
-                ?: return false
-            // Media3 filters neither the key-up nor the auto-repeat of a held
-            // key before this callback, and both would skip a second time.
-            if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
+            // Hardware track keys skip by interval; chapter jumps stay on the
+            // explicit chapter controls.
+            override fun onMediaButtonEvent(
+                session: MediaSession,
+                controllerInfo: MediaSession.ControllerInfo,
+                intent: Intent,
+            ): Boolean {
+                @Suppress("DEPRECATION")
+                val event =
+                    intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return false
+                // Media3 filters neither the key-up nor the auto-repeat of a held
+                // key before this callback, and both would skip a second time.
+                if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
 
-            val player = session.player
-            // Notification buttons arrive as key events from the media
-            // notification controller and are drawn with chapter semantics.
-            if (session.isMediaNotificationController(controllerInfo)) {
+                val player = session.player
+                // Notification buttons arrive as key events from the media
+                // notification controller and are drawn with chapter semantics.
+                if (session.isMediaNotificationController(controllerInfo)) {
+                    return when (event.keyCode) {
+                        KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                            if (!player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+                                return false
+                            player.seekToNext()
+                            true
+                        }
+                        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                            if (!player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)) {
+                                return false
+                            }
+                            player.seekToPrevious()
+                            true
+                        }
+                        else -> false
+                    }
+                }
                 return when (event.keyCode) {
-                    KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)) return false
-                        player.seekToNext()
+                    KeyEvent.KEYCODE_MEDIA_NEXT,
+                    KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> {
+                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) return false
+                        player.seekForward()
                         true
                     }
-                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)) {
-                            return false
-                        }
-                        player.seekToPrevious()
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+                    KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> {
+                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_BACK)) return false
+                        player.seekBack()
                         true
                     }
                     else -> false
                 }
             }
-            return when (event.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> {
-                    if (!player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) return false
-                    player.seekForward()
-                    true
-                }
-                KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> {
-                    if (!player.isCommandAvailable(Player.COMMAND_SEEK_BACK)) return false
-                    player.seekBack()
-                    true
-                }
-                else -> false
-            }
-        }
 
-        // A bluetooth double tap never reaches onMediaButtonEvent: Media3
-        // detects it internally and calls seekToNext as the media notification
-        // controller. Android Auto uses its own controller and is left alone.
-        // Deprecated upstream, but nothing non-deprecated can remap a command.
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun onPlayerCommandRequest(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            playerCommand: Int,
-        ): Int {
-            if (!session.isMediaNotificationController(controller)) {
-                return SessionResult.RESULT_SUCCESS
-            }
-            val player = session.player
-            when (playerCommand) {
-                Player.COMMAND_SEEK_TO_NEXT -> {
-                    if (!player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) {
-                        return SessionResult.RESULT_SUCCESS
-                    }
-                    player.seekForward()
+            // A bluetooth double tap never reaches onMediaButtonEvent: Media3
+            // detects it internally and calls seekToNext as the media notification
+            // controller. Android Auto uses its own controller and is left alone.
+            // Deprecated upstream, but nothing non-deprecated can remap a command.
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun onPlayerCommandRequest(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                playerCommand: Int,
+            ): Int {
+                if (!session.isMediaNotificationController(controller)) {
+                    return SessionResult.RESULT_SUCCESS
                 }
-                Player.COMMAND_SEEK_TO_PREVIOUS -> {
-                    if (!player.isCommandAvailable(Player.COMMAND_SEEK_BACK)) {
-                        return SessionResult.RESULT_SUCCESS
+                val player = session.player
+                when (playerCommand) {
+                    Player.COMMAND_SEEK_TO_NEXT -> {
+                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) {
+                            return SessionResult.RESULT_SUCCESS
+                        }
+                        player.seekForward()
                     }
-                    player.seekBack()
+                    Player.COMMAND_SEEK_TO_PREVIOUS -> {
+                        if (!player.isCommandAvailable(Player.COMMAND_SEEK_BACK)) {
+                            return SessionResult.RESULT_SUCCESS
+                        }
+                        player.seekBack()
+                    }
+                    else -> return SessionResult.RESULT_SUCCESS
                 }
-                else -> return SessionResult.RESULT_SUCCESS
+                return SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
-            return SessionResult.RESULT_ERROR_NOT_SUPPORTED
-        }
 
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle,
-        ): ListenableFuture<SessionResult> {
-            if (customCommand.customAction != CYCLE_PLAYBACK_RATE_ACTION) {
-                return Futures.immediateFuture(
-                    SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED),
-                )
-            }
-            return serviceFuture {
-                ensureBootstrapped()
-                client.cyclePlaybackRate()
-                SessionResult(SessionResult.RESULT_SUCCESS)
+            override fun onCustomCommand(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                customCommand: SessionCommand,
+                args: Bundle,
+            ): ListenableFuture<SessionResult> {
+                if (customCommand.customAction != CYCLE_PLAYBACK_RATE_ACTION) {
+                    return Futures.immediateFuture(
+                        SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED)
+                    )
+                }
+                return serviceFuture {
+                    ensureBootstrapped()
+                    client.cyclePlaybackRate()
+                    SessionResult(SessionResult.RESULT_SUCCESS)
+                }
             }
         }
-    }
 
     private suspend fun resolveBook(mediaId: String): Pair<Book, AutoCategory>? {
         val (category, bookID) = parseBookMediaId(mediaId) ?: return null
@@ -325,12 +334,14 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
 
     private suspend fun downloadedBooks(category: AutoCategory): List<Book> {
         ensureBootstrapped()
-        return client.librarySnapshot(refresh = false).books
+        return client
+            .librarySnapshot(refresh = false)
+            .books
             .filter(category::includes)
             .sortedWith(
                 compareByDescending<Book> { it.sortLastRead }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
-                    .thenBy { it.id.uuid },
+                    .thenBy { it.id.uuid }
             )
     }
 
@@ -342,12 +353,13 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
     }
 
     private suspend fun bookMediaItem(book: Book, category: AutoCategory): MediaItem {
-        val metadata = MediaMetadata.Builder()
-            .setTitle(book.title)
-            .setArtist(book.authors.takeIf(String::isNotBlank))
-            .setIsBrowsable(false)
-            .setIsPlayable(true)
-            .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
+        val metadata =
+            MediaMetadata.Builder()
+                .setTitle(book.title)
+                .setArtist(book.authors.takeIf(String::isNotBlank))
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
         coverArtworkBytes(book)?.let { bytes ->
             metadata.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
@@ -358,10 +370,17 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
     }
 
     private suspend fun coverArtworkBytes(book: Book): ByteArray? {
-        val bitmap = runCatching {
-            client.cover(book, audio = true, width = COVER_ART_SIZE, height = COVER_ART_SIZE)
-                ?: client.cover(book, audio = false, width = COVER_ART_SIZE, height = COVER_ART_SIZE)
-        }.getOrNull() ?: return null
+        val bitmap =
+            runCatching {
+                client.cover(book, audio = true, width = COVER_ART_SIZE, height = COVER_ART_SIZE)
+                    ?: client.cover(
+                        book,
+                        audio = false,
+                        width = COVER_ART_SIZE,
+                        height = COVER_ART_SIZE,
+                    )
+            }
+                .getOrNull() ?: return null
         val output = ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
         return output.toByteArray()
@@ -418,11 +437,9 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
 
     private fun speedIconButton(playbackRate: Double): CommandButton.Builder {
         val hundredths = (playbackRate * 100).roundToInt()
-        val iconResId = speedIcons
-            .minByOrNull { abs(it.first - hundredths) }
-            ?.second
-            ?.takeIf { it != 0 }
-            ?: return CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
+        val iconResId =
+            speedIcons.minByOrNull { abs(it.first - hundredths) }?.second?.takeIf { it != 0 }
+                ?: return CommandButton.Builder(CommandButton.ICON_PLAYBACK_SPEED)
         return CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(iconResId)
     }
 
@@ -431,13 +448,13 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
             CommandButton.Builder(CommandButton.ICON_SKIP_BACK_15)
                 .setDisplayName("Back 15 seconds")
                 .setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                .build(),
+                .build()
         )
         add(
             CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_15)
                 .setDisplayName("Forward 15 seconds")
                 .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                .build(),
+                .build()
         )
         // Android Auto keeps the first two buttons beside play/pause, draws the
         // third to their left, and hides the rest behind an overflow menu. Speed
@@ -448,7 +465,7 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
                     .setDisplayName("Playback speed")
                     .setSessionCommand(cyclePlaybackRateCommand)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
-                    .build(),
+                    .build()
             )
         }
         if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS)) {
@@ -457,7 +474,7 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
                     .setDisplayName("Previous chapter")
                     .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
-                    .build(),
+                    .build()
             )
         }
         if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)) {
@@ -466,14 +483,13 @@ class StorytellerMediaLibraryService : MediaLibraryService() {
                     .setDisplayName("Next chapter")
                     .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
                     .setSlots(CommandButton.SLOT_OVERFLOW)
-                    .build(),
+                    .build()
             )
         }
     }
 
     private companion object {
-        const val CYCLE_PLAYBACK_RATE_ACTION =
-            "dev.smoores.storyteller.action.CYCLE_PLAYBACK_RATE"
+        const val CYCLE_PLAYBACK_RATE_ACTION = "dev.smoores.storyteller.action.CYCLE_PLAYBACK_RATE"
         val cyclePlaybackRateCommand = SessionCommand(CYCLE_PLAYBACK_RATE_ACTION, Bundle.EMPTY)
     }
 }
@@ -498,7 +514,7 @@ private enum class AutoCategory(
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS)
-                    .build(),
+                    .build()
             )
             .build()
     }
@@ -506,8 +522,9 @@ private enum class AutoCategory(
     companion object {
         fun forFolderId(id: String): AutoCategory? = entries.firstOrNull { it.folderId == id }
 
-        fun forMediaCategory(category: String): AutoCategory? =
-            entries.firstOrNull { it.mediaCategory == category }
+        fun forMediaCategory(category: String): AutoCategory? = entries.firstOrNull {
+            it.mediaCategory == category
+        }
     }
 }
 
@@ -515,16 +532,17 @@ private const val ROOT_MEDIA_ID = "storyteller-root"
 private const val MEDIA_ID_SCHEME = "storyteller"
 private const val COVER_ART_SIZE = 256
 
-private val rootMediaItem: MediaItem = MediaItem.Builder()
-    .setMediaId(ROOT_MEDIA_ID)
-    .setMediaMetadata(
-        MediaMetadata.Builder()
-            .setTitle("Storyteller")
-            .setIsBrowsable(true)
-            .setIsPlayable(false)
-            .build(),
-    )
-    .build()
+private val rootMediaItem: MediaItem =
+    MediaItem.Builder()
+        .setMediaId(ROOT_MEDIA_ID)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle("Storyteller")
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .build()
+        )
+        .build()
 
 private fun bookMediaId(book: Book, category: AutoCategory): String =
     Uri.Builder()
