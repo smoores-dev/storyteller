@@ -9,16 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
 import dev.smoores.storyteller.data.DisplayOptionsStore
+import dev.smoores.storyteller.downloads.DownloadsDestination
 import dev.smoores.storyteller.ui.StorytellerApp
 import dev.smoores.storyteller.ui.StorytellerViewModel
 import dev.smoores.storyteller.ui.UiScale
-import java.io.File
 
 class MainActivity : ComponentActivity() {
-    companion object {
-        private var didCleanDownloadTemps = false
-    }
-
     private lateinit var viewModel: StorytellerViewModel
     private val displayOptionsStore by lazy { DisplayOptionsStore(applicationContext) }
 
@@ -28,10 +24,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!didCleanDownloadTemps) {
-            cleanupAbandonedSwiftDownloads(cacheDir)
-            didCleanDownloadTemps = true
-        }
         enableEdgeToEdge()
 
         viewModel = ViewModelProvider(
@@ -41,12 +33,21 @@ class MainActivity : ComponentActivity() {
 
         setContent { StorytellerApp(viewModel) }
         handleBrowserLoginRedirect(intent)
+        handleOpenDownloads(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleBrowserLoginRedirect(intent)
+        handleOpenDownloads(intent)
+    }
+
+    private fun handleOpenDownloads(intent: Intent?) {
+        val destination = DownloadsDestination.forAction(intent?.action) ?: return
+        intent?.action = null
+        setIntent(intent)
+        viewModel.requestDownloadsScreen(destination)
     }
 
     private fun handleBrowserLoginRedirect(intent: Intent?) {
@@ -87,6 +88,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.appDidBecomeActive()
+        // Visible now, so the download job or service may be (re)started.
+        viewModel.keepDownloadsAlive()
     }
 
     override fun onResume() {
@@ -97,17 +100,5 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         viewModel.appDidEnterBackground()
-    }
-}
-
-private val swiftDownloadTempName =
-    Regex("""^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?:\.tmp)?$""")
-
-private fun cleanupAbandonedSwiftDownloads(cacheDirectory: File) {
-    // FoundationNetworking leaves UUID temp files after cancellation or process death.
-    cacheDirectory.listFiles()?.forEach { file ->
-        if (file.isFile && swiftDownloadTempName.matches(file.name)) {
-            file.delete()
-        }
     }
 }

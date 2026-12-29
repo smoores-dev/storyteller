@@ -12,6 +12,8 @@ import dev.smoores.storyteller.bridge.StorytellerBridgeClient
 import dev.smoores.storyteller.data.BrowserLoginStore
 import dev.smoores.storyteller.data.LastOpenBookRoute
 import dev.smoores.storyteller.data.LastOpenBookStore
+import dev.smoores.storyteller.downloads.DownloadKeepAlive
+import dev.smoores.storyteller.downloads.DownloadsDestination
 import dev.smoores.storyteller.model.AlignmentOverrideState
 import dev.smoores.storyteller.model.AppSettings
 import dev.smoores.storyteller.model.AudiobookPlayerState
@@ -52,6 +54,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** A tap on a download notification; [id] tells repeated taps apart. */
+data class DownloadsScreenRequest(val id: Int, val destination: DownloadsDestination)
+
 data class StorytellerUiState(
     val settingsLoaded: Boolean = false,
     val settings: StorytellerSettings = StorytellerSettings(),
@@ -76,11 +81,15 @@ data class StorytellerUiState(
     val readerBookID: BookID? = null,
     val readerModeName: String? = null,
     val successfulSettingsSaves: Int = 0,
-    val downloadsActive: Boolean = false,
+    // Incomplete downloads, oldest first, for the Downloading screen and keep-alive.
+    val downloads: List<DownloadUpdate> = emptyList(),
+    // Set when a download notification is tapped.
+    val downloadsScreenRequest: DownloadsScreenRequest? = null,
     val error: String? = null,
 )
 
 class StorytellerViewModel private constructor(
+    private val appContext: Context,
     private val client: StorytellerBridgeClient,
     private val lastOpenBooks: LastOpenBookStore,
     private val browserLogins: BrowserLoginStore,
@@ -118,9 +127,9 @@ class StorytellerViewModel private constructor(
         client.observeSession { session ->
             mutableState.value = mutableState.value.copy(session = session)
         }
-        client.observeDownloadChanges { updates ->
-            viewModelScope.launch { applyDownloadUpdates(updates) }
-        }
+        // Each update lists every download, so only the newest matters.
+        val downloadChanges = Channel<List<DownloadUpdate>>(Channel.CONFLATED)
+        client.observeDownloadChanges { updates -> downloadChanges.trySend(updates) }
         client.observeSourceStatusChanges { update ->
             viewModelScope.launch { applySourceStatus(update) }
         }
@@ -141,6 +150,13 @@ class StorytellerViewModel private constructor(
             runCatching {
                 client.observeLibraryChanges(::librarySnapshotDidChange)
             }.onFailure(::showError)
+            runCatching { client.publishDownloadState() }
+                .onFailure { Log.w("StorytellerDownloads", "Could not load downloads", it) }
+            downloadChanges.tryReceive().getOrNull()?.let(::applyDownloadUpdates)
+            keepDownloadsAlive()
+            viewModelScope.launch {
+                for (updates in downloadChanges) applyDownloadUpdates(updates)
+            }
             runCatching { loadSettings() }.onFailure { error ->
                 mutableState.value = mutableState.value.copy(settingsLoaded = true)
                 showError(error)
@@ -384,6 +400,8 @@ class StorytellerViewModel private constructor(
         viewModelScope.launch {
             runCatching {
                 client.download(book, category)
+                // After the call, so the record exists when the job or service seeds.
+                DownloadKeepAlive.ensureRunning(appContext, mutableState.value.downloads)
             }.onFailure(::showError)
             mutableState.value = mutableState.value.copy(
                 pendingDownloads = mutableState.value.pendingDownloads - operation,
@@ -391,17 +409,54 @@ class StorytellerViewModel private constructor(
         }
     }
 
-    fun cancelDownload(book: Book, category: String) {
-        val operation = DownloadOperation(book.id, category)
+    fun resumeDownload(operation: DownloadOperation) {
         viewModelScope.launch {
             runCatching {
-                client.cancelDownload(book, category)
+                client.resumeDownload(operation)
+                DownloadKeepAlive.ensureRunning(appContext, mutableState.value.downloads)
+            }.onFailure(::showError)
+        }
+    }
+
+    // Not offered in the UI yet: DownloadManager's retry loop resumes paused
+    // downloads within ~10s, so a user pause doesn't stick.
+    fun pauseDownload(operation: DownloadOperation) {
+        viewModelScope.launch {
+            runCatching { client.pauseDownload(operation) }.onFailure(::showError)
+        }
+    }
+
+    fun cancelDownload(operation: DownloadOperation) {
+        viewModelScope.launch {
+            runCatching {
+                client.cancelDownload(operation)
                 mutableState.value = mutableState.value.copy(
                     pendingDownloads = mutableState.value.pendingDownloads - operation,
                 )
             }.onFailure(::showError)
         }
     }
+
+    /**
+     * Restarts the job or service when downloads still need it, from the
+     * activity's onStart: after process death on API 31–33 nothing else does.
+     */
+    fun keepDownloadsAlive() {
+        val downloads = mutableState.value.downloads
+        if (DownloadKeepAlive.needsKeepAlive(downloads)) {
+            DownloadKeepAlive.ensureRunning(appContext, downloads)
+        }
+    }
+
+    fun requestDownloadsScreen(destination: DownloadsDestination) {
+        val id = (mutableState.value.downloadsScreenRequest?.id ?: 0) + 1
+        mutableState.value = mutableState.value.copy(
+            downloadsScreenRequest = DownloadsScreenRequest(id, destination),
+        )
+    }
+
+    fun cancelDownload(book: Book, category: String) =
+        cancelDownload(DownloadOperation(book.id, category))
 
     fun deleteDownload(book: Book, category: String) {
         viewModelScope.launch {
@@ -675,7 +730,7 @@ class StorytellerViewModel private constructor(
         val current = mutableState.value
         mutableState.value = current.copy(
             books = updateDownloadStates(current.books, next, affected),
-            downloadsActive = next.values.any { it.state == "downloading" || it.state == "importing" },
+            downloads = updates,
         )
     }
 
@@ -746,6 +801,7 @@ class StorytellerViewModel private constructor(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
                     StorytellerViewModel(
+                        context.applicationContext,
                         StorytellerBridgeClient(context.applicationContext),
                         LastOpenBookStore(context.applicationContext),
                         BrowserLoginStore(context.applicationContext),

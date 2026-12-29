@@ -126,7 +126,10 @@ class StorytellerBridgeClient(context: Context) {
         AndroidNetworkMonitor.start(applicationContext)
         bootstrapped = true
         appDidBecomeActive()
-        setLibraryRefreshDemand(libraryRefreshNeeded)
+        // Sends a demand made before Swift started. Never sends false: Swift
+        // has one refresh owner for the whole process, so a client that never
+        // asked (the download job, a receiver) would cancel the activity's demand.
+        if (libraryRefreshNeeded) setLibraryRefreshDemand(true)
     }
 
     fun setLibraryRefreshDemand(needed: Boolean) {
@@ -312,12 +315,48 @@ class StorytellerBridgeClient(context: Context) {
         ).awaitResult()
     }
 
-    suspend fun cancelDownload(book: Book, category: String) {
-        StorytellerAndroidBridge.cancelBookDownload(
-            book.id.uuid,
-            book.id.sourceID,
-            category,
+    // Wired but not shown in the UI: DownloadManager's retry loop resumes a
+    // paused download within ~10s, so a user pause doesn't stick yet.
+    suspend fun pauseDownload(operation: DownloadOperation) {
+        StorytellerAndroidBridge.pauseBookDownload(
+            operation.bookID.uuid,
+            operation.bookID.sourceID,
+            operation.category,
         ).awaitResult()
+    }
+
+    suspend fun resumeDownload(operation: DownloadOperation) {
+        StorytellerAndroidBridge.resumeBookDownload(
+            operation.bookID.uuid,
+            operation.bookID.sourceID,
+            operation.category,
+        ).awaitResult()
+    }
+
+    suspend fun cancelDownload(operation: DownloadOperation) {
+        StorytellerAndroidBridge.cancelBookDownload(
+            operation.bookID.uuid,
+            operation.bookID.sourceID,
+            operation.category,
+        ).awaitResult()
+    }
+
+    /** Restarts downloads that stopped mid-transfer, skipping the retry backoff. */
+    suspend fun resumeInterruptedDownloads() {
+        StorytellerAndroidBridge.resumeInterruptedDownloads().awaitResult()
+    }
+
+    suspend fun publishDownloadState() {
+        StorytellerAndroidBridge.publishDownloadState().awaitResult()
+    }
+
+    /**
+     * Download updates without the library listener, for the background download
+     * job or service. Starting library observation is idempotent on the Swift side.
+     */
+    suspend fun observeDownloadsInBackground(onChange: (List<DownloadUpdate>) -> Unit) {
+        observeDownloadChanges(onChange)
+        StorytellerAndroidBridge.startLibraryObservation().awaitResult()
     }
 
     suspend fun deleteDownload(book: Book, category: String) {
@@ -1775,7 +1814,7 @@ internal fun parseAudiobookState(json: String): AudiobookPlayerState {
     )
 }
 
-private fun parseDownloadUpdates(json: String): List<DownloadUpdate> {
+internal fun parseDownloadUpdates(json: String): List<DownloadUpdate> {
     val updates = JSONArray(json)
     return List(updates.length()) { index ->
         val update = updates.getJSONObject(index)
@@ -1789,6 +1828,11 @@ private fun parseDownloadUpdates(json: String): List<DownloadUpdate> {
             ),
             state = update.getString("state"),
             progress = update.optionalDouble("progress"),
+            bookTitle = update.optString("bookTitle"),
+            receivedBytes = update.optLong("receivedBytes", 0),
+            expectedBytes = if (update.isNull("expectedBytes")) null else update.optLong("expectedBytes"),
+            error = if (update.isNull("error")) null else update.optString("error"),
+            willAutoRetry = update.optBoolean("willAutoRetry", false),
         )
     }
 }

@@ -1738,6 +1738,84 @@ public func cancelBookDownload(
     await DownloadManager.shared.cancelDownload(for: bookID, category: mediaCategory)
 }
 
+// Not shown in the Android UI yet: DownloadManager's retry loop resumes paused
+// records within ~10s, so a user pause doesn't stick.
+public func pauseBookDownload(
+    bookID: String,
+    sourceID: String,
+    category: String,
+) async throws {
+    try requireAndroidBootstrap()
+    let bookID = BookID(sourceID: sourceID, uuid: bookID)
+
+    guard let mediaCategory = LocalMediaCategory(rawValue: category) else {
+        throw AndroidBridgeError.invalidMediaCategory(category)
+    }
+    await DownloadManager.shared.pauseDownload(for: bookID, category: mediaCategory)
+}
+
+public func resumeBookDownload(
+    bookID: String,
+    sourceID: String,
+    category: String,
+) async throws {
+    try requireAndroidBootstrap()
+    let bookID = BookID(sourceID: sourceID, uuid: bookID)
+
+    guard let mediaCategory = LocalMediaCategory(rawValue: category) else {
+        throw AndroidBridgeError.invalidMediaCategory(category)
+    }
+    await DownloadManager.shared.resumeDownload(for: bookID, category: mediaCategory)
+}
+
+/// Restarts downloads that stopped mid-transfer (paused by an interruption, or
+/// failed with bytes to resume from) without waiting for the retry loop's backoff.
+/// Import, auth and HTTP failures have no resume data and are left for the user.
+public func resumeInterruptedDownloads() async throws {
+    try requireAndroidBootstrap()
+    for record in await DownloadManager.shared.incompleteDownloads {
+        switch record.state {
+            case .paused, .failed(_, hasResumeData: true):
+                await DownloadManager.shared.resumeDownload(
+                    for: record.bookID,
+                    category: record.category,
+                )
+            default:
+                continue
+        }
+    }
+}
+
+public func publishDownloadState() async throws {
+    try requireAndroidBootstrap()
+    try await DownloadManager.shared.withCurrentDownloads { records in
+        notifyAndroidDownloadStateDidChange(try encodeDownloadUpdates(records))
+    }
+}
+
+private func encodeDownloadUpdates(_ records: [DownloadRecord]) throws -> String {
+    let updates = records.sorted { $0.createdAt < $1.createdAt }.map { record in
+        let error: String? =
+            switch record.state {
+                case .failed(let error, _): error
+                default: nil
+            }
+        return AndroidDownloadUpdate(
+            bookID: record.bookID.uuid,
+            sourceID: record.bookID.sourceID,
+            category: record.category.rawValue,
+            state: downloadStateName(record.state) ?? "queued",
+            progress: downloadProgress(record),
+            bookTitle: record.bookTitle,
+            receivedBytes: record.receivedBytes,
+            expectedBytes: record.expectedBytes,
+            error: error,
+            willAutoRetry: record.willAutoRetry,
+        )
+    }
+    return try encodeJSON(updates)
+}
+
 public func deleteBookDownload(
     bookID: String,
     sourceID: String,
@@ -1879,8 +1957,10 @@ public func readerControl(command: String, value: Double, text: String) async th
 
 public func startLibraryObservation() async throws {
     try requireAndroidBootstrap()
-    guard androidObserverStore.claimInstallation() else { return }
+    await androidObserverStore.install(installAndroidObservers).value
+}
 
+@Sendable private func installAndroidObservers() async {
     _ = await BookServiceActor.shared.addLibraryCacheObserver {
         notifyAndroidLibrarySnapshotDidChange()
     }
@@ -1890,16 +1970,7 @@ public func startLibraryObservation() async throws {
         }
     }
     _ = await DownloadManager.shared.addObserver { records in
-        let updates = records.map { record in
-            AndroidDownloadUpdate(
-                bookID: record.bookID.uuid,
-                sourceID: record.bookID.sourceID,
-                category: record.category.rawValue,
-                state: downloadStateName(record.state) ?? "queued",
-                progress: downloadProgress(record),
-            )
-        }
-        guard let payload = try? encodeJSON(updates) else { return }
+        guard let payload = try? encodeDownloadUpdates(records) else { return }
         notifyAndroidDownloadStateDidChange(payload)
     }
     await AndroidSessionState.startObserving()
@@ -1984,6 +2055,11 @@ private struct AndroidDownloadUpdate: Encodable {
     let category: String
     let state: String
     let progress: Double?
+    let bookTitle: String
+    let receivedBytes: Int64
+    let expectedBytes: Int64?
+    let error: String?
+    let willAutoRetry: Bool
 }
 
 private struct AndroidSourceStatus: Encodable {
@@ -2082,14 +2158,15 @@ private struct AndroidStorytellerSettings: Encodable {
 
 private final class AndroidObserverStore: @unchecked Sendable {
     private let lock = NSLock()
-    private var observersInstalled = false
+    private var installation: Task<Void, Never>?
 
-    func claimInstallation() -> Bool {
+    func install(_ installBlock: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
         lock.lock()
         defer { lock.unlock() }
-        guard !observersInstalled else { return false }
-        observersInstalled = true
-        return true
+        if let installation { return installation }
+        let task = Task { await installBlock() }
+        installation = task
+        return task
     }
 }
 
@@ -2203,8 +2280,9 @@ private func downloadStateName(_ state: DownloadState?) -> String? {
     }
 }
 
+// Paused and failed downloads keep showing how far they got.
 private func downloadProgress(_ record: DownloadRecord?) -> Double? {
-    guard let record, record.isActive else { return nil }
+    guard let record, record.isIncomplete else { return nil }
     return record.progressFraction
 }
 

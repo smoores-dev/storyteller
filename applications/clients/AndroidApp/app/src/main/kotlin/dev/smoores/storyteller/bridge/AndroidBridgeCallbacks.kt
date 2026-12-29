@@ -20,8 +20,7 @@ object AndroidBridgeCallbacks {
     private val libraryListeners = ConcurrentHashMap<Any, () -> Unit>()
     @Volatile
     private var audiobookListener: Registration<(String) -> Unit>? = null
-    @Volatile
-    private var downloadListener: Registration<(String) -> Unit>? = null
+    private val downloadListeners = ConcurrentHashMap<Any, (String) -> Unit>()
     @Volatile
     private var sourceStatusListener: Registration<(String) -> Unit>? = null
     @Volatile
@@ -46,7 +45,7 @@ object AndroidBridgeCallbacks {
     fun clearObserver(owner: Any) {
         libraryListeners.remove(owner)
         if (audiobookListener?.owner === owner) audiobookListener = null
-        if (downloadListener?.owner === owner) downloadListener = null
+        downloadListeners.remove(owner)
         if (sourceStatusListener?.owner === owner) sourceStatusListener = null
         if (readerStateListener?.owner === owner) readerStateListener = null
         if (sessionListener?.owner === owner) sessionListener = null
@@ -78,7 +77,7 @@ object AndroidBridgeCallbacks {
     }
 
     fun observeDownloads(owner: Any, onChange: (String) -> Unit) {
-        downloadListener = Registration(owner, onChange)
+        downloadListeners[owner] = onChange
     }
 
     fun observeSourceStatus(owner: Any, onChange: (String) -> Unit) {
@@ -97,7 +96,7 @@ object AndroidBridgeCallbacks {
 
     @JvmStatic
     fun downloadStateDidChange(payload: String) {
-        downloadListener?.callback?.invoke(payload)
+        downloadListeners.values.forEach { it.invoke(payload) }
     }
 
     @JvmStatic

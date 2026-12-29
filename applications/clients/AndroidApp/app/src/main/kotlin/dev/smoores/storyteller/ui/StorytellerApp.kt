@@ -2,7 +2,15 @@ package dev.smoores.storyteller.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Badge
+import androidx.compose.material.icons.filled.Downloading
+import androidx.core.content.ContextCompat
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -67,11 +75,13 @@ import dev.smoores.storyteller.data.DisplayOptions
 import dev.smoores.storyteller.data.DisplayOptionsStore
 import dev.smoores.storyteller.data.EinkOptionsStore
 import dev.smoores.storyteller.data.ViewOptionsStore
+import dev.smoores.storyteller.downloads.DownloadsDestination
 import dev.smoores.storyteller.platform.BooxScreensaver
 import dev.smoores.storyteller.platform.EinkDisplay
 import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.BookDetails
 import dev.smoores.storyteller.model.BookID
+import dev.smoores.storyteller.model.DownloadOperation
 import dev.smoores.storyteller.model.SessionKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,6 +94,7 @@ private enum class Screen {
     Details,
     Reader,
     BookReports,
+    Downloads,
 }
 
 internal val LocalAppDark = compositionLocalOf { false }
@@ -196,6 +207,7 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
     }
     val canNavigateBack = screen == Screen.Details || screen == Screen.Reader ||
         screen == Screen.Category || screen == Screen.BookReports ||
+        screen == Screen.Downloads ||
         (screen == Screen.Settings && state.settings.configured)
     val navigateBack = {
         if (screen == Screen.Reader) {
@@ -279,9 +291,41 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
     LaunchedEffect(screen, selectedBookSummary?.id, selectedBookSummary?.coverVersion) {
         if (screen == Screen.Details) selectedBookSummary?.let(viewModel::loadBookDetails)
     }
-    LaunchedEffect(screen, readerMode, state.downloadsActive, readerKeepAwake) {
+    LaunchedEffect(screen, readerMode, readerKeepAwake) {
         val readingEbook = screen == Screen.Reader && readerMode != "audio"
-        rootView.keepScreenOn = (readingEbook && readerKeepAwake) || state.downloadsActive
+        // Downloads no longer need the screen on: a background job or service
+        // keeps the process alive (dev.smoores.storyteller.downloads).
+        rootView.keepScreenOn = readingEbook && readerKeepAwake
+    }
+    var handledDownloadsScreenRequest by rememberSaveable {
+        mutableIntStateOf(state.downloadsScreenRequest?.id ?: 0)
+    }
+    LaunchedEffect(state.downloadsScreenRequest) {
+        val request = state.downloadsScreenRequest ?: return@LaunchedEffect
+        if (request.id == handledDownloadsScreenRequest) return@LaunchedEffect
+        handledDownloadsScreenRequest = request.id
+        when (request.destination) {
+            DownloadsDestination.Downloading -> screenName = Screen.Downloads.name
+            DownloadsDestination.Downloaded -> {
+                libraryTabName = LibraryTab.Downloaded.name
+                screenName = Screen.Library.name
+            }
+        }
+    }
+    // Asked once, the first time a download starts; a denial doesn't block it.
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {}
+    val requestDownloadNotifications = {
+        val prefs = appContext.getSharedPreferences("downloads", android.content.Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !prefs.getBoolean("askedNotificationPermission", false) &&
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            prefs.edit().putBoolean("askedNotificationPermission", true).apply()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     var handledSettingsSaves by rememberSaveable { mutableIntStateOf(state.successfulSettingsSaves) }
     LaunchedEffect(state.successfulSettingsSaves) {
@@ -367,6 +411,11 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                         screenName = Screen.BookReports.name
                         drawerScope.launch { drawerState.close() }
                     },
+                    downloadingCount = state.downloads.size,
+                    onOpenDownloads = {
+                        screenName = Screen.Downloads.name
+                        drawerScope.launch { drawerState.close() }
+                    },
                 )
             },
         ) {
@@ -398,6 +447,7 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                                     Screen.Details -> ""
                                     Screen.Reader -> if (readerMode == "audio") "Player" else "Reader"
                                     Screen.BookReports -> "Book Reports"
+                                    Screen.Downloads -> "Downloading"
                                 },
                                 maxLines = 1,
                             )
@@ -576,6 +626,12 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                     saveOverrides = viewModel::saveAlignmentOverrides,
                     modifier = Modifier.padding(padding),
                 )
+                Screen.Downloads -> DownloadsScreen(
+                    downloads = state.downloads,
+                    resume = viewModel::resumeDownload,
+                    cancel = viewModel::cancelDownload,
+                    modifier = Modifier.padding(padding),
+                )
                 Screen.Details -> selectedBook?.let { book ->
                     BookDetailsScreen(
                         shelves = shelves.filter { book.id.sourceID == it.sourceID && book.id.uuid in it.members },
@@ -588,9 +644,15 @@ fun StorytellerApp(viewModel: StorytellerViewModel) {
                         openSettings = { screenName = Screen.Settings.name },
                         cover = viewModel::cover,
                         cachedCover = viewModel::cachedCover,
-                        download = { category -> viewModel.download(book, category) },
+                        download = { category ->
+                            requestDownloadNotifications()
+                            viewModel.download(book, category)
+                        },
                         cancelDownload = { category ->
                             viewModel.cancelDownload(book, category)
+                        },
+                        resumeDownload = { category ->
+                            viewModel.resumeDownload(DownloadOperation(book.id, category))
                         },
                         deleteDownload = { category ->
                             viewModel.deleteDownload(book, category)
@@ -738,6 +800,8 @@ private fun LibraryDrawer(
     onSelectCategory: (LibraryCategoryKind) -> Unit,
     onRefresh: () -> Unit,
     onOpenBookReports: () -> Unit,
+    downloadingCount: Int,
+    onOpenDownloads: () -> Unit,
 ) {
     ModalDrawerSheet {
         Column(
@@ -762,6 +826,16 @@ private fun LibraryDrawer(
                 icon = { Icon(Icons.Filled.Download, contentDescription = null) },
                 selected = false,
                 onClick = { onSelectTab(LibraryTab.Downloaded) },
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            NavigationDrawerItem(
+                label = { Text("Downloading") },
+                icon = { Icon(Icons.Filled.Downloading, contentDescription = null) },
+                badge = {
+                    if (downloadingCount > 0) Badge { Text(downloadingCount.toString()) }
+                },
+                selected = false,
+                onClick = onOpenDownloads,
                 modifier = Modifier.padding(horizontal = 12.dp),
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

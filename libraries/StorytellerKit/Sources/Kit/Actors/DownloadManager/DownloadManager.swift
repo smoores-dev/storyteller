@@ -7,7 +7,6 @@ import FoundationNetworking
 public actor DownloadManager {
     public static let shared = DownloadManager()
 
-    private static let maxAutoRetries = 3
     private static let retryBaseDelay: TimeInterval = 30
 
     private let delegate = DownloadManagerDelegate()
@@ -44,7 +43,8 @@ public actor DownloadManager {
     }()
 
     private var downloads: [UUID: DownloadRecord] = [:]
-    private var activeTasks: [UUID: URLSessionDownloadTask] = [:]
+    // Download tasks on Apple platforms; Range-resumable data tasks elsewhere.
+    private var activeTasks: [UUID: URLSessionTask] = [:]
     private var bookMetadataCache: [BookID: BookMetadata] = [:]
     private var observers: [UUID: @Sendable ([DownloadRecord]) -> Void] = [:]
     private var backgroundCompletionHandler: (@Sendable () -> Void)?
@@ -137,10 +137,8 @@ public actor DownloadManager {
         let now = Date()
         var stalled: [DownloadRecord] = []
 
-        for record in downloads.values where !record.isActive && record.isIncomplete {
+        for record in downloads.values where record.willAutoRetry {
             if case .failed = record.state {
-                guard record.retryCount < Self.maxAutoRetries else { continue }
-
                 let backoff = Self.retryBaseDelay * pow(2.0, Double(record.retryCount))
                 guard now.timeIntervalSince(record.lastUpdatedAt) >= backoff else { continue }
 
@@ -212,11 +210,18 @@ public actor DownloadManager {
             let task = activeTasks.removeValue(forKey: id)
         else { return }
 
-        let resumeData = await withCheckedContinuation {
-            (continuation: CheckedContinuation<Data?, Never>) in
-            task.cancel { data in
-                continuation.resume(returning: data)
+        let resumeData: Data?
+        if let downloadTask = task as? URLSessionDownloadTask {
+            resumeData = await withCheckedContinuation {
+                (continuation: CheckedContinuation<Data?, Never>) in
+                downloadTask.cancel { data in
+                    continuation.resume(returning: data)
+                }
             }
+        } else {
+            // Range-resumable data task: the bytes so far stay in the partial file.
+            resumeData = delegate.detach(task)
+            task.cancel()
         }
 
         if let resumeData {
@@ -292,6 +297,7 @@ public actor DownloadManager {
         guard let id = recordID(for: bookID, category: category) else { return }
 
         if let task = activeTasks.removeValue(forKey: id) {
+            _ = delegate.detach(task)
             task.cancel()
         }
 
@@ -309,6 +315,13 @@ public actor DownloadManager {
                 .filter { $0.isIncomplete }
                 .sorted { $0.createdAt < $1.createdAt }
         }
+    }
+
+    public func withCurrentDownloads(
+        _ body: @Sendable ([DownloadRecord]) throws -> Void
+    ) async rethrows {
+        await ensureInitialized()
+        try body(Array(downloads.values))
     }
 
     public func downloadState(for bookID: BookID, category: LocalMediaCategory) async
@@ -373,7 +386,9 @@ public actor DownloadManager {
         expectedBytes: Int64?,
         progress: Double,
     ) {
+        // A progress Task can land after a pause or cancel already took the task away.
         guard let downloadID = UUID(uuidString: downloadId),
+            activeTasks[downloadID] != nil,
             var record = downloads[downloadID]
         else { return }
         record.receivedBytes = receivedBytes
@@ -388,6 +403,15 @@ public actor DownloadManager {
         record.lastUpdatedAt = Date()
         downloads[downloadID] = record
         notifyObservers()
+    }
+
+    /// Saves a Range resume blob as soon as the server's validator is known, so a
+    /// transfer cut short by process death can still continue on the next launch.
+    func handlePartialResumeData(downloadId: String, resumeData: Data) async {
+        guard let downloadID = UUID(uuidString: downloadId),
+            downloads[downloadID] != nil
+        else { return }
+        await saveResumeData(resumeData, for: downloadID)
     }
 
     func handleFileDownloaded(downloadId: String, tempURL: URL) async {
@@ -447,7 +471,7 @@ public actor DownloadManager {
             record.state = .failed(error: error.localizedDescription, hasResumeData: false)
             // The file downloaded fine, so the import error will recur on every attempt.
             // Exhaust the auto-retry budget; the user can still retry manually.
-            record.retryCount = Self.maxAutoRetries
+            record.retryCount = DownloadRecord.maxAutoRetries
             record.lastUpdatedAt = Date()
             downloads[downloadID] = record
         }
@@ -524,8 +548,35 @@ public actor DownloadManager {
         notifyObservers()
     }
 
+    private func failBeforeStart(_ record: DownloadRecord, error: String) async {
+        var updated = record
+        updated.state = .failed(error: error, hasResumeData: false)
+        updated.lastUpdatedAt = Date()
+        downloads[record.id] = updated
+        await persistState()
+        notifyObservers()
+    }
+
+    private func createDownloadRequest(for record: DownloadRecord) async -> URLRequest? {
+        guard
+            let request = await BookServiceActor.shared.createAuthenticatedDownloadRequest(
+                for: record.bookID,
+                format: record.format,
+            )
+        else {
+            debugLog("[DownloadManager] Failed to create request for \(record.bookTitle)")
+            await failBeforeStart(record, error: "Authentication failed")
+            return nil
+        }
+        return request
+    }
+
     private func beginDownloadTask(for record: DownloadRecord, book: BookMetadata?) async {
         if let existingTask = activeTasks.removeValue(forKey: record.id) {
+            #if !canImport(Darwin)
+            // Stop the old task writing to the partial file before the new one opens it.
+            _ = delegate.detach(existingTask)
+            #endif
             existingTask.cancel()
         }
 
@@ -540,50 +591,77 @@ public actor DownloadManager {
         }
 
         let resumeData = await loadResumeData(for: record.id)
-        let task: URLSessionDownloadTask
+        let taskDescription = record.id.uuidString
+        var updated = record
+        let task: URLSessionTask
 
+        #if canImport(Darwin)
+        let downloadTask: URLSessionDownloadTask
         if let resumeData {
-            task = downloadSession.downloadTask(withResumeData: resumeData)
+            downloadTask = downloadSession.downloadTask(withResumeData: resumeData)
             await deleteResumeData(for: record.id)
         } else {
             guard book != nil else {
                 debugLog(
                     "[DownloadManager] Cannot start download: no metadata for \(record.bookTitle)"
                 )
-                var updated = record
-                updated.state = .failed(error: "Missing book metadata", hasResumeData: false)
-                updated.lastUpdatedAt = Date()
-                downloads[record.id] = updated
-                await persistState()
-                notifyObservers()
+                await failBeforeStart(record, error: "Missing book metadata")
                 return
             }
 
-            guard
-                let request = await BookServiceActor.shared.createAuthenticatedDownloadRequest(
-                    for: record.bookID,
-                    format: record.format,
-                )
-            else {
-                debugLog("[DownloadManager] Failed to create request for \(record.bookTitle)")
-                var updated = record
-                updated.state = .failed(error: "Authentication failed", hasResumeData: false)
-                updated.lastUpdatedAt = Date()
-                downloads[record.id] = updated
-                await persistState()
-                notifyObservers()
-                return
-            }
+            guard let request = await createDownloadRequest(for: record) else { return }
 
-            task = downloadSession.downloadTask(with: request)
+            downloadTask = downloadSession.downloadTask(with: request)
+        }
+        downloadTask.taskDescription = taskDescription
+        delegate.registerTask(downloadTask, downloadId: taskDescription)
+        task = downloadTask
+        #else
+        // swift-corelibs-foundation has no resume data, so download into a file we
+        // own with a data task and continue it with Range + If-Range. The resume
+        // blob and partial file stay on disk until the import or a hard failure.
+        guard book != nil || resumeData != nil else {
+            debugLog("[DownloadManager] Cannot start download: no metadata for \(record.bookTitle)")
+            await failBeforeStart(record, error: "Missing book metadata")
+            return
         }
 
-        let taskDescription = record.id.uuidString
-        task.taskDescription = taskDescription
-        delegate.registerTask(task, downloadId: taskDescription)
+        guard var request = await createDownloadRequest(for: record) else { return }
+
+        let partialURL: URL
+        do {
+            partialURL = try await FilesystemActor.shared.partialDownloadURL(for: taskDescription)
+        } catch {
+            debugLog("[DownloadManager] No partial download file for \(record.bookTitle): \(error)")
+            await failBeforeStart(record, error: error.localizedDescription)
+            return
+        }
+
+        var offset: Int64 = 0
+        if let resumeData,
+            let resume = PartialDownloadResumeData.decode(resumeData),
+            let size = Self.fileSize(at: partialURL), size > 0
+        {
+            request.setValue("bytes=\(size)-", forHTTPHeaderField: "Range")
+            request.setValue(resume.validator, forHTTPHeaderField: "If-Range")
+            offset = size
+            debugLog("[DownloadManager] Resuming \(record.bookTitle) from byte \(size)")
+        }
+
+        let dataTask = downloadSession.dataTask(with: request)
+        dataTask.taskDescription = taskDescription
+        delegate.registerPartialTask(
+            dataTask,
+            downloadId: taskDescription,
+            fileURL: partialURL,
+            requestedOffset: offset,
+        )
+        task = dataTask
+        updated.receivedBytes = offset
+        #endif
+
         activeTasks[record.id] = task
 
-        var updated = record
         updated.state = .downloading(progress: updated.progressFraction)
         updated.lastUpdatedAt = Date()
         downloads[record.id] = updated
@@ -694,6 +772,13 @@ public actor DownloadManager {
         } catch {
             return nil
         }
+    }
+
+    private static func fileSize(at url: URL) -> Int64? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+            let size = attributes[.size] as? NSNumber
+        else { return nil }
+        return size.int64Value
     }
 
     private func hasResumeData(for id: UUID) async -> Bool {

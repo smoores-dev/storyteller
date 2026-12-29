@@ -49,6 +49,9 @@ magick -size 1024x1024 gradient:'#fbfffe-#fffbee' \
     -gravity center -compose over -composite \
     -colorspace sRGB -profile "${SRGB_PROFILE}" "${MAIN_ICON}"
 
+# Android masters only: GenerateSharedResources in AndroidApp/app/build.gradle.kts
+# renders each screen density at its real size from these. Don't ship them
+# unscaled: System UI decodes the app icon for every notification update.
 magick "${MAIN_ICON}" "${ANDROID_GENERATED_DIR}/app_icon.png"
 magick -size 2048x2048 canvas:none \
     \( "${STORYTELLER_LOGO}" -trim +repage -resize 1024x1024 \) \

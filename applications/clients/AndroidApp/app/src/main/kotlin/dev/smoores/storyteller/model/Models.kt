@@ -106,6 +106,12 @@ data class DownloadUpdate(
     val operation: DownloadOperation,
     val state: String,
     val progress: Double?,
+    val bookTitle: String = "",
+    val receivedBytes: Long = 0,
+    val expectedBytes: Long? = null,
+    val error: String? = null,
+    // DownloadManager's retry loop will restart it without the user.
+    val willAutoRetry: Boolean = false,
 )
 
 data class SourceStatusUpdate(

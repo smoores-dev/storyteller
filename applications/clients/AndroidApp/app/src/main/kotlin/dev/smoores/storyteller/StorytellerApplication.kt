@@ -12,6 +12,10 @@ class StorytellerApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         configureSwiftTemporaryDirectory(cacheDir)
+        // Here rather than in MainActivity: the download job or service can start
+        // the process with no activity, and the first activity can then arrive in
+        // the middle of an import whose temp file this would delete.
+        cleanupAbandonedSwiftDownloads(cacheDir)
         configureSwiftNetworking(filesDir)
         extractReaderFonts(this)
     }
@@ -45,6 +49,19 @@ private fun extractReaderFonts(application: Application) {
 // /data/local/tmp, which apps cannot write; downloadTask then traps.
 private fun configureSwiftTemporaryDirectory(cacheDirectory: File) {
     Os.setenv("TMPDIR", cacheDirectory.absolutePath, true)
+}
+
+private val swiftDownloadTempName =
+    Regex("""^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}(?:\.tmp)?$""")
+
+private fun cleanupAbandonedSwiftDownloads(cacheDirectory: File) {
+    // FoundationNetworking leaves UUID temp files after cancellation or process death.
+    // Range-resumable partial downloads live under files/, so they're untouched.
+    cacheDirectory.listFiles()?.forEach { file ->
+        if (file.isFile && swiftDownloadTempName.matches(file.name)) {
+            file.delete()
+        }
+    }
 }
 
 private fun configureSwiftNetworking(filesDirectory: File) {

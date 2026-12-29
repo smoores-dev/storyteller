@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Verified
@@ -126,6 +127,7 @@ internal fun BookDetailsScreen(
     cachedCover: (Book, Boolean) -> Bitmap?,
     download: (String) -> Unit,
     cancelDownload: (String) -> Unit,
+    resumeDownload: (String) -> Unit,
     deleteDownload: (String) -> Unit,
     open: (String) -> Unit,
     selectRelated: (Book) -> Unit,
@@ -404,6 +406,7 @@ internal fun BookDetailsScreen(
                 modifier = Modifier.padding(top = 4.dp),
                 download = download,
                 cancelDownload = cancelDownload,
+                resumeDownload = resumeDownload,
                 palette = backgroundPalette,
                 open = open,
                 requestDelete = { pendingDeletion = it },
@@ -1295,6 +1298,7 @@ private fun MediaActions(
     modifier: Modifier = Modifier,
     download: (String) -> Unit,
     cancelDownload: (String) -> Unit,
+    resumeDownload: (String) -> Unit,
     palette: CoverBackgroundPalette,
     open: (String) -> Unit,
     requestDelete: (MediaActionOption) -> Unit,
@@ -1330,6 +1334,7 @@ private fun MediaActions(
                 palette = palette,
                 download = { download(option.category) },
                 cancelDownload = { cancelDownload(option.category) },
+                resumeDownload = { resumeDownload(option.category) },
                 play = { open(option.category) },
                 delete = if (option.removable) ({ requestDelete(option) }) else null,
             )
@@ -1356,6 +1361,7 @@ private fun MediaAction(
     palette: CoverBackgroundPalette,
     download: () -> Unit,
     cancelDownload: () -> Unit,
+    resumeDownload: () -> Unit,
     play: () -> Unit,
     delete: (() -> Unit)?,
 ) {
@@ -1363,6 +1369,9 @@ private fun MediaAction(
         option.downloadState == "downloading"
     val finishing = option.downloadState == "importing" ||
         option.downloadState == "completed"
+    // Stopped part-way: an interruption (pause isn't offered yet) or a failure.
+    val interrupted = option.downloadState == "paused" ||
+        option.downloadState == "failed"
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             option.downloaded -> Surface(
@@ -1409,6 +1418,35 @@ private fun MediaAction(
                         modifier = Modifier.size(14.dp),
                     )
                 }
+            }
+            interrupted -> OutlinedButton(
+                onClick = resumeDownload,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                shape = RoundedCornerShape(9.dp),
+                border = null,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.accentBackground,
+                    contentColor = palette.brightAccent,
+                ),
+                contentPadding = MediaActionContentPadding,
+            ) {
+                val progress = option.progress
+                if (progress != null && progress > 0) {
+                    CircularProgressIndicator(
+                        progress = { progress.toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.brightAccent,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
+                MediaActionLabel(option.title)
+                Spacer(Modifier.width(2.dp))
+                Icon(
+                    Icons.Default.Refresh,
+                    contentDescription = if (option.downloadState == "failed") "Retry" else "Resume",
+                    modifier = Modifier.size(14.dp),
+                )
             }
             else -> Button(
                 onClick = download,

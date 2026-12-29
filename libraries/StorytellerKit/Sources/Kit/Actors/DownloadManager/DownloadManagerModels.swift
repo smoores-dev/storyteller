@@ -73,6 +73,17 @@ public struct DownloadRecord: Codable, Sendable, Identifiable, Equatable {
                 return true
         }
     }
+
+    public static let maxAutoRetries = 3
+
+    /// Whether the retry loop will eventually restart this record without user action.
+    public var willAutoRetry: Bool {
+        guard !isActive && isIncomplete else { return false }
+        if case .failed = state {
+            return retryCount < Self.maxAutoRetries
+        }
+        return true
+    }
 }
 
 extension StorytellerBookFormat: Codable {}

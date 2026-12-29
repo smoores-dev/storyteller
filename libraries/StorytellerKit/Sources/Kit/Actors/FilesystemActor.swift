@@ -1326,11 +1326,22 @@ public actor FilesystemActor {
 
     public func deleteResumeData(for downloadId: String) throws {
         let dir = getResumeDataDirectory()
-        let url = dir.appendingPathComponent("\(downloadId).resumedata", isDirectory: false)
         let fm = FileManager.default
-        if fm.fileExists(atPath: url.path) {
-            try fm.removeItem(at: url)
+        for name in ["\(downloadId).resumedata", "\(downloadId).partial"] {
+            let url = dir.appendingPathComponent(name, isDirectory: false)
+            if fm.fileExists(atPath: url.path) {
+                try fm.removeItem(at: url)
+            }
         }
+    }
+
+    /// Where a Range-resumable download keeps its bytes on platforms without
+    /// Apple's resume data. It lives beside the resume data, outside the cache
+    /// directory, so temp-file cleanup never removes it.
+    public func partialDownloadURL(for downloadId: String) throws -> URL {
+        let dir = getResumeDataDirectory()
+        try ensureDirectoryExists(at: dir)
+        return dir.appendingPathComponent("\(downloadId).partial", isDirectory: false)
     }
 
     /// Rebases a persisted folder-source path that belongs to this app's own container

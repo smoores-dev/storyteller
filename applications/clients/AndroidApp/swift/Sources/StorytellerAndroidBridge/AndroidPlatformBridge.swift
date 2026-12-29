@@ -4,6 +4,10 @@ import StorytellerKit
 import SwiftJava
 import Synchronization
 
+#if canImport(Android)
+    import Android
+#endif
+
 @JavaClass("dev.smoores.storyteller.platform.AndroidSecureStore")
 open class JavaAndroidSecureStore: JavaObject {}
 
@@ -143,6 +147,7 @@ enum AndroidPlatformBootstrap {
                 return
             }
 
+            configureEnvironment(filesDirectory: directory)
             StorytellerPlatform.bootstrap(
                 audioPlayerFactory: AndroidAudioPlayerFactory(),
                 nowPlaying: AndroidNowPlayingPresenter.shared,
@@ -158,6 +163,22 @@ enum AndroidPlatformBootstrap {
 
     static var isBootstrapped: Bool {
         bootstrappedDirectory.withLock { $0 != nil }
+    }
+
+    // StorytellerApplication sets these with Os.setenv, but on an x86_64
+    // emulator the arm64 Swift code runs under berberis translation with its
+    // own libc environment, which Os.setenv never reaches. Without TMPDIR,
+    // Foundation falls back to /data/local/tmp and downloadTask traps.
+    private static func configureEnvironment(filesDirectory: URL) {
+        // Android places cacheDir beside filesDir in the app's data directory.
+        let cacheDirectory = filesDirectory.deletingLastPathComponent()
+            .appendingPathComponent("cache", isDirectory: true)
+        setenv("TMPDIR", cacheDirectory.path, 1)
+        setenv(
+            "URLSessionCertificateAuthorityInfoFile",
+            filesDirectory.appendingPathComponent("android-system-cacerts.pem").path,
+            1,
+        )
     }
 }
 
