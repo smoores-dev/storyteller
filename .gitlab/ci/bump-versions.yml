@@ -1,10 +1,97 @@
+# Create schedules in GitLab under Build > Pipeline schedules, targeting main
+# and setting RELEASE_SCHEDULE to nightly or stable:
+#   nightly:   0 0 * * *
+#   stable:    0 0 1,15 * * (twice-monthly approximation)
+.scheduled-release-base:
+  extends: .yarn_cache
+  stage: prerelease
+  image: node:26.15.1
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - apt update && apt install -y --no-install-recommends git-lfs
+    - git remote set-url origin
+      https://ci-push-tag-token:${CI_PUSH_TAG_TOKEN}@gitlab.com/storyteller-platform/storyteller.git
+    - npm i -g corepack
+    - yarn install --mode=skip-build
+
+nightly-release:
+  extends: .scheduled-release-base
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RELEASE_SCHEDULE == "nightly"'
+  script:
+    - yarn node ./scripts/scheduledReleases.mts nightly
+
+stable-release:
+  extends: .scheduled-release-base
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RELEASE_SCHEDULE == "stable"'
+  script:
+    - yarn node ./scripts/scheduledReleases.mts stable
+
+prepare-release:
+  extends: .scheduled-release-base
+  stage: prepare
+  rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
+  script:
+    - yarn node ./scripts/scheduledReleases.mts prepare
+  artifacts:
+    paths:
+      - release.env
+
+finalize-release:
+  extends: .scheduled-release-base
+  stage: release
+  rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-stable-[0-9a-f]+-[0-9]+$/"
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
+    - job: build-base-cpu
+      optional: true
+    - job: build-base-gpu
+      optional: true
+    - job: publish-web-amd64
+      optional: true
+    - job: publish-web-arm64
+      optional: true
+    - job: publish-web-gpu
+      optional: true
+    - job: publish-web-multiarch
+      optional: true
+    - job: publish-estie-amd64
+      optional: true
+    - job: publish-estie-arm64
+      optional: true
+    - job: publish-estie-gpu
+      optional: true
+    - job: publish-estie-multiarch
+      optional: true
+  script:
+    - |
+      set -eu
+      . ./release.env
+      if [ "$HAS_PACKAGES" = "true" ]; then
+        git push origin HEAD:main
+        yarn node ./scripts/bumpVersions.mts
+      else
+        echo "No package releases to finalize."
+      fi
+
 bump-versions:
   extends: .yarn_cache
   stage: prerelease
   image: node:26.15.1
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"
   script:
+    - |
+      if git log -1 --format=%B | grep -q '^Scheduled-Release: true$'; then
+        echo "Skipping tag creation; the umbrella release finalizer will create tags."
+        exit 0
+      fi
     - apt update && apt install -y --no-install-recommends git-lfs
     - git remote set-url origin
       https://ci-push-tag-token:${CI_PUSH_TAG_TOKEN}@gitlab.com/storyteller-platform/storyteller.git

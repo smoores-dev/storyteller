@@ -1,11 +1,12 @@
 # BASE_TAG should match the GPU variant: main (cpu), cuda-11, cuda-12, cuda-13, vulkan
 ARG BASE_TAG=main
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
 # WHISPER_VARIANT selects the default speech device (e.g., linux-x64-cuda-12.9.0)
 # declared at top level so it's available in all stages
 ARG WHISPER_VARIANT=""
 # TARGETARCH is declared globally so it can be used in a FROM line
 ARG TARGETARCH
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS builder
+FROM ${BASE_IMAGE} AS builder
 
 WORKDIR /app
 
@@ -69,12 +70,14 @@ RUN yarn workspaces foreach -Rpt --from @storyteller/web run build
 # The whisper variant defaults per architecture, and ENV cannot branch, so the
 # runner picks an arch-specific base that carries the right default.
 ARG BASE_TAG=main
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS runner-base-amd64
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
+FROM ${BASE_IMAGE} AS runner-base-amd64
 ARG WHISPER_VARIANT
 ENV STORYTELLER_WHISPER_VARIANT=${WHISPER_VARIANT:-linux-x64-cpu}
 
 ARG BASE_TAG=main
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS runner-base-arm64
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
+FROM ${BASE_IMAGE} AS runner-base-arm64
 ARG WHISPER_VARIANT
 ENV STORYTELLER_WHISPER_VARIANT=${WHISPER_VARIANT:-linux-arm64-cpu}
 

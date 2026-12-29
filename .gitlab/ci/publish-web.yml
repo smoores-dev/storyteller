@@ -1,16 +1,28 @@
 # Web image publish jobs
-# Triggered on web-* tags (e.g., web-v2.3.0, web-v2.3.0-experimental.1)
+# Triggered on web-* tags (e.g., web-v2.3.0, web-v2.3.0-experimental.1,
+# web-v3.1.0-nightly.1)
 
 .publish-web-base:
   image: docker:29.6.2
+  variables:
+    RELEASE_PACKAGE: web
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
+    - job: build-base-cpu
+      optional: true
+    - job: build-base-gpu
+      optional: true
   services:
     - name: docker:29.6.2-dind
       alias: docker
   stage: publish
   rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
     - if:
         '$CI_COMMIT_TAG =~
-        /^web-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?|\d+)?$/'
+        /^web-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview|nightly)(?:\.\d+)?|\d+)?$/'
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker context create gitlab-ci
@@ -22,11 +34,12 @@ publish-web-amd64:
   extends: .publish-web-base
   tags: [saas-linux-large-amd64]
   script:
+    - . ./scripts/release-image-env.sh
     # TODO: remove --provenance=false --sbom=false once
     # https://gitlab.com/gitlab-org/container-registry/-/work_items/2375
     - docker buildx build --provenance=false --sbom=false --build-arg
-      CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=main --push -f
-      Dockerfile --cache-from
+      CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=main --build-arg
+      BASE_IMAGE=$BASE_IMAGE --push -f Dockerfile --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-amd64:latest --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-amd64:latest,mode=max --tag
       $CI_REGISTRY_IMAGE/amd64:$CI_COMMIT_SHORT_SHA .
@@ -35,9 +48,10 @@ publish-web-arm64:
   extends: .publish-web-base
   tags: [saas-linux-large-arm64]
   script:
+    - . ./scripts/release-image-env.sh
     - docker buildx build --provenance=false --sbom=false --build-arg
-      CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=main --push -f
-      Dockerfile --cache-from
+      CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=main --build-arg
+      BASE_IMAGE=$BASE_IMAGE --push -f Dockerfile --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-arm64:latest --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-arm64:latest,mode=max --tag
       $CI_REGISTRY_IMAGE/arm64:$CI_COMMIT_SHORT_SHA .
@@ -60,9 +74,11 @@ publish-web-gpu:
       - VARIANT: vulkan
         BASE_TAG: vulkan
   script:
+    - . ./scripts/release-image-env.sh
     - docker buildx build --provenance=false --sbom=false --build-arg
       CI_COMMIT_TAG=$CI_COMMIT_TAG --build-arg BASE_TAG=$BASE_TAG --build-arg
-      WHISPER_VARIANT=linux-x64-$VARIANT --push -f Dockerfile --cache-from
+      BASE_IMAGE=$BASE_IMAGE --build-arg WHISPER_VARIANT=linux-x64-$VARIANT
+      --push -f Dockerfile --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-amd64-$VARIANT:latest
       --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/cache-amd64-$VARIANT:latest,mode=max
@@ -71,20 +87,38 @@ publish-web-gpu:
 # Create multi-arch manifests and version tags
 publish-web-multiarch:
   image: docker:29.6.2
+  variables:
+    RELEASE_PACKAGE: web
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
+    - job: build-base-cpu
+      optional: true
+    - job: build-base-gpu
+      optional: true
+    - job: publish-web-amd64
+      optional: true
+    - job: publish-web-arm64
+      optional: true
+    - job: publish-web-gpu
+      optional: true
   services:
     - name: docker:29.6.2-dind
       alias: docker
   stage: post-publish
   rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
     - if:
         '$CI_COMMIT_TAG =~
-        /^web-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?|\d+)?$/'
+        /^web-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview|nightly)(?:\.\d+)?|\d+)?$/'
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
+    - . ./scripts/release-image-env.sh
     # determine if this is a stable release
     - |
-      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview)'; then
+      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)'; then
         IS_STABLE=true
       else
         IS_STABLE=false
@@ -92,8 +126,8 @@ publish-web-multiarch:
       fi
     # determine prerelease base tag (e.g., 2.3.0-experimental for 2.3.0-experimental.4)
     - |
-      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview)\.\d+$'; then
-        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.\d+$//')
+      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)\.[0-9]+$'; then
+        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.[0-9]+$//')
         echo "Prerelease base tag: $PRERELEASE_BASE"
       else
         PRERELEASE_BASE=""
@@ -103,7 +137,11 @@ publish-web-multiarch:
     - |
       TAGS="--tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA --tag $CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
       if [ "$IS_STABLE" = "true" ]; then
-        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:latest --tag $CI_REGISTRY_IMAGE:web-v2"
+        WEB_MAJOR=$(printf '%s\n' "$CI_COMMIT_TAG" | sed -E 's/^web-v?([0-9]+).*/\1/')
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:latest --tag $CI_REGISTRY_IMAGE:web-v$WEB_MAJOR"
+      fi
+      if echo "$CI_COMMIT_TAG" | grep -qE '\-nightly\.[0-9]+$'; then
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:nightly"
       fi
       if [ -n "$PRERELEASE_BASE" ]; then
         TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:$PRERELEASE_BASE"
@@ -125,6 +163,9 @@ publish-web-multiarch:
           if [ -n "$MAJOR_ALIAS" ]; then
             TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:latest-$MAJOR_ALIAS"
           fi
+        fi
+        if echo "$CI_COMMIT_TAG" | grep -qE '\-nightly\.[0-9]+$'; then
+          TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:nightly-$VARIANT"
         fi
         if [ -n "$PRERELEASE_BASE" ]; then
           TAGS="$TAGS --tag $CI_REGISTRY_IMAGE:$PRERELEASE_BASE-$VARIANT"

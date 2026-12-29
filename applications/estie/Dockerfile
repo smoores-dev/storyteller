@@ -2,11 +2,12 @@
 # cuda-13, vulkan.
 # WHISPER_VARIANT selects the default speech device.
 ARG BASE_TAG=main
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
 ARG WHISPER_VARIANT=""
 # TARGETARCH is declared globally so it can be used in a FROM line.
 ARG TARGETARCH
 
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS builder
+FROM ${BASE_IMAGE} AS builder
 
 WORKDIR /app
 
@@ -69,12 +70,14 @@ RUN if [ "$ESTIE_CUDA" != "true" ]; then unset ESTIE_CUDA; fi && \
     yarn workspace estie compile
 
 ARG BASE_TAG=main
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS runner-base-amd64
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
+FROM ${BASE_IMAGE} AS runner-base-amd64
 ARG WHISPER_VARIANT
 ENV STORYTELLER_WHISPER_VARIANT=${WHISPER_VARIANT:-linux-x64-cpu}
 
 ARG BASE_TAG=main
-FROM registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG} AS runner-base-arm64
+ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
+FROM ${BASE_IMAGE} AS runner-base-arm64
 ARG WHISPER_VARIANT
 ENV STORYTELLER_WHISPER_VARIANT=${WHISPER_VARIANT:-linux-arm64-cpu}
 

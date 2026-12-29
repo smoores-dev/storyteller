@@ -2,14 +2,25 @@
 # workspace libraries are in different directories.
 .publish-estie-base:
   image: docker:29.6.2
+  variables:
+    RELEASE_PACKAGE: estie
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
+    - job: build-base-cpu
+      optional: true
+    - job: build-base-gpu
+      optional: true
   services:
     - name: docker:29.6.2-dind
       alias: docker
   stage: publish
   rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
     - if:
         '$CI_COMMIT_TAG =~
-        /^estie-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+        /^estie-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview|nightly)(?:\.\d+)?)?$/'
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker context create gitlab-ci
@@ -20,10 +31,12 @@ publish-estie-amd64:
   extends: .publish-estie-base
   tags: [saas-linux-large-amd64]
   script:
+    - . ./scripts/release-image-env.sh
     - docker buildx build --provenance=false --sbom=false --build-arg
-      BASE_TAG=main --build-arg WHISPER_VARIANT=linux-x64-cpu --push -f
-      applications/estie/Dockerfile --cache-from
-      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64:latest --cache-to
+      BASE_TAG=main --build-arg BASE_IMAGE=$BASE_IMAGE --build-arg
+      WHISPER_VARIANT=linux-x64-cpu --push -f applications/estie/Dockerfile
+      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64:latest
+      --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64:latest,mode=max
       --tag $CI_REGISTRY_IMAGE/estie/amd64:$CI_COMMIT_SHORT_SHA .
 
@@ -31,10 +44,12 @@ publish-estie-arm64:
   extends: .publish-estie-base
   tags: [saas-linux-large-arm64]
   script:
+    - . ./scripts/release-image-env.sh
     - docker buildx build --provenance=false --sbom=false --build-arg
-      BASE_TAG=main --build-arg WHISPER_VARIANT=linux-arm64-cpu --push -f
-      applications/estie/Dockerfile --cache-from
-      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-arm64:latest --cache-to
+      BASE_TAG=main --build-arg BASE_IMAGE=$BASE_IMAGE --build-arg
+      WHISPER_VARIANT=linux-arm64-cpu --push -f applications/estie/Dockerfile
+      --cache-from type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-arm64:latest
+      --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-arm64:latest,mode=max
       --tag $CI_REGISTRY_IMAGE/estie/arm64:$CI_COMMIT_SHORT_SHA .
 
@@ -58,10 +73,11 @@ publish-estie-gpu:
         BASE_TAG: vulkan
         ESTIE_CUDA: "false"
   script:
+    - . ./scripts/release-image-env.sh
     - docker buildx build --provenance=false --sbom=false --build-arg
-      BASE_TAG=$BASE_TAG --build-arg WHISPER_VARIANT=linux-x64-$VARIANT
-      --build-arg ESTIE_CUDA=$ESTIE_CUDA --push -f applications/estie/Dockerfile
-      --cache-from
+      BASE_TAG=$BASE_TAG --build-arg BASE_IMAGE=$BASE_IMAGE --build-arg
+      WHISPER_VARIANT=linux-x64-$VARIANT --build-arg ESTIE_CUDA=$ESTIE_CUDA
+      --push -f applications/estie/Dockerfile --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$VARIANT:latest
       --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$VARIANT:latest,mode=max
@@ -70,30 +86,51 @@ publish-estie-gpu:
 # Create the CPU multi-arch manifest and the per-backend tags.
 publish-estie-multiarch:
   image: docker:29.6.2
+  variables:
+    RELEASE_PACKAGE: estie
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
+    - job: build-base-cpu
+      optional: true
+    - job: build-base-gpu
+      optional: true
+    - job: publish-estie-amd64
+      optional: true
+    - job: publish-estie-arm64
+      optional: true
+    - job: publish-estie-gpu
+      optional: true
   stage: post-publish
   rules:
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
     - if:
         '$CI_COMMIT_TAG =~
-        /^estie-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+        /^estie-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview|nightly)(?:\.\d+)?)?$/'
   before_script:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
   script:
+    - . ./scripts/release-image-env.sh
     - |
       ESTIE_IMAGE="$CI_REGISTRY_IMAGE/estie"
       IS_STABLE=true
-      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview)'; then
+      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)'; then
         IS_STABLE=true
       else
         IS_STABLE=false
       fi
       PRERELEASE_BASE=""
-      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview)\.\d+$'; then
-        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.\d+$//')
+      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)\.[0-9]+$'; then
+        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.[0-9]+$//')
       fi
       TAGS="--tag $ESTIE_IMAGE:$CI_COMMIT_SHORT_SHA --tag $ESTIE_IMAGE:$CI_COMMIT_TAG"
       if [ "$IS_STABLE" = "true" ]; then
         ESTIE_MAJOR=$(printf '%s\n' "$CI_COMMIT_TAG" | sed -E 's/^estie-v?([0-9]+).*/\1/')
         TAGS="$TAGS --tag $ESTIE_IMAGE:latest --tag $ESTIE_IMAGE:estie-v$ESTIE_MAJOR"
+      fi
+      if echo "$CI_COMMIT_TAG" | grep -qE '\-nightly\.[0-9]+$'; then
+        TAGS="$TAGS --tag $ESTIE_IMAGE:nightly"
       fi
       if [ -n "$PRERELEASE_BASE" ]; then
         TAGS="$TAGS --tag $ESTIE_IMAGE:$PRERELEASE_BASE"
@@ -104,14 +141,14 @@ publish-estie-multiarch:
     - |
       ESTIE_IMAGE="$CI_REGISTRY_IMAGE/estie"
       IS_STABLE=true
-      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview)'; then
+      if echo "$CI_COMMIT_TAG" | grep -qvE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)'; then
         IS_STABLE=true
       else
         IS_STABLE=false
       fi
       PRERELEASE_BASE=""
-      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview)\.\d+$'; then
-        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.\d+$//')
+      if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)\.[0-9]+$'; then
+        PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.[0-9]+$//')
       fi
       for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:"; do
         VARIANT="${entry%%:*}"
@@ -122,6 +159,9 @@ publish-estie-multiarch:
           if [ -n "$MAJOR_ALIAS" ]; then
             TAGS="$TAGS --tag $ESTIE_IMAGE:latest-$MAJOR_ALIAS"
           fi
+        fi
+        if echo "$CI_COMMIT_TAG" | grep -qE '\-nightly\.[0-9]+$'; then
+          TAGS="$TAGS --tag $ESTIE_IMAGE:nightly-$VARIANT"
         fi
         if [ -n "$PRERELEASE_BASE" ]; then
           TAGS="$TAGS --tag $ESTIE_IMAGE:$PRERELEASE_BASE-$VARIANT"

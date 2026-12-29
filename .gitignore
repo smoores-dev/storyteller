@@ -45,6 +45,7 @@ devenv.local.yaml
 /.mitos/
 
 logs/
+/release.env
 !applications/web/src/app/api/v2/logs/
 /.build/
 /.swiftpm/

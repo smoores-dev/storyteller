@@ -1,5 +1,6 @@
 stages: # List of stages for jobs, and their order of execution
   - check
+  - prepare
   - build-base
   - publish
   - post-publish

@@ -28,11 +28,42 @@ for (const workspace of project.workspaces) {
   if (hasBeenUpgraded) upgradedWorkspaces.push(workspace)
 }
 
+const scheduledRelease = execSync("git log -1 --format=%B", {
+  encoding: "utf-8",
+}).includes("Scheduled-Release: true")
+
+const head = execSync("git rev-parse HEAD", { encoding: "utf-8" }).trim()
+
 for (const workspace of upgradedWorkspaces) {
   const version = workspace.manifest.version!
   const shortName = workspace.manifest.name!.name
 
   const tagName = `${shortName}-v${version}`
-  execSync(`git tag ${tagName}`)
+  const existingTag = execSync(`git tag -l ${tagName}`, {
+    encoding: "utf-8",
+  }).trim()
+  if (existingTag) {
+    const existingSha = execSync(`git rev-list -n 1 ${tagName}`, {
+      encoding: "utf-8",
+    }).trim()
+    if (existingSha !== head) {
+      throw new Error(`Refusing to overwrite ${tagName} at a different commit`)
+    }
+    if (scheduledRelease) {
+      const message = execSync(`git tag -l --format='%(contents)' ${tagName}`, {
+        encoding: "utf-8",
+      }).trim()
+      if (message !== "scheduled-release") {
+        throw new Error(
+          `Refusing to overwrite ${tagName} with different metadata`,
+        )
+      }
+    }
+    execSync(`git push origin tag ${tagName}`)
+    continue
+  }
+
+  const annotation = scheduledRelease ? "-a -m scheduled-release " : ""
+  execSync(`git tag ${annotation}${tagName}`)
   execSync(`git push origin tag ${tagName}`)
 }

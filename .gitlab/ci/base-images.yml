@@ -1,6 +1,11 @@
 .base-image-build:
-  needs: []
+  needs:
+    - job: prepare-release
+      artifacts: true
+      optional: true
   image: docker:24.0.5
+  variables:
+    RELEASE_PACKAGE: base
   services:
     - name: docker:24.0.5-dind
       alias: docker
@@ -15,7 +20,12 @@ build-base-cpu:
   extends: .base-image-build
   tags: [saas-linux-large-amd64]
   rules:
-    - when: manual
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
+    - if: "$CI_COMMIT_TAG =~ /^base-(nightly-)?[0-9a-f]+$/"
+    - if: "$CI_COMMIT_TAG == null"
+      when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
@@ -30,26 +40,46 @@ build-base-cpu:
         - scripts/install-cuda.sh
         - .gitlab/ci/base-images.yml
   script:
+    - . ./scripts/release-image-env.sh
     - |
+      VERSION_TAG=""
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         TAG="mr-$CI_MERGE_REQUEST_IID"
+      elif echo "${CI_COMMIT_TAG:-}" | grep -qE '^base-nightly-[0-9a-f]+$'; then
+        TAG="nightly"
+        VERSION_TAG="$CI_COMMIT_TAG"
+      elif echo "${CI_COMMIT_TAG:-}" | grep -qE '^base-[0-9a-f]+$'; then
+        TAG="main"
+        VERSION_TAG="$CI_COMMIT_TAG"
       else
         TAG="main"
+      fi
+      TAGS="--tag $CI_REGISTRY_IMAGE/storyteller-base:$TAG"
+      if [ -n "$VERSION_TAG" ]; then
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:$VERSION_TAG"
+      fi
+      TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:cpu-$CI_COMMIT_SHORT_SHA"
+      if [ -f release.env ] && [ "$RELEASE_MODE" = "stable" ]; then
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:nightly --tag $CI_REGISTRY_IMAGE/storyteller-base:base-nightly-$CI_COMMIT_SHORT_SHA"
       fi
     - docker run --rm --privileged tonistiigi/binfmt --install arm64
     - docker buildx build --platform linux/amd64,linux/arm64 --push --build-arg
       GPU_VARIANT=cpu -f Dockerfile.base --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/storyteller-base/cache:cpu --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/storyteller-base/cache:cpu,mode=max
-      --tag $CI_REGISTRY_IMAGE/storyteller-base:$TAG --tag
-      $CI_REGISTRY_IMAGE/storyteller-base:cpu-$CI_COMMIT_SHORT_SHA .
+      $TAGS .
 
 # GPU base images (amd64 only)
 build-base-gpu:
   extends: .base-image-build
   tags: [saas-linux-large-amd64]
   rules:
-    - when: manual
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: "$CI_COMMIT_TAG =~ /^release-(nightly|stable)-[0-9a-f]+-[0-9]+$/"
+    - if: "$CI_COMMIT_TAG =~ /^base-(nightly-)?[0-9a-f]+$/"
+    - if: "$CI_COMMIT_TAG == null"
+      when: manual
       allow_failure: true
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
@@ -71,16 +101,31 @@ build-base-gpu:
           - cuda-13.1
           - vulkan
   script:
+    - . ./scripts/release-image-env.sh
     - |
+      VERSION_TAG=""
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         TAG="${GPU_VARIANT}-mr-$CI_MERGE_REQUEST_IID"
+      elif echo "${CI_COMMIT_TAG:-}" | grep -qE '^base-nightly-[0-9a-f]+$'; then
+        TAG="nightly-$GPU_VARIANT"
+        VERSION_TAG="$CI_COMMIT_TAG-$GPU_VARIANT"
+      elif echo "${CI_COMMIT_TAG:-}" | grep -qE '^base-[0-9a-f]+$'; then
+        TAG="$GPU_VARIANT"
+        VERSION_TAG="$CI_COMMIT_TAG-$GPU_VARIANT"
       else
-        TAG="${GPU_VARIANT}"
+        TAG="$GPU_VARIANT"
+      fi
+      TAGS="--tag $CI_REGISTRY_IMAGE/storyteller-base:$TAG"
+      if [ -n "$VERSION_TAG" ]; then
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:$VERSION_TAG"
+      fi
+      TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:$GPU_VARIANT-$CI_COMMIT_SHORT_SHA"
+      if [ -f release.env ] && [ "$RELEASE_MODE" = "stable" ]; then
+        TAGS="$TAGS --tag $CI_REGISTRY_IMAGE/storyteller-base:nightly-$GPU_VARIANT --tag $CI_REGISTRY_IMAGE/storyteller-base:base-nightly-$CI_COMMIT_SHORT_SHA-$GPU_VARIANT"
       fi
     - docker buildx build --platform linux/amd64 --push --build-arg
       GPU_VARIANT=$GPU_VARIANT -f Dockerfile.base --cache-from
       type=registry,ref=$CI_REGISTRY_IMAGE/storyteller-base/cache:$GPU_VARIANT
       --cache-to
       type=registry,ref=$CI_REGISTRY_IMAGE/storyteller-base/cache:$GPU_VARIANT,mode=max
-      --tag $CI_REGISTRY_IMAGE/storyteller-base:$TAG --tag
-      $CI_REGISTRY_IMAGE/storyteller-base:$GPU_VARIANT-$CI_COMMIT_SHORT_SHA .
+      $TAGS .
