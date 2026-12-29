@@ -101,13 +101,11 @@ private struct ContinuousComicView: View {
                     .scrollTargetLayout()
                 }
                 .scrollPosition(id: $scrollPage, anchor: .top)
-                .task(
-                    id: LoadingWindow(
-                        page: scrollPage ?? selectedPageIndex,
-                        size: geometry.size,
-                        scale: displayScale,
-                    )
-                ) {
+                .task(id: LoadingWindow(
+                    page: scrollPage ?? selectedPageIndex,
+                    size: geometry.size,
+                    scale: displayScale,
+                )) {
                     await loadNearbyPages(
                         around: scrollPage ?? selectedPageIndex,
                         size: geometry.size,
@@ -230,8 +228,7 @@ private final class ContinuousComicPage {
                     let source = CGImageSourceCreateWithURL(url as CFURL, nil)
                 else { return nil as CGImage? }
                 return CGImageSourceCreateThumbnailAtIndex(
-                    source,
-                    0,
+                    source, 0,
                     [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
                         kCGImageSourceCreateThumbnailWithTransform: true,

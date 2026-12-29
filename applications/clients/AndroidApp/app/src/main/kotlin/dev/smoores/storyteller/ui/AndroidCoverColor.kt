@@ -25,16 +25,13 @@ private const val SAMPLE_SIZE = 128
 // Process-wide colorfulness config, mirrored from the shared settings so palette
 // derivation sites do not have to thread it through every composable.
 internal object CoverColorSettings {
-    @Volatile
-    var colorMode: String = "full"
+    @Volatile var colorMode: String = "full"
         private set
 
-    @Volatile
-    var colorIntensity: Double = 0.65
+    @Volatile var colorIntensity: Double = 0.65
         private set
 
-    @Volatile
-    var doubleCoverAlignment: String = "auto"
+    @Volatile var doubleCoverAlignment: String = "auto"
         private set
 
     fun update(settings: AppSettings) {
@@ -43,8 +40,7 @@ internal object CoverColorSettings {
         doubleCoverAlignment = settings.doubleCoverAlignment
     }
 
-    val key: String
-        get() = "$colorMode-$colorIntensity"
+    val key: String get() = "$colorMode-$colorIntensity"
 }
 
 internal data class CoverBackgroundPalette(
@@ -66,8 +62,7 @@ internal data class CoverBackgroundPalette(
     val readerHighlight: Color,
     val isFinal: Boolean = true,
 ) {
-    val accentTrack: Color
-        get() = ratingAccent.copy(alpha = 0.3f)
+    val accentTrack: Color get() = ratingAccent.copy(alpha = 0.3f)
 
     val playerGradient: Brush
         get() = Brush.verticalGradient(listOf(gradientTop, gradientBottom))
@@ -81,23 +76,21 @@ internal fun rememberCoverBackgroundPalette(
     audio: Boolean = false,
 ): CoverBackgroundPalette {
     val settingsKey = CoverColorSettings.key
-    var palette by
-        remember(bitmap, darkTheme, settingsKey, book?.id) {
-            mutableStateOf(coverBackgroundPalette(bitmap, darkTheme, book, audio))
-        }
+    var palette by remember(bitmap, darkTheme, settingsKey, book?.id) {
+        mutableStateOf(coverBackgroundPalette(bitmap, darkTheme, book, audio))
+    }
     LaunchedEffect(bitmap, darkTheme, settingsKey, book?.id) {
         if (bitmap == null || book == null || palette.isFinal) return@LaunchedEffect
         repeat(100) {
             delay(3_000)
-            val refreshed =
-                try {
-                    withContext(Dispatchers.Default) {
-                        coverBackgroundPalette(bitmap, darkTheme, book, audio)
-                    }
-                } catch (error: Exception) {
-                    Log.w("CoverColors", "cover palette refresh failed", error)
-                    return@LaunchedEffect
+            val refreshed = try {
+                withContext(Dispatchers.Default) {
+                    coverBackgroundPalette(bitmap, darkTheme, book, audio)
                 }
+            } catch (error: Exception) {
+                Log.w("CoverColors", "cover palette refresh failed", error)
+                return@LaunchedEffect
+            }
             if (refreshed.isFinal) {
                 palette = refreshed
                 return@LaunchedEffect
@@ -113,7 +106,8 @@ internal fun rememberCoverBackgroundColor(
     darkTheme: Boolean,
     book: Book? = null,
     audio: Boolean = false,
-): Color = rememberCoverBackgroundPalette(bitmap, darkTheme, book, audio).surface
+): Color =
+    rememberCoverBackgroundPalette(bitmap, darkTheme, book, audio).surface
 
 internal fun coverBackgroundColor(bitmap: Bitmap?, darkTheme: Boolean): Color {
     return Color(
@@ -122,7 +116,7 @@ internal fun coverBackgroundColor(bitmap: Bitmap?, darkTheme: Boolean): Color {
             darkTheme,
             CoverColorSettings.colorMode,
             CoverColorSettings.colorIntensity,
-        )
+        ),
     )
 }
 
@@ -131,37 +125,18 @@ internal fun coverBackgroundPalette(
     darkTheme: Boolean,
     book: Book? = null,
     audio: Boolean = false,
-): CoverBackgroundPalette =
-    paletteFromPixels(
-        sampledRgbaBase64(bitmap),
-        darkTheme,
-        CoverColorSettings.colorMode,
-        CoverColorSettings.colorIntensity,
-        book,
-        audio,
-    )
+): CoverBackgroundPalette = paletteFromPixels(
+    sampledRgbaBase64(bitmap), darkTheme, CoverColorSettings.colorMode, CoverColorSettings.colorIntensity, book, audio,
+)
 
-internal fun previewCoverPalette(
-    cover: Color,
-    dark: Boolean,
-    mode: String,
-    intensity: Double,
-): CoverBackgroundPalette {
-    val pixel =
-        byteArrayOf(
-            (cover.red * 255).toInt().toByte(),
-            (cover.green * 255).toInt().toByte(),
-            (cover.blue * 255).toInt().toByte(),
-            -1,
-        )
-    return paletteFromPixels(
-        Base64.encodeToString(pixel, Base64.NO_WRAP),
-        dark,
-        mode,
-        intensity,
-        null,
-        false,
+internal fun previewCoverPalette(cover: Color, dark: Boolean, mode: String, intensity: Double): CoverBackgroundPalette {
+    val pixel = byteArrayOf(
+        (cover.red * 255).toInt().toByte(),
+        (cover.green * 255).toInt().toByte(),
+        (cover.blue * 255).toInt().toByte(),
+        -1,
     )
+    return paletteFromPixels(Base64.encodeToString(pixel, Base64.NO_WRAP), dark, mode, intensity, null, false)
 }
 
 private fun paletteFromPixels(
@@ -172,18 +147,17 @@ private fun paletteFromPixels(
     book: Book?,
     audio: Boolean,
 ): CoverBackgroundPalette {
-    val palette =
-        JSONObject(
-            StorytellerAndroidBridge.coverPaletteJSON(
-                rgba,
-                darkTheme,
-                mode,
-                intensity,
-                book?.id?.uuid ?: "",
-                book?.id?.sourceID ?: "",
-                audio,
-            )
-        )
+    val palette = JSONObject(
+        StorytellerAndroidBridge.coverPaletteJSON(
+            rgba,
+            darkTheme,
+            mode,
+            intensity,
+            book?.id?.uuid ?: "",
+            book?.id?.sourceID ?: "",
+            audio,
+        ),
+    )
     return CoverBackgroundPalette(
         surface = palette.color("surface"),
         accent = palette.color("accent"),

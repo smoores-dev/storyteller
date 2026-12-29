@@ -7,9 +7,7 @@ import Testing
 
 @Test(arguments: [0, 6, 10, 11, 100])
 func menuBarSlotsPreserveLengthAndOrder(count: Int) throws {
-    let slots: [PlayerComplication] = (0..<count).map {
-        $0.isMultiple(of: 2) ? .search : .playbackSpeed
-    }
+    let slots: [PlayerComplication] = (0..<count).map { $0.isMultiple(of: 2) ? .search : .playbackSpeed }
     let config = StorytellerGlobalConfig.ReadingBar(menuBarSlots: slots)
     let data = try JSONEncoder().encode(config)
     let saved = try JSONDecoder().decode(StorytellerGlobalConfig.ReadingBar.self, from: data)

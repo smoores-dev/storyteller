@@ -40,7 +40,6 @@ import ReadiumNavigator
 import ReadiumShared
 import Testing
 import UIKit
-
 @testable import Readium
 
 @MainActor
@@ -57,8 +56,8 @@ struct CharOffsetLiteralTests {
             locations: Locator.Locations(
                 fragments: ["p22"],
                 progression: 0.42,
-                otherLocations: ["charOffset": savedCharOffset],
-            ),
+                otherLocations: ["charOffset": savedCharOffset]
+            )
         )
     }
 
@@ -74,13 +73,13 @@ struct CharOffsetLiteralTests {
         }
         #expect(
             asked,
-            "opening a readaloud book never asked the web view about the char offset, saw \(navigator.page.evaluatedScripts)",
+            "opening a readaloud book never asked the web view about the char offset, saw \(navigator.page.evaluatedScripts)"
         )
 
         let calls = navigator.page.evaluatedScripts.filter { $0.contains("isCharOffsetOnPage") }
         #expect(
             calls.allSatisfy { $0.contains("isCharOffsetOnPage(1234)") },
-            "the char offset must be written as a JSON number, saw \(calls)",
+            "the char offset must be written as a JSON number, saw \(calls)"
         )
     }
 
@@ -91,7 +90,7 @@ struct CharOffsetLiteralTests {
         let harness = EPUBViewHarness(
             locator: Locator(
                 href: AnyURL(string: EPUBViewHarness.chapter),
-                locations: Locator.Locations(progression: 0.42),
+                locations: Locator.Locations(progression: 0.42)
             )
         )
         let navigator = try await harness.mount(fragments: fragments)
@@ -102,7 +101,7 @@ struct CharOffsetLiteralTests {
         }
         #expect(
             scalarCalls.allSatisfy { !$0.contains("(null") && !$0.contains(", null)") },
-            "a bare Double must not degrade to null, saw \(scalarCalls)",
+            "a bare Double must not degrade to null, saw \(scalarCalls)"
         )
     }
 }

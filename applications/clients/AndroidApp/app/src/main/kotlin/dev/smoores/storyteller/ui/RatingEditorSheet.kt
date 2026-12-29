@@ -60,6 +60,7 @@ import dev.smoores.storyteller.model.RatingContext
 import dev.smoores.storyteller.model.RatingDimensionInfo
 import dev.smoores.storyteller.model.RatingDraft
 import dev.smoores.storyteller.model.RatingSaveResult
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -67,7 +68,6 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlinx.coroutines.launch
 
 // Kotlin port of Kit's RadarGeometry and the display-side rating helpers. The
 // tri-state save semantics stay in Swift behind the saveBookRating bridge call.
@@ -103,13 +103,13 @@ internal object RatingMath {
         return dimensions.associate { it.id to seed }
     }
 
-    fun axisAngle(index: Int, count: Int): Double = -PI / 2 + index * (2 * PI / count)
+    fun axisAngle(index: Int, count: Int): Double =
+        -PI / 2 + index * (2 * PI / count)
 
-    fun point(center: Offset, radius: Float, angle: Double): Offset =
-        Offset(
-            center.x + radius * cos(angle).toFloat(),
-            center.y + radius * sin(angle).toFloat(),
-        )
+    fun point(center: Offset, radius: Float, angle: Double): Offset = Offset(
+        center.x + radius * cos(angle).toFloat(),
+        center.y + radius * sin(angle).toFloat(),
+    )
 
     fun nearestAxis(location: Offset, center: Offset, count: Int): Int? {
         if (count <= 0) return null
@@ -139,7 +139,8 @@ internal object RatingMath {
         step: Double = 1.0,
     ): Double {
         val angle = axisAngle(axisIndex, count)
-        val projection = (location.x - center.x) * cos(angle) + (location.y - center.y) * sin(angle)
+        val projection = (location.x - center.x) * cos(angle) +
+            (location.y - center.y) * sin(angle)
         val raw = projection / outerRadius * SCORE_MAXIMUM
         val snapped = (raw / step).roundToInt() * step
         return snapped.coerceIn(0.0, SCORE_MAXIMUM)
@@ -167,32 +168,32 @@ internal fun InteractiveRatingStars(
     Row(
         horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            if (onCommit == null) {
-                Modifier
-            } else {
-                Modifier.pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            val committed = starValue(offset.x, size.width.toFloat())
-                            previewValue = committed
-                            onCommit(committed)
-                        }
+        modifier = if (onCommit == null) {
+            Modifier
+        } else {
+            Modifier
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val committed = starValue(offset.x, size.width.toFloat())
+                        previewValue = committed
+                        onCommit(committed)
                     }
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { offset ->
-                                previewValue = starValue(offset.x, size.width.toFloat())
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                previewValue = starValue(change.position.x, size.width.toFloat())
-                            },
-                            onDragEnd = {
-                                previewValue?.let(onCommit)
-                            },
-                        )
-                    }
-            },
+                }
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            previewValue = starValue(offset.x, size.width.toFloat())
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            previewValue = starValue(change.position.x, size.width.toFloat())
+                        },
+                        onDragEnd = {
+                            previewValue?.let(onCommit)
+                        },
+                    )
+                }
+        },
     ) {
         repeat(5) { index ->
             val filled = displayValue >= index + 1
@@ -244,7 +245,8 @@ internal fun RatingRadarChart(
     }
 
     Box(
-        Modifier.size(side)
+        Modifier
+            .size(side)
             .pointerInput(dimensions, onScoreChange != null) {
                 if (onScoreChange != null) {
                     detectDragGestures(
@@ -260,18 +262,17 @@ internal fun RatingRadarChart(
                 if (onScoreChange != null) {
                     detectTapGestures(onTap = ::apply)
                 }
-            }
+            },
     ) {
         androidx.compose.foundation.Canvas(Modifier.size(side)) {
             fun polygon(radius: (Int) -> Float): Path {
                 val path = Path()
                 dimensions.indices.forEach { index ->
-                    val point =
-                        RatingMath.point(
-                            center,
-                            radius(index),
-                            RatingMath.axisAngle(index, dimensions.size),
-                        )
+                    val point = RatingMath.point(
+                        center,
+                        radius(index),
+                        RatingMath.axisAngle(index, dimensions.size),
+                    )
                     if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                 }
                 path.close()
@@ -287,12 +288,11 @@ internal fun RatingRadarChart(
                 )
             }
             dimensions.indices.forEach { index ->
-                val end =
-                    RatingMath.point(
-                        center,
-                        outerRadiusPx,
-                        RatingMath.axisAngle(index, dimensions.size),
-                    )
+                val end = RatingMath.point(
+                    center,
+                    outerRadiusPx,
+                    RatingMath.axisAngle(index, dimensions.size),
+                )
                 drawLine(gridColor, center, end, strokeWidth = 0.6.dp.toPx())
             }
 
@@ -306,32 +306,32 @@ internal fun RatingRadarChart(
             if (onScoreChange != null) {
                 val handleRadius = 7.dp.toPx()
                 dimensions.indices.forEach { index ->
-                    val point =
-                        RatingMath.point(
-                            center,
-                            outerRadiusPx * (score(index) / RatingMath.SCORE_MAXIMUM).toFloat(),
-                            RatingMath.axisAngle(index, dimensions.size),
-                        )
+                    val point = RatingMath.point(
+                        center,
+                        outerRadiusPx * (score(index) / RatingMath.SCORE_MAXIMUM).toFloat(),
+                        RatingMath.axisAngle(index, dimensions.size),
+                    )
                     drawCircle(accent, radius = handleRadius, center = point)
                 }
             }
         }
         dimensions.forEachIndexed { index, dimension ->
-            val point =
-                RatingMath.point(
-                    center,
-                    outerRadiusPx + with(density) { 24.dp.toPx() },
-                    RatingMath.axisAngle(index, dimensions.size),
-                )
+            val point = RatingMath.point(
+                center,
+                outerRadiusPx + with(density) { 24.dp.toPx() },
+                RatingMath.axisAngle(index, dimensions.size),
+            )
             val labelWidth = 84.dp
             val labelHeight = 34.dp
             Column(
-                Modifier.size(labelWidth, labelHeight).offset {
-                    IntOffset(
-                        (point.x - with(density) { labelWidth.toPx() } / 2).roundToInt(),
-                        (point.y - with(density) { labelHeight.toPx() } / 2).roundToInt(),
-                    )
-                },
+                Modifier
+                    .size(labelWidth, labelHeight)
+                    .offset {
+                        IntOffset(
+                            (point.x - with(density) { labelWidth.toPx() } / 2).roundToInt(),
+                            (point.y - with(density) { labelHeight.toPx() } / 2).roundToInt(),
+                        )
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -366,24 +366,21 @@ internal fun RatingEditorSheet(
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val storedReview =
-        remember(context) {
-            context.record?.review?.trim()?.takeIf { it.isNotEmpty() }
-        }
-    val storedDimensions =
-        remember(context) {
-            context.record?.dimensions?.takeIf { it.isNotEmpty() }
-        }
+    val storedReview = remember(context) {
+        context.record?.review?.trim()?.takeIf { it.isNotEmpty() }
+    }
+    val storedDimensions = remember(context) {
+        context.record?.dimensions?.takeIf { it.isNotEmpty() }
+    }
 
     var draftStars by remember(context) { mutableStateOf(context.record?.rating) }
     var starsEdited by remember(context) { mutableStateOf(false) }
     var useAverageChosen by remember(context) { mutableStateOf(false) }
-    var draftScores by
-        remember(context) {
-            mutableStateOf(
-                context.dimensions.associate { it.id to (storedDimensions?.get(it.id) ?: 0.0) }
-            )
-        }
+    var draftScores by remember(context) {
+        mutableStateOf(
+            context.dimensions.associate { it.id to (storedDimensions?.get(it.id) ?: 0.0) },
+        )
+    }
     var hasDimensions by remember(context) { mutableStateOf(storedDimensions != null) }
     var dimensionsEdited by remember(context) { mutableStateOf(false) }
     var draftReview by remember(context) { mutableStateOf(storedReview ?: "") }
@@ -391,22 +388,20 @@ internal fun RatingEditorSheet(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val draftAverage = if (hasDimensions) RatingMath.average(draftScores) else null
-    val displayedStars =
-        when {
-            starsEdited -> draftStars
-            useAverageChosen -> draftAverage
-            else -> context.record?.rating
-        }
-    val showsUseAverage =
-        draftAverage != null && RatingMath.isManualOverride(displayedStars, draftAverage)
+    val displayedStars = when {
+        starsEdited -> draftStars
+        useAverageChosen -> draftAverage
+        else -> context.record?.rating
+    }
+    val showsUseAverage = draftAverage != null &&
+        RatingMath.isManualOverride(displayedStars, draftAverage)
     val reviewChanged = draftReview.trim() != (storedReview ?: "")
     val isDirty = starsEdited || useAverageChosen || dimensionsEdited || reviewChanged
 
     fun finishWith(result: RatingSaveResult) {
         when (result.outcome) {
             "unchanged" -> onDismiss()
-            "saved",
-            "cleared" -> {
+            "saved", "cleared" -> {
                 onSaved(result)
                 onDismiss()
             }
@@ -419,7 +414,8 @@ internal fun RatingEditorSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 18.dp),
@@ -453,9 +449,7 @@ internal fun RatingEditorSheet(
                         onDismissRequest = { menuExpanded = false },
                     ) {
                         DropdownMenuItem(
-                            text = {
-                                Text("Remove Rating", color = MaterialTheme.colorScheme.error)
-                            },
+                            text = { Text("Remove Rating", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Delete,
@@ -468,9 +462,7 @@ internal fun RatingEditorSheet(
                                 menuExpanded = false
                                 scope.launch {
                                     isSaving = true
-                                    val result = runCatching {
-                                        removeRating(book)
-                                    }
+                                    val result = runCatching { removeRating(book) }
                                         .getOrElse {
                                             RatingSaveResult(
                                                 outcome = "failed",
@@ -530,8 +522,9 @@ internal fun RatingEditorSheet(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         color = accent,
-                        modifier =
-                            Modifier.padding(horizontal = 2.dp).let { modifier ->
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .let { modifier ->
                                 modifier.pointerInput(Unit) {
                                     detectTapGestures {
                                         starsEdited = false
@@ -557,7 +550,7 @@ internal fun RatingEditorSheet(
                                 hasDimensions = false
                                 dimensionsEdited = true
                                 useAverageChosen = false
-                            }
+                            },
                         ) {
                             Icon(
                                 Icons.Default.Delete,
@@ -583,15 +576,13 @@ internal fun RatingEditorSheet(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier =
-                        Modifier.pointerInput(Unit) {
-                            detectTapGestures {
-                                draftScores =
-                                    RatingMath.seedScores(context.dimensions, displayedStars)
-                                hasDimensions = true
-                                dimensionsEdited = true
-                            }
-                        },
+                    modifier = Modifier.pointerInput(Unit) {
+                        detectTapGestures {
+                            draftScores = RatingMath.seedScores(context.dimensions, displayedStars)
+                            hasDimensions = true
+                            dimensionsEdited = true
+                        }
+                    },
                 ) {
                     Icon(
                         Icons.Outlined.Pentagon,
@@ -636,18 +627,15 @@ internal fun RatingEditorSheet(
                     onClick = {
                         scope.launch {
                             isSaving = true
-                            val draft =
-                                RatingDraft(
-                                    starsEdited = starsEdited && !useAverageChosen,
-                                    stars = draftStars,
-                                    sendDimensions = dimensionsEdited || useAverageChosen,
-                                    dimensions = if (hasDimensions) draftScores else null,
-                                    reviewChanged = reviewChanged,
-                                    review = draftReview.trim(),
-                                )
-                            val result = runCatching {
-                                saveRating(book, draft)
-                            }
+                            val draft = RatingDraft(
+                                starsEdited = starsEdited && !useAverageChosen,
+                                stars = draftStars,
+                                sendDimensions = dimensionsEdited || useAverageChosen,
+                                dimensions = if (hasDimensions) draftScores else null,
+                                reviewChanged = reviewChanged,
+                                review = draftReview.trim(),
+                            )
+                            val result = runCatching { saveRating(book, draft) }
                                 .getOrElse {
                                     RatingSaveResult(
                                         outcome = "failed",
@@ -659,9 +647,7 @@ internal fun RatingEditorSheet(
                             finishWith(result)
                         }
                     },
-                ) {
-                    Text("Save")
-                }
+                ) { Text("Save") }
             }
             Spacer(Modifier.heightIn(min = 6.dp))
         }

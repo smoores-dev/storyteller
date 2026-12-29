@@ -35,19 +35,23 @@ internal fun sortComparator(field: LibrarySortField): Comparator<Book> {
     val byTitle = compareBy<Book> { it.sortTitle.lowercase() }
     return when (field) {
         LibrarySortField.Title -> byTitle
-        LibrarySortField.Author -> compareBy<Book> { it.sortAuthor.lowercase() }.then(byTitle)
-        LibrarySortField.Narrator -> compareBy<Book> { it.sortNarrator.lowercase() }.then(byTitle)
+        LibrarySortField.Author ->
+            compareBy<Book> { it.sortAuthor.lowercase() }.then(byTitle)
+        LibrarySortField.Narrator ->
+            compareBy<Book> { it.sortNarrator.lowercase() }.then(byTitle)
         LibrarySortField.Series ->
             compareBy<Book>({ it.sortSeriesName.lowercase() }, { it.sortSeriesPosition })
                 .then(byTitle)
-        LibrarySortField.PublicationDate -> compareBy<Book> { it.sortPublicationDate }.then(byTitle)
+        LibrarySortField.PublicationDate ->
+            compareBy<Book> { it.sortPublicationDate }.then(byTitle)
         LibrarySortField.Language ->
             compareBy<Book> { it.language.orEmpty().lowercase() }.then(byTitle)
         LibrarySortField.Pages -> compareBy<Book> { it.pageCount ?: 0 }.then(byTitle)
         LibrarySortField.Duration -> compareBy<Book> { it.durationSeconds }.then(byTitle)
         LibrarySortField.DateAdded -> compareBy<Book> { it.sortAdded }.then(byTitle)
         LibrarySortField.DateRead -> compareBy<Book> { it.sortLastRead }.then(byTitle)
-        LibrarySortField.Status -> compareBy<Book> { it.status.orEmpty().lowercase() }.then(byTitle)
+        LibrarySortField.Status ->
+            compareBy<Book> { it.status.orEmpty().lowercase() }.then(byTitle)
         LibrarySortField.Progress -> compareBy<Book> { it.progress }.then(byTitle)
         LibrarySortField.FileSize -> compareBy<Book> { it.fileSizeBytes }.then(byTitle)
     }
@@ -62,15 +66,14 @@ internal enum class LibraryFormatFilter(val label: String) {
     AudiobookOnly("Audiobook Only"),
     MissingReadaloud("Missing Readaloud");
 
-    fun matches(book: Book): Boolean =
-        when (this) {
-            Readaloud -> book.hasReadaloud
-            Ebook -> book.hasEbook
-            Audiobook -> book.hasAudio || book.hasReadaloud
-            EbookOnly -> book.hasEbook && !book.hasAudio && !book.hasReadaloud
-            AudiobookOnly -> book.hasAudio && !book.hasEbook && !book.hasReadaloud
-            MissingReadaloud -> book.hasEbook && book.hasAudio && !book.hasReadaloud
-        }
+    fun matches(book: Book): Boolean = when (this) {
+        Readaloud -> book.hasReadaloud
+        Ebook -> book.hasEbook
+        Audiobook -> book.hasAudio || book.hasReadaloud
+        EbookOnly -> book.hasEbook && !book.hasAudio && !book.hasReadaloud
+        AudiobookOnly -> book.hasAudio && !book.hasEbook && !book.hasReadaloud
+        MissingReadaloud -> book.hasEbook && book.hasAudio && !book.hasReadaloud
+    }
 }
 
 internal enum class LibraryProgressFilter(val label: String) {
@@ -79,23 +82,21 @@ internal enum class LibraryProgressFilter(val label: String) {
     Finished("Completed"),
 }
 
-internal fun Book.matchesProgress(filter: LibraryProgressFilter?): Boolean =
-    when (filter) {
-        null -> true
-        LibraryProgressFilter.NotStarted -> progress < 0.001
-        LibraryProgressFilter.InProgress -> progress >= 0.001 && progress < 0.999
-        LibraryProgressFilter.Finished -> progress >= 0.999
-    }
+internal fun Book.matchesProgress(filter: LibraryProgressFilter?): Boolean = when (filter) {
+    null -> true
+    LibraryProgressFilter.NotStarted -> progress < 0.001
+    LibraryProgressFilter.InProgress -> progress >= 0.001 && progress < 0.999
+    LibraryProgressFilter.Finished -> progress >= 0.999
+}
 
 internal enum class LibraryLocationFilter(val label: String) {
     Downloaded("Downloaded"),
     ServerOnly("Server Only");
 
-    fun matches(book: Book): Boolean =
-        when (this) {
-            Downloaded -> book.hasDownloadedMedia
-            ServerOnly -> !book.hasDownloadedMedia
-        }
+    fun matches(book: Book): Boolean = when (this) {
+        Downloaded -> book.hasDownloadedMedia
+        ServerOnly -> !book.hasDownloadedMedia
+    }
 }
 
 internal fun Book.ratingFilterValue(): String {
@@ -103,12 +104,11 @@ internal fun Book.ratingFilterValue(): String {
     return value.roundToInt().coerceIn(1, 5).toString()
 }
 
-internal fun ratingFilterLabel(value: String): String =
-    when (value) {
-        UNRATED_VALUE -> UNRATED_VALUE
-        "1" -> "1 Star"
-        else -> "$value Stars"
-    }
+internal fun ratingFilterLabel(value: String): String = when (value) {
+    UNRATED_VALUE -> UNRATED_VALUE
+    "1" -> "1 Star"
+    else -> "$value Stars"
+}
 
 internal data class LibraryFilterState(
     val format: LibraryFormatFilter? = null,
@@ -123,29 +123,20 @@ internal data class LibraryFilterState(
     val location: LibraryLocationFilter? = null,
 ) {
     val isActive: Boolean
-        get() =
-            format != null ||
-                rating != null ||
-                author != null ||
-                narrator != null ||
-                series != null ||
-                pubYear != null ||
-                tag != null ||
-                status != null ||
-                progress != null ||
-                location != null
+        get() = format != null || rating != null || author != null || narrator != null ||
+            series != null || pubYear != null || tag != null || status != null ||
+            progress != null || location != null
 
     fun matches(book: Book): Boolean {
         if (format?.matches(book) == false) return false
         if (rating != null && book.ratingFilterValue() != rating) return false
         if (author != null && author !in book.authorNames) return false
         if (narrator != null) {
-            val matchesNarrator =
-                if (narrator == UNKNOWN_NARRATOR) {
-                    book.narrators.isEmpty()
-                } else {
-                    narrator in book.narrators
-                }
+            val matchesNarrator = if (narrator == UNKNOWN_NARRATOR) {
+                book.narrators.isEmpty()
+            } else {
+                narrator in book.narrators
+            }
             if (!matchesNarrator) return false
         }
         if (series != null && book.series.none { it.name == series }) return false
@@ -160,32 +151,30 @@ internal data class LibraryFilterState(
         return true
     }
 
-    fun encode(): String =
-        JSONObject()
-            .apply {
-                format?.let { put("format", it.name) }
-                rating?.let { put("rating", it) }
-                author?.let { put("author", it) }
-                narrator?.let { put("narrator", it) }
-                series?.let { put("series", it) }
-                pubYear?.let { put("pubYear", it) }
-                tag?.let { put("tag", it) }
-                status?.let { put("status", it) }
-                progress?.let { put("progress", it.name) }
-                location?.let { put("location", it.name) }
-            }
-            .toString()
+    fun encode(): String = JSONObject().apply {
+        format?.let { put("format", it.name) }
+        rating?.let { put("rating", it) }
+        author?.let { put("author", it) }
+        narrator?.let { put("narrator", it) }
+        series?.let { put("series", it) }
+        pubYear?.let { put("pubYear", it) }
+        tag?.let { put("tag", it) }
+        status?.let { put("status", it) }
+        progress?.let { put("progress", it.name) }
+        location?.let { put("location", it.name) }
+    }.toString()
 
     companion object {
         fun decode(value: String): LibraryFilterState {
             if (value.isEmpty()) return LibraryFilterState()
-            val obj = runCatching { JSONObject(value) }.getOrNull() ?: return LibraryFilterState()
-            fun str(key: String): String? = obj.optString(key).takeIf { it.isNotEmpty() }
+            val obj = runCatching { JSONObject(value) }.getOrNull()
+                ?: return LibraryFilterState()
+            fun str(key: String): String? =
+                obj.optString(key).takeIf { it.isNotEmpty() }
             return LibraryFilterState(
-                format =
-                    str("format")?.let { name ->
-                        LibraryFormatFilter.entries.firstOrNull { it.name == name }
-                    },
+                format = str("format")?.let { name ->
+                    LibraryFormatFilter.entries.firstOrNull { it.name == name }
+                },
                 rating = str("rating"),
                 author = str("author"),
                 narrator = str("narrator"),
@@ -193,14 +182,12 @@ internal data class LibraryFilterState(
                 pubYear = str("pubYear"),
                 tag = str("tag"),
                 status = str("status"),
-                progress =
-                    str("progress")?.let { name ->
-                        LibraryProgressFilter.entries.firstOrNull { it.name == name }
-                    },
-                location =
-                    str("location")?.let { name ->
-                        LibraryLocationFilter.entries.firstOrNull { it.name == name }
-                    },
+                progress = str("progress")?.let { name ->
+                    LibraryProgressFilter.entries.firstOrNull { it.name == name }
+                },
+                location = str("location")?.let { name ->
+                    LibraryLocationFilter.entries.firstOrNull { it.name == name }
+                },
             )
         }
     }
@@ -217,32 +204,23 @@ internal data class LibraryFilterOptions(
 )
 
 internal fun libraryFilterOptions(books: List<Book>): LibraryFilterOptions {
-    val ratings =
-        books
-            .map { it.ratingFilterValue() }
-            .toSortedSet()
-            .toList()
-            .sortedWith(compareByDescending { it.toIntOrNull() ?: -1 })
+    val ratings = books.map { it.ratingFilterValue() }.toSortedSet().toList()
+        .sortedWith(compareByDescending { it.toIntOrNull() ?: -1 })
     val authors = books.flatMap { it.authorNames }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
-    val narrators =
-        books
-            .flatMap { it.narrators }
-            .toSortedSet(String.CASE_INSENSITIVE_ORDER)
-            .toMutableList()
-            .also { if (books.any { book -> book.narrators.isEmpty() }) it.add(UNKNOWN_NARRATOR) }
-    val seriesNames =
-        books
-            .flatMap { book -> book.series.map { it.name } }
-            .toSortedSet(String.CASE_INSENSITIVE_ORDER)
-    val pubYears =
-        books
-            .map { it.publicationYear.ifEmpty { UNKNOWN_VALUE } }
-            .toSortedSet()
-            .toList()
-            .sortedWith(compareByDescending<String> { it != UNKNOWN_VALUE }.thenByDescending { it })
+    val narrators = books.flatMap { it.narrators }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
+        .toMutableList()
+        .also { if (books.any { book -> book.narrators.isEmpty() }) it.add(UNKNOWN_NARRATOR) }
+    val seriesNames = books.flatMap { book -> book.series.map { it.name } }
+        .toSortedSet(String.CASE_INSENSITIVE_ORDER)
+    val pubYears = books.map { it.publicationYear.ifEmpty { UNKNOWN_VALUE } }
+        .toSortedSet().toList()
+        .sortedWith(
+            compareByDescending<String> { it != UNKNOWN_VALUE }
+                .thenByDescending { it },
+        )
     val tags = books.flatMap { it.tags }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
-    val statuses =
-        books.map { it.status ?: UNKNOWN_VALUE }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
+    val statuses = books.map { it.status ?: UNKNOWN_VALUE }
+        .toSortedSet(String.CASE_INSENSITIVE_ORDER)
     return LibraryFilterOptions(
         ratings = ratings,
         authors = authors.toList(),

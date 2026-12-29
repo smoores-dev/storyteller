@@ -34,11 +34,10 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
 
-        viewModel =
-            ViewModelProvider(
-                this,
-                StorytellerViewModel.factory(applicationContext),
-            )[StorytellerViewModel::class.java]
+        viewModel = ViewModelProvider(
+            this,
+            StorytellerViewModel.factory(applicationContext),
+        )[StorytellerViewModel::class.java]
 
         setContent { StorytellerApp(viewModel) }
         handleBrowserLoginRedirect(intent)
@@ -65,9 +64,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleVolumePageTurn(event: KeyEvent): Boolean {
-        if (
-            event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
-                event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
+        if (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN
         ) {
             return false
         }

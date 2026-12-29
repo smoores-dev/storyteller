@@ -1,6 +1,6 @@
 import Foundation
-import StoryAlignCore
 import StorytellerKit
+import StoryAlignCore
 import ZIPFoundation
 
 private final class ModelDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable

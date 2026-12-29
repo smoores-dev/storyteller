@@ -75,7 +75,7 @@ struct EbookPlayerSettings: View {
                         .frame(width: 50)
                         .multilineTextAlignment(.trailing)
                         #if os(iOS)
-                    .keyboardType(.numberPad)
+                        .keyboardType(.numberPad)
                         #endif
                         .onSubmit {
                             if let val = Double(fontSizeInput), val >= 8, val <= 60 {

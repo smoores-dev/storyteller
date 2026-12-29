@@ -11,14 +11,10 @@ struct StaticShelfLinkAction {
 
     @MainActor
     func callAsFunction(_ shelf: UserShelf, sourceID: BookSourceID) {
-        navigate(
-            SidebarItemDescription(
-                name: shelf.name,
-                systemImage: "rectangle.stack",
-                badge: -1,
-                content: .staticShelfDetail(sourceID: sourceID, uuid: shelf.uuid),
-            )
-        )
+        navigate(SidebarItemDescription(
+            name: shelf.name, systemImage: "rectangle.stack", badge: -1,
+            content: .staticShelfDetail(sourceID: sourceID, uuid: shelf.uuid),
+        ))
     }
 }
 #endif
@@ -100,10 +96,7 @@ public struct LibraryView: View {
                     }
                 }
                 #if os(macOS)
-                .environment(
-                    \.openStaticShelf,
-                    StaticShelfLinkAction(navigate: navigateToMetadataItem),
-                )
+                .environment(\.openStaticShelf, StaticShelfLinkAction(navigate: navigateToMetadataItem))
                 .environment(\.contentSearchText, $searchText)
                 .environment(\.contentSearchFocus, $isSearchFocused)
                 .tint(
@@ -156,9 +149,7 @@ public struct LibraryView: View {
                 }
             }
             #if os(iOS)
-            .tint(
-                Color(hex: mediaViewModel.cachedConfig.library.accentColorHex) ?? .storytellerOrange
-            )
+            .tint(Color(hex: mediaViewModel.cachedConfig.library.accentColorHex) ?? .storytellerOrange)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

@@ -70,9 +70,7 @@ struct SmartShelvesView: View {
     private var categoryGroups: [CategoryGroup] {
         let shelves = filteredShelves()
         return shelves.map { shelf in
-            let books = mediaViewModel.booksForShelf(shelf).filter {
-                selectedSourceID == nil || $0.sourceID == selectedSourceID
-            }
+            let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
             return CategoryGroup(
                 id: shelf.id.uuidString,
                 name: shelf.name,
@@ -83,10 +81,7 @@ struct SmartShelvesView: View {
     }
 
     private var sourceFilter: some View {
-        LibrarySourceFilterMenu(
-            sources: mediaViewModel.bookSources,
-            selectedSourceID: $selectedSourceID,
-        )
+        LibrarySourceFilterMenu(sources: mediaViewModel.bookSources, selectedSourceID: $selectedSourceID)
     }
 
     private func handleNavigation(_ group: CategoryGroup, _ book: BookMetadata?) {
@@ -284,9 +279,7 @@ extension SmartShelvesView {
                                         $0.id == shelfId
                                     })
                                 {
-                                    let books = mediaViewModel.booksForShelf(shelf).filter {
-                                        selectedSourceID == nil || $0.sourceID == selectedSourceID
-                                    }
+                                    let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
                                     SmartShelfDetailView(
                                         shelf: shelf,
                                         books: books,
@@ -411,18 +404,13 @@ extension SmartShelvesView {
             .font(.callout)
 
             #if os(iOS)
-            HStack {
-                createShelfButton
-                Spacer()
-            }.font(.callout)
+            HStack { createShelfButton; Spacer() }.font(.callout)
             #endif
         }
     }
 
     private var createShelfButton: some View {
-        Button {
-            showCreator = true
-        } label: {
+        Button { showCreator = true } label: {
             Label("Create New Shelf", systemImage: "plus.circle")
         }
         .buttonStyle(.borderless)
@@ -442,9 +430,7 @@ extension SmartShelvesView {
         -> some View
     {
         if let shelf = mediaViewModel.smartShelves.first(where: { $0.id == shelfId }) {
-            let books = mediaViewModel.booksForShelf(shelf).filter {
-                selectedSourceID == nil || $0.sourceID == selectedSourceID
-            }
+            let books = mediaViewModel.booksForShelf(shelf).filter { selectedSourceID == nil || $0.sourceID == selectedSourceID }
             SmartShelfDetailView(
                 shelf: shelf,
                 books: books,

@@ -42,22 +42,17 @@ import dev.smoores.storyteller.model.NamedUuid
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal val creatorRoleLabels =
-    mapOf(
-        "aut" to "Authors",
-        "nrt" to "Narrators",
-        "trl" to "Translators",
-    )
+internal val creatorRoleLabels = mapOf(
+    "aut" to "Authors",
+    "nrt" to "Narrators",
+    "trl" to "Translators",
+)
 
 private sealed interface BulkMenuPage {
     data object Status : BulkMenuPage
-
     data object RemoveTags : BulkMenuPage
-
     data object AddCreators : BulkMenuPage
-
     data object RemoveCreatorRoles : BulkMenuPage
-
     data class RemoveCreators(val role: String) : BulkMenuPage
 }
 
@@ -161,16 +156,13 @@ internal fun BulkSelectionBar(
                         options = options,
                         onSetStatus = { status ->
                             menuOpen = false
-                            run(
-                                "Could not set status",
-                                BulkActionRequest(
-                                    action = "setStatus",
-                                    books = selectedBooks,
-                                    sourceID = sourceID,
-                                    statusUUID = status.uuid,
-                                    statusName = status.name,
-                                ),
-                            )
+                            run("Could not set status", BulkActionRequest(
+                                action = "setStatus",
+                                books = selectedBooks,
+                                sourceID = sourceID,
+                                statusUUID = status.uuid,
+                                statusName = status.name,
+                            ))
                         },
                         onAddTags = {
                             menuOpen = false
@@ -179,38 +171,31 @@ internal fun BulkSelectionBar(
                         onRemoveTag = { tag ->
                             menuOpen = false
                             tag.uuid?.let { uuid ->
-                                run(
-                                    "Could not remove tag ${tag.name}",
-                                    BulkActionRequest(
-                                        action = "removeTags",
-                                        books = selectedBooks,
-                                        sourceID = sourceID,
-                                        uuids = listOf(uuid),
-                                    ),
-                                )
+                                run("Could not remove tag ${tag.name}", BulkActionRequest(
+                                    action = "removeTags",
+                                    books = selectedBooks,
+                                    sourceID = sourceID,
+                                    uuids = listOf(uuid),
+                                ))
                             }
                         },
                         onAddCreators = { role ->
                             menuOpen = false
-                            nameEntry =
-                                PendingNameEntry(
-                                    "Add ${creatorRoleLabels[role] ?: role}",
-                                    role = role,
-                                )
+                            nameEntry = PendingNameEntry(
+                                "Add ${creatorRoleLabels[role] ?: role}",
+                                role = role,
+                            )
                         },
                         onRemoveCreator = { role, creator ->
                             menuOpen = false
                             creator.uuid?.let { uuid ->
-                                run(
-                                    "Could not remove ${creator.name}",
-                                    BulkActionRequest(
-                                        action = "removeCreators",
-                                        books = selectedBooks,
-                                        sourceID = sourceID,
-                                        uuids = listOf(uuid),
-                                        role = role,
-                                    ),
-                                )
+                                run("Could not remove ${creator.name}", BulkActionRequest(
+                                    action = "removeCreators",
+                                    books = selectedBooks,
+                                    sourceID = sourceID,
+                                    uuids = listOf(uuid),
+                                    role = role,
+                                ))
                             }
                         },
                         onDelete = {
@@ -238,26 +223,20 @@ internal fun BulkSelectionBar(
                 nameEntry = null
                 if (names.isEmpty()) return@BulkNameEntryDialog
                 if (entry.role == null) {
-                    run(
-                        "Could not add tags",
-                        BulkActionRequest(
-                            action = "addTags",
-                            books = selectedBooks,
-                            names = names,
-                        ),
-                    )
+                    run("Could not add tags", BulkActionRequest(
+                        action = "addTags",
+                        books = selectedBooks,
+                        names = names,
+                    ))
                 } else {
                     val label = creatorRoleLabels[entry.role]?.lowercase() ?: "creators"
-                    run(
-                        "Could not add $label",
-                        BulkActionRequest(
-                            action = "addCreators",
-                            books = selectedBooks,
-                            sourceID = sourceID,
-                            names = names,
-                            role = entry.role,
-                        ),
-                    )
+                    run("Could not add $label", BulkActionRequest(
+                        action = "addCreators",
+                        books = selectedBooks,
+                        sourceID = sourceID,
+                        names = names,
+                        role = entry.role,
+                    ))
                 }
             },
         )
@@ -278,22 +257,18 @@ internal fun BulkSelectionBar(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmingDelete = false
-                        run(
-                            "Could not delete books",
-                            BulkActionRequest(
-                                action = "delete",
-                                books = selectedBooks,
-                                preventReImport = preventReImport,
-                            ),
-                            onSuccess = clear,
-                        )
-                    }
-                ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
+                TextButton(onClick = {
+                    confirmingDelete = false
+                    run(
+                        "Could not delete books",
+                        BulkActionRequest(
+                            action = "delete",
+                            books = selectedBooks,
+                            preventReImport = preventReImport,
+                        ),
+                        onSuccess = clear,
+                    )
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") }
@@ -443,13 +418,11 @@ private fun BulkNameEntryDialog(
             )
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onSubmit(text.split(",").map(String::trim).filter(String::isNotEmpty))
-                }
-            ) {
-                Text("Add")
-            }
+            TextButton(onClick = {
+                onSubmit(
+                    text.split(",").map(String::trim).filter(String::isNotEmpty),
+                )
+            }) { Text("Add") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

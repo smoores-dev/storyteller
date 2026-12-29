@@ -46,8 +46,7 @@ public struct AnyURL: URLConvertible, CustomStringConvertible, Hashable {
     }
 
     private static func canonicalPath(from string: String) -> String {
-        let path =
-            string.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+        let path = string.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
             .first
             .map(String.init) ?? string
         let decoded = path.removingPercentEncoding ?? path
@@ -122,7 +121,7 @@ public struct Locator: Hashable {
         mediaType: MediaType = .xhtml,
         title: String? = nil,
         locations: Locations = Locations(),
-        text: Text = Text(),
+        text: Text = Text()
     ) {
         self.href = href
         self.mediaType = mediaType
@@ -136,7 +135,7 @@ public struct Locator: Hashable {
         mediaType: ((inout MediaType) -> Void)? = nil,
         title: ((inout String?) -> Void)? = nil,
         locations: ((inout Locations) -> Void)? = nil,
-        text: ((inout Text) -> Void)? = nil,
+        text: ((inout Text) -> Void)? = nil
     ) -> Locator {
         var locator = self
         href?(&locator.href)
@@ -161,8 +160,7 @@ public struct Locator: Hashable {
 
     public var jsonString: String? {
         guard JSONSerialization.isValidJSONObject(json),
-            let data = try? JSONSerialization.data(withJSONObject: json)
-        else {
+              let data = try? JSONSerialization.data(withJSONObject: json) else {
             return nil
         }
         return String(data: data, encoding: .utf8)
@@ -181,7 +179,7 @@ public struct Locator: Hashable {
         public var otherLocations: [String: Any] {
             get {
                 guard let data = otherLocationsJSON.data(using: .utf8),
-                    let decoded = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                      let decoded = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
                 else {
                     return [:]
                 }
@@ -197,7 +195,7 @@ public struct Locator: Hashable {
             progression: Double? = nil,
             totalProgression: Double? = nil,
             position: Int? = nil,
-            otherLocations: [String: Any] = [:],
+            otherLocations: [String: Any] = [:]
         ) {
             self.fragments = fragments
             self.progression = progression
@@ -208,11 +206,10 @@ public struct Locator: Hashable {
 
         private static func serialize(_ otherLocations: [String: Any]) -> String {
             guard JSONSerialization.isValidJSONObject(otherLocations),
-                let data = try? JSONSerialization.data(
-                    withJSONObject: otherLocations,
-                    options: [.sortedKeys],
-                )
-            else {
+                  let data = try? JSONSerialization.data(
+                      withJSONObject: otherLocations,
+                      options: [.sortedKeys]
+                  ) else {
                 return "{}"
             }
             return String(data: data, encoding: .utf8) ?? "{}"

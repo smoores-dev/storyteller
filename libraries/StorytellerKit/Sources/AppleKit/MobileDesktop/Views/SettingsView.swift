@@ -169,13 +169,7 @@ public struct SettingsView: View {
             TabView(selection: $selectedTab) {
                 ForEach(SettingsTab.allCases, id: \.self) { tab in
                     page(tab)
-                        .tabItem {
-                            Label {
-                                Text(tab.rawValue)
-                            } icon: {
-                                tab.icon
-                            }
-                        }
+                        .tabItem { Label { Text(tab.rawValue) } icon: { tab.icon } }
                         .tag(tab)
                 }
             }
@@ -255,8 +249,7 @@ public struct SettingsView: View {
             do {
                 try await SettingsActor.shared.updateConfig(
                     automaticRewindEnabled: newValue.playback.automaticRewindEnabled,
-                    automaticRewindAfterInterruption: newValue.playback
-                        .automaticRewindAfterInterruption,
+                    automaticRewindAfterInterruption: newValue.playback.automaticRewindAfterInterruption,
                     automaticRewindAfterBreak: newValue.playback.automaticRewindAfterBreak,
                     progressSyncIntervalSeconds: newValue.sync.progressSyncIntervalSeconds,
                     metadataRefreshIntervalSeconds: newValue.sync.metadataRefreshIntervalSeconds,
@@ -343,9 +336,7 @@ extension SettingsView {
                         Section {
                             Toggle("Keep Awake", isOn: $keepAwake)
                         } footer: {
-                            Text(
-                                "Keep the screen awake while reading. You can also change this with the Keep Awake complication."
-                            )
+                            Text("Keep the screen awake while reading. You can also change this with the Keep Awake complication.")
                         }
                         Section("Playback") {
                             AutomaticRewindFields(playback: $config.playback)
@@ -433,9 +424,7 @@ extension SettingsView {
             #endif
         } footer: {
             #if os(macOS)
-            Text(
-                "When enabled, double-clicking opens downloaded books in the preferred player. Readaloud takes priority. Right-click for book details."
-            )
+            Text("When enabled, double-clicking opens downloaded books in the preferred player. Readaloud takes priority. Right-click for book details.")
             #else
             if config.library.tapToPlayPreferredPlayer {
                 Text(
@@ -474,16 +463,11 @@ extension SettingsView {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
-                        .background(
-                            selected ? accentColor.opacity(0.12) : Color.secondary.opacity(0.08)
-                        )
+                        .background(selected ? accentColor.opacity(0.12) : Color.secondary.opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .overlay {
                             if selected {
-                                RoundedRectangle(cornerRadius: 10).stroke(
-                                    accentColor,
-                                    lineWidth: 2,
-                                )
+                                RoundedRectangle(cornerRadius: 10).stroke(accentColor, lineWidth: 2)
                             }
                         }
                         .contentShape(Rectangle())
@@ -521,16 +505,10 @@ extension SettingsView {
         }
         Section {
             HStack(spacing: 18) {
-                ColorPicker(
-                    "Accent Color",
-                    selection: Binding(
-                        get: { accentColor },
-                        set: {
-                            if let hex = $0.hexString() { config.library.accentColorHex = hex }
-                        },
-                    ),
-                    supportsOpacity: false,
-                )
+                ColorPicker("Accent Color", selection: Binding(
+                    get: { accentColor },
+                    set: { if let hex = $0.hexString() { config.library.accentColorHex = hex } }
+                ), supportsOpacity: false)
                 #if os(macOS)
                 Button("System") {
                     if let hex = Color(nsColor: NSColor.controlAccentColor).hexString() {
@@ -558,7 +536,7 @@ extension SettingsView {
             }
             ColorfulnessPreview(
                 mode: CoverColorMode(rawValue: config.library.colorMode) ?? .full,
-                intensity: config.library.colorIntensity,
+                intensity: config.library.colorIntensity
             )
         } header: {
             Text("Colorfulness")
@@ -573,15 +551,11 @@ private struct ColorfulnessPreview: View {
 
     var body: some View {
         let ink = CoverRGB8(red: 106, green: 66, blue: 224)
-        let cover = Color(
-            red: Double(ink.red) / 255,
-            green: Double(ink.green) / 255,
-            blue: Double(ink.blue) / 255,
-        )
+        let cover = Color(red: Double(ink.red) / 255, green: Double(ink.green) / 255, blue: Double(ink.blue) / 255)
         let palette = CoverPaletteAdjustment.adjustedValues(
             surfaceHSB: CoverColorAverager.surfaceHSB(primary: ink),
             mode: mode,
-            intensity: intensity,
+            intensity: intensity
         )
         let dark = colorScheme == .dark
         let surface = CoverDerivedPalette.color(dark ? palette.surface : palette.lightSurface)
@@ -759,9 +733,7 @@ private struct GeneralSettingsFields: View {
         } header: {
             Text("Sync")
         } footer: {
-            Text(
-                "When the server has a newer reading position from another device, automatically jump to that position."
-            )
+            Text("When the server has a newer reading position from another device, automatically jump to that position.")
         }
     }
 

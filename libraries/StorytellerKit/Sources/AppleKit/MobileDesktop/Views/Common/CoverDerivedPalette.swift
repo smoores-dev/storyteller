@@ -16,8 +16,7 @@ struct PlayerCardChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return
-            content
+        return content
             .background(palette.playerGradient(for: colorScheme))
             .clipShape(shape)
             .overlay(
@@ -385,7 +384,7 @@ final class CoverColorBackfill: @unchecked Sendable {
         let scale = min(
             1,
             (Double(CoverColorDerivation.maxDerivationPixels) / Double(sourcePixels))
-                .squareRoot(),
+                .squareRoot()
         )
         let width = max(1, Int(Double(image.width) * scale))
         let height = max(1, Int(Double(image.height) * scale))

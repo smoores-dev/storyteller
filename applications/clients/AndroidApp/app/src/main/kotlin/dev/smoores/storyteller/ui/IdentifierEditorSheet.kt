@@ -43,13 +43,12 @@ import dev.smoores.storyteller.model.IdentifierRow
 import dev.smoores.storyteller.model.IdentifierType
 import kotlinx.coroutines.launch
 
-private val scopeLabels =
-    mapOf(
-        "book" to "Book",
-        "ebook" to "Ebook",
-        "audiobook" to "Audiobook",
-        "readaloud" to "Readaloud",
-    )
+private val scopeLabels = mapOf(
+    "book" to "Book",
+    "ebook" to "Ebook",
+    "audiobook" to "Audiobook",
+    "readaloud" to "Readaloud",
+)
 
 private data class EditorRow(
     val key: Int,
@@ -73,14 +72,13 @@ internal fun IdentifierEditorSheet(
 ) {
     val scope = rememberCoroutineScope()
     var nextKey by remember(context) { mutableStateOf(context.rows.size) }
-    var rows by
-        remember(context) {
-            mutableStateOf(
-                context.rows.mapIndexed { index, row ->
-                    EditorRow(index, row.typeUuid, row.value, row.scope, row.formatUuid)
-                }
-            )
-        }
+    var rows by remember(context) {
+        mutableStateOf(
+            context.rows.mapIndexed { index, row ->
+                EditorRow(index, row.typeUuid, row.value, row.scope, row.formatUuid)
+            },
+        )
+    }
     var types by remember(context) { mutableStateOf(context.types) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -96,7 +94,8 @@ internal fun IdentifierEditorSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 24.dp),
@@ -119,12 +118,11 @@ internal fun IdentifierEditorSheet(
                 IdentifierEditorRow(
                     row = row,
                     types = types,
-                    scopes =
-                        if (row.scope in context.scopes) {
-                            context.scopes
-                        } else {
-                            context.scopes + row.scope
-                        },
+                    scopes = if (row.scope in context.scopes) {
+                        context.scopes
+                    } else {
+                        context.scopes + row.scope
+                    },
                     update = { updated ->
                         rows = rows.map { if (it.key == updated.key) updated else it }
                     },
@@ -140,13 +138,10 @@ internal fun IdentifierEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                TextButton(
-                    onClick = {
-                        rows =
-                            rows + EditorRow(nextKey, types.firstOrNull()?.uuid, "", "book", null)
-                        nextKey += 1
-                    }
-                ) {
+                TextButton(onClick = {
+                    rows = rows + EditorRow(nextKey, types.firstOrNull()?.uuid, "", "book", null)
+                    nextKey += 1
+                }) {
                     Icon(
                         Icons.Default.AddCircleOutline,
                         contentDescription = null,
@@ -200,17 +195,15 @@ internal fun IdentifierEditorSheet(
                                 isSubmittingType = true
                                 val created = runCatching {
                                     createType(book.id.sourceID, newTypeName, newTypeTemplate)
-                                }
-                                    .getOrNull()
+                                }.getOrNull()
                                 isSubmittingType = false
                                 if (created == null) {
                                     errorMessage = "Could not create the identifier type."
                                     return@launch
                                 }
-                                types =
-                                    (types + created).sortedBy {
-                                        it.displayName.lowercase()
-                                    }
+                                types = (types + created).sortedBy {
+                                    it.displayName.lowercase()
+                                }
                                 rows = rows.map {
                                     if (it.key == pendingKey) {
                                         it.copy(typeUuid = created.uuid)
@@ -222,9 +215,7 @@ internal fun IdentifierEditorSheet(
                                 errorMessage = null
                             }
                         },
-                    ) {
-                        Text("Create Type")
-                    }
+                    ) { Text("Create Type") }
                 }
             }
 
@@ -260,9 +251,7 @@ internal fun IdentifierEditorSheet(
                             }
                         }
                     },
-                ) {
-                    Text(if (isSaving) "Saving" else "Save")
-                }
+                ) { Text(if (isSaving) "Saving" else "Save") }
             }
         }
     }

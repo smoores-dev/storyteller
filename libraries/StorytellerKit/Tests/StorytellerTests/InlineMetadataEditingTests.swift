@@ -106,39 +106,20 @@ import Testing
 private func seriesEditingBook() throws -> BookMetadata {
     BookMetadata(
         bookID: BookID(sourceID: "server", uuid: "book"),
-        title: "Book",
-        subtitle: nil,
-        description: nil,
-        language: nil,
-        createdAt: nil,
-        updatedAt: nil,
-        publicationDate: nil,
-        authors: nil,
-        narrators: nil,
-        creators: nil,
-        series: try seriesEditingFixture(),
-        tags: nil,
-        collections: nil,
-        ebook: nil,
-        audiobook: nil,
-        readaloud: nil,
-        status: nil,
-        position: nil,
-        rating: nil,
+        title: "Book", subtitle: nil, description: nil, language: nil,
+        createdAt: nil, updatedAt: nil, publicationDate: nil,
+        authors: nil, narrators: nil, creators: nil,
+        series: try seriesEditingFixture(), tags: nil, collections: nil,
+        ebook: nil, audiobook: nil, readaloud: nil, status: nil, position: nil, rating: nil
     )
 }
 
 private func seriesEditingFixture() throws -> [BookSeries] {
-    try JSONDecoder().decode(
-        [BookSeries].self,
-        from: Data(
-            """
-            [
-                {"uuid":"secondary","name":"Secondary","featured":0,"position":1},
-                {"uuid":"featured","name":"Featured","featured":1,"position":3},
-                {"uuid":"other","name":"Other","featured":0,"position":2}
-            ]
-            """.utf8
-        ),
-    )
+    try JSONDecoder().decode([BookSeries].self, from: Data("""
+        [
+            {"uuid":"secondary","name":"Secondary","featured":0,"position":1},
+            {"uuid":"featured","name":"Featured","featured":1,"position":3},
+            {"uuid":"other","name":"Other","featured":0,"position":2}
+        ]
+        """.utf8))
 }

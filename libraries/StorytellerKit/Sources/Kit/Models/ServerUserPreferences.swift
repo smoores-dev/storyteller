@@ -114,10 +114,7 @@ public struct ServerUserPreferences: Codable, Sendable, Hashable {
         ratingIcon = container.decodeLenientRaw(RatingIcon.self, forKey: .ratingIcon)
         bookOpenTarget = container.decodeLenientRaw(BookOpenTarget.self, forKey: .bookOpenTarget)
         accentColor = container.decodeLenient(String.self, forKey: .accentColor)
-        ratingDimensions = container.decodeLenient(
-            [RatingDimension].self,
-            forKey: .ratingDimensions,
-        )
+        ratingDimensions = container.decodeLenient([RatingDimension].self, forKey: .ratingDimensions)
         defaultStatusUuid = container.decodeLenient(String.self, forKey: .defaultStatusUuid)
         layoutAnimations = container.decodeLenient(Bool.self, forKey: .layoutAnimations)
         animatePanelOpen = container.decodeLenient(Bool.self, forKey: .animatePanelOpen)

@@ -1,6 +1,6 @@
 import Foundation
-import StoryAlignCore
 import StorytellerKit
+import StoryAlignCore
 
 /// On-device cache for StoryAlign's content-addressed transcriptions.
 ///

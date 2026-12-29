@@ -64,18 +64,14 @@ private struct ComplicationOverflowCandidate: View {
                 .accessibilityHidden(editSlot != nil)
                 .overlay {
                     if let editSlot {
-                        Button {
-                            editSlot(index)
-                        } label: {
+                        Button { editSlot(index) } label: {
                             RoundedRectangle(cornerRadius: 8)
                                 .strokeBorder(tint.opacity(0.4), style: StrokeStyle(dash: [4, 3]))
                                 .padding(2)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(
-                            complication == .none ? "Add Complication" : complication.displayName
-                        )
+                        .accessibilityLabel(complication == .none ? "Add Complication" : complication.displayName)
                     }
                 }
             }
@@ -104,10 +100,7 @@ private struct ComplicationOverflowCandidate: View {
                     .foregroundStyle(.primary)
                     .frame(
                         width: menuWidth,
-                        height: min(
-                            CGFloat(slots.count - visibleCount) * (rowHeight + 4) + 16,
-                            440,
-                        ),
+                        height: min(CGFloat(slots.count - visibleCount) * (rowHeight + 4) + 16, 440),
                     )
                     .presentationCompactAdaptation(.popover)
                     .onDisappear {
@@ -133,10 +126,7 @@ private struct ComplicationOverflowCandidate: View {
                     .contentShape(Rectangle())
                     .overlay {
                         RoundedRectangle(cornerRadius: 7)
-                            .strokeBorder(
-                                .secondary.opacity(0.6),
-                                style: StrokeStyle(dash: [4, 3]),
-                            )
+                            .strokeBorder(.secondary.opacity(0.6), style: StrokeStyle(dash: [4, 3]))
                     }
             }
             .foregroundStyle(.secondary)

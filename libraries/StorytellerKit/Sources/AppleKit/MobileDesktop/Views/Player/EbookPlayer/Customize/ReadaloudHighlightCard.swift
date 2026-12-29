@@ -227,6 +227,7 @@ struct ReadaloudHighlightCard: View {
                     },
                 )
 
+
             }
 
             VStack(alignment: .leading, spacing: 4) {

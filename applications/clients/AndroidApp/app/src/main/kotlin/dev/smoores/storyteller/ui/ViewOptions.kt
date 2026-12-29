@@ -57,9 +57,11 @@ internal enum class ShowOnItemField(
     Tags("tags", "Tags");
 
     companion object {
-        val explicitFields: List<ShowOnItemField> = entries.filter { it != Auto && it != None }
+        val explicitFields: List<ShowOnItemField> =
+            entries.filter { it != Auto && it != None }
 
-        fun fromRaw(raw: String): ShowOnItemField? = entries.firstOrNull { it.raw == raw.trim() }
+        fun fromRaw(raw: String): ShowOnItemField? =
+            entries.firstOrNull { it.raw == raw.trim() }
     }
 }
 
@@ -79,19 +81,17 @@ internal object ShowOnItem {
     fun toggling(
         field: ShowOnItemField,
         selection: List<ShowOnItemField>,
-    ): List<ShowOnItemField> =
-        when (field) {
-            ShowOnItemField.Auto -> listOf(ShowOnItemField.Auto)
-            ShowOnItemField.None -> listOf(ShowOnItemField.None)
-            else -> {
-                val explicit =
-                    selection
-                        .filter { it != ShowOnItemField.Auto && it != ShowOnItemField.None }
-                        .toMutableList()
-                if (!explicit.remove(field)) explicit.add(field)
-                explicit.ifEmpty { listOf(ShowOnItemField.Auto) }
-            }
+    ): List<ShowOnItemField> = when (field) {
+        ShowOnItemField.Auto -> listOf(ShowOnItemField.Auto)
+        ShowOnItemField.None -> listOf(ShowOnItemField.None)
+        else -> {
+            val explicit = selection
+                .filter { it != ShowOnItemField.Auto && it != ShowOnItemField.None }
+                .toMutableList()
+            if (!explicit.remove(field)) explicit.add(field)
+            explicit.ifEmpty { listOf(ShowOnItemField.Auto) }
         }
+    }
 
     // Each field on its own line, except consecutive compact fields which pair two to
     // a line. Null means the sort-adaptive auto line; empty means no line at all.
@@ -153,14 +153,9 @@ internal data class LibraryViewOptions(
     val showProgressBadge: Boolean = false,
     val showOnItem: String = "auto",
 ) {
-    val spacing: GridSpacing
-        get() = GridSpacing.fromRaw(gridSpacing)
-
-    val style: CoverStyle
-        get() = CoverStyle.fromRaw(coverStyle)
-
-    val showOnItemSelection: List<ShowOnItemField>
-        get() = ShowOnItem.decodeSelection(showOnItem)
+    val spacing: GridSpacing get() = GridSpacing.fromRaw(gridSpacing)
+    val style: CoverStyle get() = CoverStyle.fromRaw(coverStyle)
+    val showOnItemSelection: List<ShowOnItemField> get() = ShowOnItem.decodeSelection(showOnItem)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,7 +171,8 @@ internal fun ViewOptionsSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 24.dp),
@@ -193,14 +189,11 @@ internal fun ViewOptionsSheet(
                     SegmentedButton(
                         selected = options.style == style,
                         onClick = { onChange(options.copy(coverStyle = style.raw)) },
-                        shape =
-                            SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = CoverStyle.entries.size,
-                            ),
-                    ) {
-                        Text(style.label)
-                    }
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = CoverStyle.entries.size,
+                        ),
+                    ) { Text(style.label) }
                 }
             }
 
@@ -226,14 +219,11 @@ internal fun ViewOptionsSheet(
                     SegmentedButton(
                         selected = options.spacing == spacing,
                         onClick = { onChange(options.copy(gridSpacing = spacing.raw)) },
-                        shape =
-                            SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = GridSpacing.entries.size,
-                            ),
-                    ) {
-                        Text(spacing.label)
-                    }
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = GridSpacing.entries.size,
+                        ),
+                    ) { Text(spacing.label) }
                 }
             }
 
@@ -272,30 +262,28 @@ internal fun ViewOptionsSheet(
                         onDismissRequest = { menuOpen = false },
                     ) {
                         (listOf(ShowOnItemField.Auto, ShowOnItemField.None) +
-                                ShowOnItemField.explicitFields)
-                            .forEach { field ->
-                                DropdownMenuItem(
-                                    text = { Text(field.label) },
-                                    trailingIcon = {
-                                        if (field in selection) {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                contentDescription = "Selected",
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        onChange(
-                                            options.copy(
-                                                showOnItem =
-                                                    ShowOnItem.encodeSelection(
-                                                        ShowOnItem.toggling(field, selection)
-                                                    )
-                                            )
+                            ShowOnItemField.explicitFields).forEach { field ->
+                            DropdownMenuItem(
+                                text = { Text(field.label) },
+                                trailingIcon = {
+                                    if (field in selection) {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "Selected",
                                         )
-                                    },
-                                )
-                            }
+                                    }
+                                },
+                                onClick = {
+                                    onChange(
+                                        options.copy(
+                                            showOnItem = ShowOnItem.encodeSelection(
+                                                ShowOnItem.toggling(field, selection),
+                                            ),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

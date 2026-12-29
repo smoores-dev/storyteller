@@ -188,7 +188,7 @@ public final class VirtualWebPage {
     public func reportProgression() {
         let first = scrollProgression
         let last = min(1, scrollProgression + (isSpreadLoaded ? pageFractionOfDocument : 0))
-        queuedReport = first...max(first, last)
+        queuedReport = first ... max(first, last)
         guard !reportInFlight else {
             return
         }
@@ -249,12 +249,8 @@ public final class VirtualWebPage {
     /// `readium.findFirstVisibleLocator` reports.
     func firstEntirelyVisibleFragment(around progression: Double) -> Set<String> {
         let sorted = fragmentIds
-        guard
-            let first = sorted.first(where: {
-                (fragmentProgressions[$0] ?? 0) >= progression - 0.001
-            })
-                ?? sorted.last
-        else {
+        guard let first = sorted.first(where: { (fragmentProgressions[$0] ?? 0) >= progression - 0.001 })
+            ?? sorted.last else {
             return []
         }
         return [first]
@@ -416,8 +412,7 @@ public struct WebScriptEngine {
     /// `scrollFragmentIntoView(locator:)` in EPUBView.swift.
     private func scrollFragmentIntoView(script: String) -> Outcome {
         guard let fragment = decodeString(after: "document.getElementById(", in: script),
-            page.inDom.contains(fragment)
-        else {
+              page.inDom.contains(fragment) else {
             return .bool(false)
         }
         page.onScreen = [fragment]
@@ -436,8 +431,7 @@ public struct WebScriptEngine {
     ///       <propProgression> * documentWidth < currentPageEnd;
     private func pagedProgressionVisible(script: String) -> Bool {
         let navigatorProgression = number(after: "snapOffset(documentWidth *", in: script) ?? 0
-        let propProgression =
-            lastNumber(before: "documentWidth >= currentPageStart", in: script) ?? 0
+        let propProgression = lastNumber(before: "documentWidth >= currentPageStart", in: script) ?? 0
         let maxScreenX = page.pageWidth
         let documentWidth = page.documentWidth
         func snapOffset(_ offset: Double) -> Double {
@@ -455,8 +449,7 @@ public struct WebScriptEngine {
     private func scrollProgressionVisible(script: String) -> Bool {
         let progression = lastNumber(before: ">= visibleTopProgression", in: script) ?? 0
         let visibleTop = page.scrollHeight > 0 ? page.scrollTop / page.scrollHeight : 0
-        let visibleBottom =
-            page.scrollHeight > 0
+        let visibleBottom = page.scrollHeight > 0
             ? (page.scrollTop + page.viewportHeight) / page.scrollHeight
             : 1
         return progression >= visibleTop && progression <= visibleBottom
@@ -464,13 +457,8 @@ public struct WebScriptEngine {
 
     /// `getFragmentPageProportion(fragmentId:)` in EPUBView.swift.
     private func fragmentPageProportion(script: String) -> Outcome {
-        guard
-            let fragment = decodeString(
-                after: "storyteller.getFragmentPageProportion(",
-                in: script,
-            ),
-            page.inDom.contains(fragment)
-        else {
+        guard let fragment = decodeString(after: "storyteller.getFragmentPageProportion(", in: script),
+              page.inDom.contains(fragment) else {
             return .unknown
         }
         let crossesPage = page.fragmentOverflowingRight.contains(fragment)
@@ -495,8 +483,7 @@ public struct WebScriptEngine {
             return nil
         }
         let literal = String(afterQuote[..<end])
-        return
-            (literal.replacingOccurrences(of: "\\\"", with: "\"").removingPercentEncoding
+        return (literal.replacingOccurrences(of: "\\\"", with: "\"").removingPercentEncoding
             ?? literal)
     }
 
@@ -531,8 +518,7 @@ public struct WebScriptEngine {
         var run = ""
         for character in script[script.startIndex..<range.lowerBound] {
             if character.isNumber || character == "." || character == "e" || character == "E"
-                || ((character == "-" || character == "+") && !run.isEmpty)
-            {
+                || ((character == "-" || character == "+") && !run.isEmpty) {
                 run.append(character)
                 continue
             }
@@ -551,16 +537,13 @@ public struct WebScriptEngine {
         var index = slice.startIndex
         while index < slice.endIndex {
             let character = slice[index]
-            if character.isNumber
-                || (character == "." && slice.index(after: index) < slice.endIndex
-                    && slice[slice.index(after: index)].isNumber)
-            {
+            if character.isNumber || (character == "." && slice.index(after: index) < slice.endIndex
+                && slice[slice.index(after: index)].isNumber) {
                 var end = index
                 while end < slice.endIndex {
                     let next = slice[end]
                     if next.isNumber || next == "." || next == "e" || next == "E"
-                        || ((next == "-" || next == "+") && end != index)
-                    {
+                        || ((next == "-" || next == "+") && end != index) {
                         end = slice.index(after: end)
                         continue
                     }

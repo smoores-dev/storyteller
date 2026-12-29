@@ -7,12 +7,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,8 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,8 +80,7 @@ private data class ChartBucket(
     val range: LongRange,
 )
 
-private val zone: ZoneId
-    get() = ZoneId.systemDefault()
+private val zone: ZoneId get() = ZoneId.systemDefault()
 
 private fun ReadingVisit.startDay(): LocalDate =
     Instant.ofEpochMilli(startedAt.toLong()).atZone(zone).toLocalDate()
@@ -101,10 +100,9 @@ internal fun ReadingTimelineScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmClearAll by remember { mutableStateOf(false) }
     var confirmClearShown by remember { mutableStateOf(false) }
-    var expandedVisits by
-        remember(visits) {
-            mutableStateOf(setOfNotNull(visits.maxByOrNull { it.startedAt }?.id))
-        }
+    var expandedVisits by remember(visits) {
+        mutableStateOf(setOfNotNull(visits.maxByOrNull { it.startedAt }?.id))
+    }
 
     val ink = MaterialTheme.colorScheme.onSurface
     val subtleInk = MaterialTheme.colorScheme.onSurfaceVariant
@@ -112,25 +110,21 @@ internal fun ReadingTimelineScreen(
     val paper = palette.contentBackground
     val hairline = palette.cardBorder
 
-    val filtered =
-        remember(visits, period, sessionStartMillis) {
-            filterVisits(visits, period, sessionStartMillis)
-        }
-    val shown =
-        remember(filtered, selectedRange) {
-            selectedRange?.let { range ->
-                filtered.filter { it.startedAt.toLong() in range }
-            } ?: filtered
-        }
-    val groups =
-        remember(shown) {
-            shown
-                .groupBy { it.startDay() }
-                .map { (day, dayVisits) ->
-                    DayGroup(day, dayVisits.sortedByDescending { it.startedAt })
-                }
-                .sortedByDescending { it.day }
-        }
+    val filtered = remember(visits, period, sessionStartMillis) {
+        filterVisits(visits, period, sessionStartMillis)
+    }
+    val shown = remember(filtered, selectedRange) {
+        selectedRange?.let { range ->
+            filtered.filter { it.startedAt.toLong() in range }
+        } ?: filtered
+    }
+    val groups = remember(shown) {
+        shown.groupBy { it.startDay() }
+            .map { (day, dayVisits) ->
+                DayGroup(day, dayVisits.sortedByDescending { it.startedAt })
+            }
+            .sortedByDescending { it.day }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -140,7 +134,8 @@ internal fun ReadingTimelineScreen(
             LazyColumn(Modifier.fillMaxSize()) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth()
+                        Modifier
+                            .fillMaxWidth()
                             .background(palette.surface)
                             .statusBarsPadding()
                             .padding(horizontal = 24.dp)
@@ -203,10 +198,9 @@ internal fun ReadingTimelineScreen(
 
                         PeriodPills(
                             period = period,
-                            available =
-                                TimelinePeriod.entries.filter {
-                                    it != TimelinePeriod.SESSION || sessionStartMillis != null
-                                },
+                            available = TimelinePeriod.entries.filter {
+                                it != TimelinePeriod.SESSION || sessionStartMillis != null
+                            },
                             ink = ink,
                             paper = paper,
                             hairline = hairline,
@@ -251,7 +245,8 @@ internal fun ReadingTimelineScreen(
                     groups.forEach { group ->
                         item(key = "day-${group.day}") {
                             Row(
-                                Modifier.fillMaxWidth()
+                                Modifier
+                                    .fillMaxWidth()
                                     .padding(horizontal = 24.dp)
                                     .padding(top = 22.dp, bottom = 14.dp),
                                 verticalAlignment = Alignment.Bottom,
@@ -260,10 +255,9 @@ internal fun ReadingTimelineScreen(
                                 Spacer(Modifier.weight(1f))
                                 Text(
                                     dayMinutesText(group.visits),
-                                    style =
-                                        MaterialTheme.typography.bodyLarge.copy(
-                                            fontFamily = FontFamily.Serif
-                                        ),
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = FontFamily.Serif,
+                                    ),
                                     color = accent,
                                 )
                             }
@@ -276,12 +270,11 @@ internal fun ReadingTimelineScreen(
                                 ink = ink,
                                 subtleInk = subtleInk,
                                 onToggle = {
-                                    expandedVisits =
-                                        if (visit.id in expandedVisits) {
-                                            expandedVisits - visit.id
-                                        } else {
-                                            expandedVisits + visit.id
-                                        }
+                                    expandedVisits = if (visit.id in expandedVisits) {
+                                        expandedVisits - visit.id
+                                    } else {
+                                        expandedVisits + visit.id
+                                    }
                                 },
                                 onResume = { onResume(visit) },
                             )
@@ -326,7 +319,10 @@ private fun CircleAction(
     onClick: () -> Unit,
 ) {
     Box(
-        Modifier.size(30.dp).border(1.dp, border, CircleShape).clickable(onClick = onClick),
+        Modifier
+            .size(30.dp)
+            .border(1.dp, border, CircleShape)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(15.dp))
@@ -349,7 +345,8 @@ private fun PeriodPills(
         available.forEach { candidate ->
             val selected = candidate == period
             Box(
-                Modifier.background(
+                Modifier
+                    .background(
                         if (selected) ink else Color.Transparent,
                         RoundedCornerShape(50),
                     )
@@ -359,12 +356,13 @@ private fun PeriodPills(
                         RoundedCornerShape(50),
                     )
                     .clickable { onSelect(candidate) }
-                    .padding(horizontal = 17.dp, vertical = 9.dp)
+                    .padding(horizontal = 17.dp, vertical = 9.dp),
             ) {
                 Text(
                     candidate.pillLabel,
-                    style =
-                        MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                    ),
                     color = if (selected) paper else ink,
                 )
             }
@@ -392,18 +390,20 @@ private fun TimelineChart(
         buckets.forEach { bucket ->
             val selected = selectedRange == bucket.range
             Column(
-                Modifier.weight(1f).clickable { onSelect(bucket.range) },
+                Modifier
+                    .weight(1f)
+                    .clickable { onSelect(bucket.range) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                val barHeight =
-                    if (bucket.minutes > 0) {
-                        maxOf((bucket.minutes / maxMinutes * 86).toInt(), 6).dp
-                    } else {
-                        2.dp
-                    }
+                val barHeight = if (bucket.minutes > 0) {
+                    maxOf((bucket.minutes / maxMinutes * 86).toInt(), 6).dp
+                } else {
+                    2.dp
+                }
                 Box(
-                    Modifier.fillMaxWidth()
+                    Modifier
+                        .fillMaxWidth()
                         .height(barHeight)
                         .background(
                             when {
@@ -412,17 +412,16 @@ private fun TimelineChart(
                                 else -> hairline
                             },
                             RoundedCornerShape(4.dp),
-                        )
+                        ),
                 )
                 Spacer(Modifier.height(7.dp))
                 Text(
                     bucket.label,
-                    style =
-                        MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            letterSpacing = eyebrowLetterSpacing,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        ),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        letterSpacing = eyebrowLetterSpacing,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    ),
                     color = if (selected) accent else subtleInk,
                     maxLines = 1,
                 )
@@ -442,12 +441,8 @@ private fun VisitRow(
     onResume: () -> Unit,
 ) {
     val accent = palette.ratingAccent
-    val quote =
-        visit.endText
-            ?.split(Regex("\\s+"))
-            ?.filter(String::isNotBlank)
-            ?.joinToString(" ")
-            ?.takeIf(String::isNotBlank)
+    val quote = visit.endText?.split(Regex("\\s+"))?.filter(String::isNotBlank)?.joinToString(" ")
+        ?.takeIf(String::isNotBlank)
     Row(
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.Top,
@@ -459,17 +454,18 @@ private fun VisitRow(
         ) {
             Text(
                 railTime(visit.startedAt.toLong()),
-                style =
-                    MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                ),
                 color = ink,
             )
             shortDurationText(visit)?.let {
                 Text(
                     it,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = subtleInk,
                 )
             }
@@ -478,15 +474,17 @@ private fun VisitRow(
         Box(Modifier.width(36.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.width(2.dp).fillMaxHeight().background(palette.cardBorder))
             Box(
-                Modifier.padding(top = 4.dp)
+                Modifier
+                    .padding(top = 4.dp)
                     .size(12.dp)
                     .background(sourceColor(visit.source, palette), CircleShape)
-                    .border(2.dp, palette.contentBackground, CircleShape)
+                    .border(2.dp, palette.contentBackground, CircleShape),
             )
         }
 
         Column(
-            Modifier.weight(1f)
+            Modifier
+                .weight(1f)
                 .padding(bottom = 18.dp)
                 .background(palette.cardBackground, RoundedCornerShape(18.dp))
                 .clickable(enabled = quote != null, onClick = onToggle)
@@ -495,9 +493,10 @@ private fun VisitRow(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.width(4.dp)
+                    Modifier
+                        .width(4.dp)
                         .height(46.dp)
-                        .background(sourceColor(visit.source, palette), RoundedCornerShape(2.dp))
+                        .background(sourceColor(visit.source, palette), RoundedCornerShape(2.dp)),
                 )
                 Column(
                     Modifier.weight(1f),
@@ -524,10 +523,9 @@ private fun VisitRow(
                     ) {
                         Text(
                             stoppedLine(visit),
-                            style =
-                                MaterialTheme.typography.labelSmall.copy(
-                                    letterSpacing = eyebrowLetterSpacing
-                                ),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                letterSpacing = eyebrowLetterSpacing,
+                            ),
                             color = subtleInk,
                             maxLines = 1,
                         )
@@ -542,17 +540,17 @@ private fun VisitRow(
                     }
                 }
                 Box(
-                    Modifier.padding(top = 4.dp)
+                    Modifier
+                        .padding(top = 4.dp)
                         .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(50))
                         .clickable(onClick = onResume)
-                        .padding(horizontal = 18.dp, vertical = 8.dp)
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
                 ) {
                     Text(
                         "Resume",
-                        style =
-                            MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Medium
-                            ),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                        ),
                         color = accent,
                     )
                 }
@@ -561,11 +559,10 @@ private fun VisitRow(
             if (expanded && quote != null) {
                 Text(
                     quotedDisplay(quote),
-                    style =
-                        MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontStyle = FontStyle.Italic,
-                        ),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = FontFamily.Serif,
+                        fontStyle = FontStyle.Italic,
+                    ),
                     color = ink.copy(alpha = 0.75f),
                 )
             }
@@ -611,13 +608,12 @@ private fun ConfirmDialog(
     )
 }
 
-private fun sourceColor(source: String, palette: CoverBackgroundPalette): Color =
-    when (source) {
-        "readaloud" -> Color(0xFF9A87C4)
-        "audiobook" -> Color(0xFF7FA98F)
-        "otherDevice" -> Color(0xFF878078)
-        else -> palette.ratingAccent
-    }
+private fun sourceColor(source: String, palette: CoverBackgroundPalette): Color = when (source) {
+    "readaloud" -> Color(0xFF9A87C4)
+    "audiobook" -> Color(0xFF7FA98F)
+    "otherDevice" -> Color(0xFF878078)
+    else -> palette.ratingAccent
+}
 
 private fun filterVisits(
     visits: List<ReadingVisit>,
@@ -652,25 +648,22 @@ private fun chartBuckets(
     period: TimelinePeriod,
 ): List<ChartBucket> {
     val today = LocalDate.now(zone)
-    fun bucket(label: String, range: LongRange) =
-        ChartBucket(
-            label = label,
-            minutes =
-                visits.filter { it.startedAt.toLong() in range }.sumOf { it.durationSeconds / 60 },
-            range = range,
-        )
+    fun bucket(label: String, range: LongRange) = ChartBucket(
+        label = label,
+        minutes = visits.filter { it.startedAt.toLong() in range }
+            .sumOf { it.durationSeconds / 60 },
+        range = range,
+    )
     return when (period) {
         TimelinePeriod.SESSION -> emptyList()
-        TimelinePeriod.WEEK ->
-            (0..6).map { offset ->
-                val day = startOfWeek(today).plusDays(offset.toLong())
-                bucket(
-                    day.dayOfWeek
-                        .getDisplayName(JavaTextStyle.NARROW, Locale.getDefault())
-                        .uppercase(),
-                    dayRange(day),
-                )
-            }
+        TimelinePeriod.WEEK -> (0..6).map { offset ->
+            val day = startOfWeek(today).plusDays(offset.toLong())
+            bucket(
+                day.dayOfWeek.getDisplayName(JavaTextStyle.NARROW, Locale.getDefault())
+                    .uppercase(),
+                dayRange(day),
+            )
+        }
         TimelinePeriod.MONTH -> {
             val first = today.withDayOfMonth(1)
             (0 until today.lengthOfMonth()).map { offset ->
@@ -678,18 +671,15 @@ private fun chartBuckets(
                 bucket(if (offset % 7 == 0) "${offset + 1}" else "", dayRange(day))
             }
         }
-        TimelinePeriod.YEAR ->
-            (1..12).map { month ->
-                val first = LocalDate.of(today.year, month, 1)
-                val start = first.atStartOfDay(zone).toInstant().toEpochMilli()
-                val end = first.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
-                bucket(
-                    first.month
-                        .getDisplayName(JavaTextStyle.NARROW, Locale.getDefault())
-                        .uppercase(),
-                    start until end,
-                )
-            }
+        TimelinePeriod.YEAR -> (1..12).map { month ->
+            val first = LocalDate.of(today.year, month, 1)
+            val start = first.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = first.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            bucket(
+                first.month.getDisplayName(JavaTextStyle.NARROW, Locale.getDefault()).uppercase(),
+                start until end,
+            )
+        }
         TimelinePeriod.ALL -> {
             val years = visits.map { it.startDay().year }.distinct().sorted()
             val firstYear = years.firstOrNull() ?: return emptyList()
@@ -717,8 +707,8 @@ private fun dayMinutesText(visits: List<ReadingVisit>): String {
 }
 
 private fun dayLabel(day: LocalDate): String {
-    val formatted =
-        day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).uppercase()
+    val formatted = day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+        .uppercase()
     val today = LocalDate.now(zone)
     return when (day) {
         today -> "TODAY \u00B7 $formatted"
@@ -750,15 +740,9 @@ private fun splitPlacePercent(description: String): Pair<String, String>? {
 }
 
 private fun cardTitle(visit: ReadingVisit): String {
-    splitPlacePercent(visit.endDescription)?.let {
-        return it.first
-    }
-    visit.chapterTitle?.takeIf(String::isNotBlank)?.let {
-        return it
-    }
-    visit.endProgression?.let {
-        return "${(it * 100).roundToInt()}%"
-    }
+    splitPlacePercent(visit.endDescription)?.let { return it.first }
+    visit.chapterTitle?.takeIf(String::isNotBlank)?.let { return it }
+    visit.endProgression?.let { return "${(it * 100).roundToInt()}%" }
     if (visit.endDescription.isNotBlank() && visit.endDescription != "Unknown Chapter") {
         return visit.endDescription
     }
@@ -767,8 +751,7 @@ private fun cardTitle(visit: ReadingVisit): String {
 
 private fun cardSubtitle(visit: ReadingVisit): String? {
     val parts = buildList {
-        splitPlacePercent(visit.startDescription)
-            ?.first
+        splitPlacePercent(visit.startDescription)?.first
             ?.takeIf { it != cardTitle(visit) }
             ?.let { add("From $it") }
         val start = visit.startProgression
@@ -846,24 +829,21 @@ private fun BreadcrumbPill(
     onDismiss: () -> Unit,
 ) {
     Row(
-        Modifier.widthIn(max = 240.dp)
+        Modifier
+            .widthIn(max = 240.dp)
             .background(backgroundColor, RoundedCornerShape(50))
             .border(1.dp, contentColor.copy(alpha = 0.25f), RoundedCornerShape(50)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false)
+            Modifier
+                .weight(1f, fill = false)
                 .clickable(onClick = onClick)
                 .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(16.dp),
-            )
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
             Text(
                 text,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -872,8 +852,9 @@ private fun BreadcrumbPill(
             )
         }
         Box(
-            Modifier.clickable(onClick = onDismiss)
-                .padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
+            Modifier
+                .clickable(onClick = onDismiss)
+                .padding(start = 4.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         ) {
             Icon(
                 Icons.Filled.Close,

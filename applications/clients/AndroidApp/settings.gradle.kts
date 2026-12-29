@@ -14,5 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "StorytellerAndroid"
-
 include(":app")

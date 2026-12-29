@@ -234,3 +234,4 @@ private func encodedKeys(_ update: UserBookRatingUpdate) throws -> [String: Any]
     )
     #expect(PersonalRatingLogic.hasProvidedValue(update))
 }
+

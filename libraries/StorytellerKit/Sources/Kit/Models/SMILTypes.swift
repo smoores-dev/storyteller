@@ -75,8 +75,7 @@ public func findEntry(
     in sections: [SectionInfo],
 ) -> (sectionIndex: Int, entryIndex: Int, offsetIntoEntry: Double)? {
     for (sectionIndex, section) in sections.enumerated() {
-        for (entryIndex, entry) in section.mediaOverlay.enumerated()
-        where
+        for (entryIndex, entry) in section.mediaOverlay.enumerated() where
             entry.cumSumAtEnd > targetTime
         {
             let duration = max(0, entry.end - entry.begin)

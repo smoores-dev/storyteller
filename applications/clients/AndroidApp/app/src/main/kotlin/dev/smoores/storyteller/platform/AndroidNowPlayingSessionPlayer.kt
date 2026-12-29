@@ -48,12 +48,12 @@ internal fun interface AndroidNowPlayingCommandSink {
 }
 
 /**
- * Kotlin/Media3 backend for AndroidNowPlayingPresenter, the Swift implementation of
- * StorytellerKit's NowPlayingPresenting protocol.
+ * Kotlin/Media3 backend for AndroidNowPlayingPresenter, the Swift implementation
+ * of StorytellerKit's NowPlayingPresenting protocol.
  *
- * Mirrors now-playing state into a Player for a future MediaLibrarySession and routes its commands
- * back to the Swift playback actor. Audio transport remains owned by AndroidAudioPlayer and its
- * ExoPlayer backend.
+ * Mirrors now-playing state into a Player for a future MediaLibrarySession and
+ * routes its commands back to the Swift playback actor. Audio transport remains
+ * owned by AndroidAudioPlayer and its ExoPlayer backend.
  */
 @OptIn(UnstableApi::class)
 internal class AndroidNowPlayingSessionPlayer(
@@ -70,7 +70,6 @@ internal class AndroidNowPlayingSessionPlayer(
         val chapters: AndroidNowPlayingAudiobookState?,
         val seekable: Boolean,
     )
-
     private var playlistKey: PlaylistKey? = null
     private var cachedPlaylist: Pair<List<MediaItemData>, Int>? = null
 
@@ -123,13 +122,12 @@ internal class AndroidNowPlayingSessionPlayer(
                 .build()
         }
 
-        val metadataBuilder =
-            MediaMetadata.Builder()
-                .setTitle(snapshot.title)
-                .setArtist(snapshot.artist?.takeIf(String::isNotBlank))
-                .setAlbumTitle(snapshot.albumTitle)
-                .setIsPlayable(true)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
+        val metadataBuilder = MediaMetadata.Builder()
+            .setTitle(snapshot.title)
+            .setArtist(snapshot.artist?.takeIf(String::isNotBlank))
+            .setAlbumTitle(snapshot.albumTitle)
+            .setIsPlayable(true)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
         snapshot.artwork?.let {
             metadataBuilder.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
@@ -191,9 +189,8 @@ internal class AndroidNowPlayingSessionPlayer(
             }
             Player.COMMAND_SEEK_TO_MEDIA_ITEM -> {
                 val state = audiobookState ?: return immediateVoidFuture()
-                val target =
-                    presentedChapterIndices(state).getOrNull(mediaItemIndex)
-                        ?: return immediateVoidFuture()
+                val target = presentedChapterIndices(state).getOrNull(mediaItemIndex)
+                    ?: return immediateVoidFuture()
                 val chapter = state.chapters.getOrNull(target) ?: return immediateVoidFuture()
                 commandSink.send(
                     configuration.token,
@@ -207,33 +204,30 @@ internal class AndroidNowPlayingSessionPlayer(
         snapshot = snapshot?.copy(elapsedSeconds = positionMs.coerceAtLeast(0L) / 1_000.0)
 
         when (seekCommand) {
-            Player.COMMAND_SEEK_BACK ->
-                commandSink.send(
-                    configuration.token,
-                    COMMAND_SKIP_BACKWARD,
-                    configuration.skipBackwardSeconds,
-                    "",
-                )
-            Player.COMMAND_SEEK_FORWARD ->
-                commandSink.send(
-                    configuration.token,
-                    COMMAND_SKIP_FORWARD,
-                    configuration.skipForwardSeconds,
-                    "",
-                )
-            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM ->
-                commandSink.send(
-                    configuration.token,
-                    COMMAND_CHANGE_POSITION,
-                    positionMs.coerceAtLeast(0L) / 1_000.0,
-                    "",
-                )
+            Player.COMMAND_SEEK_BACK -> commandSink.send(
+                configuration.token,
+                COMMAND_SKIP_BACKWARD,
+                configuration.skipBackwardSeconds,
+                "",
+            )
+            Player.COMMAND_SEEK_FORWARD -> commandSink.send(
+                configuration.token,
+                COMMAND_SKIP_FORWARD,
+                configuration.skipForwardSeconds,
+                "",
+            )
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> commandSink.send(
+                configuration.token,
+                COMMAND_CHANGE_POSITION,
+                positionMs.coerceAtLeast(0L) / 1_000.0,
+                "",
+            )
         }
         return immediateVoidFuture()
     }
 
     override fun handleSetPlaybackParameters(
-        playbackParameters: PlaybackParameters
+        playbackParameters: PlaybackParameters,
     ): ListenableFuture<Any> {
         val configuration = commandConfiguration ?: return immediateVoidFuture()
         snapshot = snapshot?.copy(playbackRate = playbackParameters.speed.toDouble())
@@ -250,15 +244,14 @@ internal class AndroidNowPlayingSessionPlayer(
         hasSnapshot: Boolean,
         configuration: AndroidNowPlayingCommandConfiguration?,
     ): Player.Commands {
-        val commands =
-            Player.Commands.Builder()
-                .add(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)
-                .add(Player.COMMAND_GET_METADATA)
-                .add(Player.COMMAND_GET_TIMELINE)
-                // The MediaLibrarySession callback resolves and prepares selected
-                // Storyteller books before these no-op mirror-player operations run.
-                .add(Player.COMMAND_SET_MEDIA_ITEM)
-                .add(Player.COMMAND_PREPARE)
+        val commands = Player.Commands.Builder()
+            .add(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)
+            .add(Player.COMMAND_GET_METADATA)
+            .add(Player.COMMAND_GET_TIMELINE)
+            // The MediaLibrarySession callback resolves and prepares selected
+            // Storyteller books before these no-op mirror-player operations run.
+            .add(Player.COMMAND_SET_MEDIA_ITEM)
+            .add(Player.COMMAND_PREPARE)
 
         if (hasSnapshot && configuration != null) {
             commands
@@ -282,13 +275,12 @@ internal class AndroidNowPlayingSessionPlayer(
         snapshot: AndroidNowPlayingSnapshot,
         nowPlayingMetadata: MediaMetadata,
     ): Pair<List<MediaItemData>, Int> {
-        val key =
-            PlaylistKey(
-                metadata = nowPlayingMetadata,
-                duration = snapshot.durationSeconds,
-                chapters = audiobookState,
-                seekable = commandConfiguration?.supportsChangePlaybackPosition == true,
-            )
+        val key = PlaylistKey(
+            metadata = nowPlayingMetadata,
+            duration = snapshot.durationSeconds,
+            chapters = audiobookState,
+            seekable = commandConfiguration?.supportsChangePlaybackPosition == true,
+        )
         cachedPlaylist?.let { if (playlistKey == key) return it }
         val result = buildChapterPlaylist(snapshot, nowPlayingMetadata)
         playlistKey = key
@@ -302,55 +294,50 @@ internal class AndroidNowPlayingSessionPlayer(
     ): Pair<List<MediaItemData>, Int> {
         val audiobookState = audiobookState
         if (audiobookState == null || audiobookState.chapters.isEmpty()) {
-            val mediaItem =
-                MediaItem.Builder()
-                    .setMediaId(NOW_PLAYING_MEDIA_ID)
-                    .setMediaMetadata(nowPlayingMetadata)
-                    .build()
-            val mediaItemData =
-                MediaItemData.Builder(NOW_PLAYING_MEDIA_ID)
-                    .setMediaItem(mediaItem)
-                    .setMediaMetadata(nowPlayingMetadata)
-                    .setDurationUs(snapshot.durationSeconds.secondsToMicrosecondsOrUnset())
-                    .setIsSeekable(commandConfiguration?.supportsChangePlaybackPosition == true)
-                    .build()
+            val mediaItem = MediaItem.Builder()
+                .setMediaId(NOW_PLAYING_MEDIA_ID)
+                .setMediaMetadata(nowPlayingMetadata)
+                .build()
+            val mediaItemData = MediaItemData.Builder(NOW_PLAYING_MEDIA_ID)
+                .setMediaItem(mediaItem)
+                .setMediaMetadata(nowPlayingMetadata)
+                .setDurationUs(snapshot.durationSeconds.secondsToMicrosecondsOrUnset())
+                .setIsSeekable(commandConfiguration?.supportsChangePlaybackPosition == true)
+                .build()
             return listOf(mediaItemData) to 0
         }
 
         val currentIndex = currentChapterIndex(audiobookState)
         val windowStart = (currentIndex - 1).coerceAtLeast(0)
-        val playlist =
-            presentedChapterIndices(audiobookState).map { index ->
-                val chapter = audiobookState.chapters[index]
-                val title =
-                    if (index < windowStart) {
-                        "Previous · ${chapter.title}"
-                    } else {
-                        chapter.title
-                    }
-                val chapterMetadata =
-                    MediaMetadata.Builder()
-                        .setTitle(title)
-                        .setArtist(snapshot.title)
-                        .setAlbumTitle(snapshot.albumTitle)
-                        .setIsPlayable(true)
-                        .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
-                        .build()
-                val playbackMetadata =
-                    if (index == currentIndex) nowPlayingMetadata else chapterMetadata
-                val mediaID = "$NOW_PLAYING_CHAPTER_PREFIX$index"
-                MediaItemData.Builder(mediaID)
-                    .setMediaItem(
-                        MediaItem.Builder()
-                            .setMediaId(mediaID)
-                            .setMediaMetadata(chapterMetadata)
-                            .build()
-                    )
-                    .setMediaMetadata(playbackMetadata)
-                    .setDurationUs(chapter.durationSeconds.secondsToMicrosecondsOrUnset())
-                    .setIsSeekable(commandConfiguration?.supportsChangePlaybackPosition == true)
-                    .build()
+        val playlist = presentedChapterIndices(audiobookState).map { index ->
+            val chapter = audiobookState.chapters[index]
+            val title = if (index < windowStart) {
+                "Previous · ${chapter.title}"
+            } else {
+                chapter.title
             }
+            val chapterMetadata = MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(snapshot.title)
+                .setAlbumTitle(snapshot.albumTitle)
+                .setIsPlayable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
+                .build()
+            val playbackMetadata =
+                if (index == currentIndex) nowPlayingMetadata else chapterMetadata
+            val mediaID = "$NOW_PLAYING_CHAPTER_PREFIX$index"
+            MediaItemData.Builder(mediaID)
+                .setMediaItem(
+                    MediaItem.Builder()
+                        .setMediaId(mediaID)
+                        .setMediaMetadata(chapterMetadata)
+                        .build(),
+                )
+                .setMediaMetadata(playbackMetadata)
+                .setDurationUs(chapter.durationSeconds.secondsToMicrosecondsOrUnset())
+                .setIsSeekable(commandConfiguration?.supportsChangePlaybackPosition == true)
+                .build()
+        }
         return playlist to (currentIndex - windowStart)
     }
 
@@ -383,12 +370,11 @@ internal class AndroidNowPlayingSessionPlayer(
         private const val NOW_PLAYING_MEDIA_ID = "storyteller-now-playing"
         private const val NOW_PLAYING_CHAPTER_PREFIX = "storyteller-now-playing-chapter-"
 
-        val chapterSeekCommands =
-            listOf(
-                Player.COMMAND_SEEK_TO_MEDIA_ITEM,
-                Player.COMMAND_SEEK_TO_NEXT,
-                Player.COMMAND_SEEK_TO_PREVIOUS,
-            )
+        val chapterSeekCommands = listOf(
+            Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+        )
 
         const val COMMAND_PLAY = "play"
         const val COMMAND_PAUSE = "pause"

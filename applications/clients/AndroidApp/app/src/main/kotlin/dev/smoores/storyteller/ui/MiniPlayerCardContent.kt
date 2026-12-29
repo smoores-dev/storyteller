@@ -149,11 +149,11 @@ internal fun MiniPlayerCardContent(
                 onExpandTap = onExpandTap,
                 contentColor = contentColor,
                 isOrientationLocked = isOrientationLocked,
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(top = MiniPlayerMetrics.scrubRowTopPadding)
-                        .height(MiniPlayerMetrics.scrubRowHeight)
-                        .padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MiniPlayerMetrics.scrubRowTopPadding)
+                    .height(MiniPlayerMetrics.scrubRowHeight)
+                    .padding(horizontal = 16.dp),
             )
         }
 
@@ -169,13 +169,11 @@ internal fun MiniPlayerCardContent(
             onExpandTap = onExpandTap,
             contentColor = contentColor,
             isOrientationLocked = isOrientationLocked,
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(
-                        top = MiniPlayerMetrics.contentRowTopPadding(effectiveSize, hasStatBand)
-                    )
-                    .height(MiniPlayerMetrics.contentRowHeight(hasStatBand))
-                    .padding(horizontal = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = MiniPlayerMetrics.contentRowTopPadding(effectiveSize, hasStatBand))
+                .height(MiniPlayerMetrics.contentRowHeight(hasStatBand))
+                .padding(horizontal = 16.dp),
         )
 
         if (effectiveSize == MiniPlayerSize.LARGE) {
@@ -191,11 +189,11 @@ internal fun MiniPlayerCardContent(
                 onExpandTap = onExpandTap,
                 contentColor = contentColor,
                 isOrientationLocked = isOrientationLocked,
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .padding(top = MiniPlayerMetrics.extraRowTopPadding)
-                        .height(MiniPlayerMetrics.extraRowHeight)
-                        .padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MiniPlayerMetrics.extraRowTopPadding)
+                    .height(MiniPlayerMetrics.extraRowHeight)
+                    .padding(horizontal = 16.dp),
             )
         }
     }
@@ -238,61 +236,57 @@ internal fun MiniPlayerSlotRow(
             val (index, comp) = entry
             Box(
                 contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier.then(
-                            // No expanding widget means the slots share the width
-                            // equally; otherwise only the expanding one grows.
-                            if (comp.isExpanding || !hasExpanding) {
-                                Modifier.weight(1f)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .then(
-                            if (
-                                hasScrubBar &&
-                                    comp != PlayerComplication.SCRUB_BAR &&
-                                    comp != PlayerComplication.TITLE_BLOCK
-                            ) {
-                                Modifier.height(MiniPlayerMetrics.scrubControlHeight)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .slotEditable(SlotRef(region, index), editing),
+                modifier = Modifier
+                    .then(
+                        // No expanding widget means the slots share the width
+                        // equally; otherwise only the expanding one grows.
+                        if (comp.isExpanding || !hasExpanding) {
+                            Modifier.weight(1f)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .then(
+                        if (hasScrubBar &&
+                            comp != PlayerComplication.SCRUB_BAR &&
+                            comp != PlayerComplication.TITLE_BLOCK
+                        ) {
+                            Modifier.height(MiniPlayerMetrics.scrubControlHeight)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .slotEditable(SlotRef(region, index), editing),
             ) {
                 when (comp) {
-                    PlayerComplication.SCRUB_BAR ->
-                        ScrubBarSlot(
-                            display = display,
-                            actions = actions,
-                            editing = editing != null,
-                            contentColor = contentColor,
-                        )
-                    PlayerComplication.TITLE_BLOCK ->
-                        TitleBlockSlot(
-                            config = config,
-                            display = display,
-                            actions = actions,
-                            editing = editing != null,
-                            compactBlock = compactBlock,
-                            trailing = entries.size > 1 && position == entries.size - 1,
-                            onExpandTap = onExpandTap,
-                            contentColor = contentColor,
-                        )
-                    else ->
-                        PlayerComplicationView(
-                            complication = comp,
-                            display = display,
-                            actions = actions,
-                            style = style,
-                            editingPreview = editing != null,
-                            // Stat icons ride the outer edge of the row.
-                            iconTrailing = position >= entries.size / 2.0,
-                            textOnlySlot = SlotLayout.isTextOnly(region),
-                            isOrientationLocked = isOrientationLocked,
-                            contentColor = contentColor,
-                        )
+                    PlayerComplication.SCRUB_BAR -> ScrubBarSlot(
+                        display = display,
+                        actions = actions,
+                        editing = editing != null,
+                        contentColor = contentColor,
+                    )
+                    PlayerComplication.TITLE_BLOCK -> TitleBlockSlot(
+                        config = config,
+                        display = display,
+                        actions = actions,
+                        editing = editing != null,
+                        compactBlock = compactBlock,
+                        trailing = entries.size > 1 && position == entries.size - 1,
+                        onExpandTap = onExpandTap,
+                        contentColor = contentColor,
+                    )
+                    else -> PlayerComplicationView(
+                        complication = comp,
+                        display = display,
+                        actions = actions,
+                        style = style,
+                        editingPreview = editing != null,
+                        // Stat icons ride the outer edge of the row.
+                        iconTrailing = position >= entries.size / 2.0,
+                        textOnlySlot = SlotLayout.isTextOnly(region),
+                        isOrientationLocked = isOrientationLocked,
+                        contentColor = contentColor,
+                    )
                 }
             }
         }
@@ -307,15 +301,13 @@ private fun ScrubBarSlot(
     contentColor: Color,
 ) {
     val onSeek = actions.onSeek
-    val labelStyle =
-        TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium)
-            .copy(fontFeatureSettings = "tnum")
+    val labelStyle = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Medium)
+        .copy(fontFeatureSettings = "tnum")
     // Remaining time is rate-scaled everywhere else, so the elapsed side is
     // scaled to match rather than reporting a raw playhead.
-    val scrubElapsed =
-        display.chapterElapsedSeconds
-            ?.takeIf { display.playbackRate > 0 }
-            ?.div(display.playbackRate)
+    val scrubElapsed = display.chapterElapsedSeconds
+        ?.takeIf { display.playbackRate > 0 }
+        ?.div(display.playbackRate)
 
     Column(Modifier.fillMaxWidth()) {
         Slider(
@@ -323,11 +315,15 @@ private fun ScrubBarSlot(
             onValueChange = { value -> onSeek?.invoke(value.coerceIn(0f, 1f).toDouble()) },
             valueRange = 0f..1f,
             enabled = !editing && onSeek != null,
-            modifier = Modifier.fillMaxWidth().height(MiniPlayerMetrics.scrubControlHeight),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(MiniPlayerMetrics.scrubControlHeight),
         )
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
         ) {
             Text(
                 formatTimeClock(scrubElapsed),
@@ -356,31 +352,32 @@ private fun TitleBlockSlot(
     onExpandTap: (() -> Unit)?,
     contentColor: Color,
 ) {
-    val activeCycle =
-        if (config.leadingStyle == MiniPlayerLeadingStyle.CYCLE && config.cycleShowingSecond) {
-            config.cycleSecond
-        } else {
-            config.cycleFirst
-        }
-    val line1Style =
+    val activeCycle = if (config.leadingStyle == MiniPlayerLeadingStyle.CYCLE &&
+        config.cycleShowingSecond
+    ) {
+        config.cycleSecond
+    } else {
+        config.cycleFirst
+    }
+    val line1Style = when {
+        compactBlock -> MaterialTheme.typography.labelSmall
+        !editing -> editorialTitle(16)
+        else -> editorialTitle(14)
+    }
+    val line2Style = (
         when {
             compactBlock -> MaterialTheme.typography.labelSmall
-            !editing -> editorialTitle(16)
-            else -> editorialTitle(14)
+            !editing -> MaterialTheme.typography.bodySmall
+            else -> MaterialTheme.typography.labelSmall
         }
-    val line2Style =
-        (when {
-                compactBlock -> MaterialTheme.typography.labelSmall
-                !editing -> MaterialTheme.typography.bodySmall
-                else -> MaterialTheme.typography.labelSmall
-            })
-            .copy(fontFeatureSettings = "tnum")
+        ).copy(fontFeatureSettings = "tnum")
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(if (compactBlock) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier.fillMaxWidth().clickable(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) {
@@ -434,14 +431,16 @@ private fun CoverThumb(cover: ImageBitmap?, compactBlock: Boolean, contentColor:
             bitmap = cover,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(coverSize).clip(RoundedCornerShape(6.dp)),
+            modifier = Modifier
+                .size(coverSize)
+                .clip(RoundedCornerShape(6.dp)),
         )
     } else {
         Box(
             contentAlignment = Alignment.Center,
-            modifier =
-                Modifier.size(coverSize)
-                    .background(contentColor.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
+            modifier = Modifier
+                .size(coverSize)
+                .background(contentColor.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.MenuBook,
@@ -457,36 +456,33 @@ private fun CoverThumb(cover: ImageBitmap?, compactBlock: Boolean, contentColor:
 internal fun cycleComponentDisplayText(
     component: MiniPlayerCycleComponent,
     display: PlayerDisplayModel,
-): String =
-    when (component) {
-        MiniPlayerCycleComponent.NONE -> ""
-        MiniPlayerCycleComponent.BOOK_TITLE -> display.bookTitle ?: ""
-        MiniPlayerCycleComponent.CHAPTER_TITLE -> display.chapterTitle ?: display.bookTitle ?: ""
-        MiniPlayerCycleComponent.AUTHOR -> display.authorName ?: ""
-        MiniPlayerCycleComponent.STAT_PAGE ->
-            display.scrollingPageText
-                ?: run {
-                    val current = display.currentPage
-                    val total = display.totalPages
-                    if (current != null && total != null && total > 0) {
-                        "pg. $current / $total"
-                    } else {
-                        "pg. - / -"
-                    }
-                }
-        MiniPlayerCycleComponent.STAT_PERCENT -> {
-            val fraction = display.bookFraction
-            if (fraction != null) {
-                "${(fraction.coerceIn(0.0, 1.0) * 100).roundToInt()}% of book"
-            } else {
-                "--%"
-            }
+): String = when (component) {
+    MiniPlayerCycleComponent.NONE -> ""
+    MiniPlayerCycleComponent.BOOK_TITLE -> display.bookTitle ?: ""
+    MiniPlayerCycleComponent.CHAPTER_TITLE -> display.chapterTitle ?: display.bookTitle ?: ""
+    MiniPlayerCycleComponent.AUTHOR -> display.authorName ?: ""
+    MiniPlayerCycleComponent.STAT_PAGE -> display.scrollingPageText ?: run {
+        val current = display.currentPage
+        val total = display.totalPages
+        if (current != null && total != null && total > 0) {
+            "pg. $current / $total"
+        } else {
+            "pg. - / -"
         }
-        MiniPlayerCycleComponent.STAT_TIME_IN_CHAPTER ->
-            "${formatTimeMinutesSeconds(display.chapterTimeRemaining)} left in chapter"
-        MiniPlayerCycleComponent.STAT_TIME_IN_BOOK ->
-            "${formatTimeHoursMinutes(display.bookTimeRemaining)} left in book"
     }
+    MiniPlayerCycleComponent.STAT_PERCENT -> {
+        val fraction = display.bookFraction
+        if (fraction != null) {
+            "${(fraction.coerceIn(0.0, 1.0) * 100).roundToInt()}% of book"
+        } else {
+            "--%"
+        }
+    }
+    MiniPlayerCycleComponent.STAT_TIME_IN_CHAPTER ->
+        "${formatTimeMinutesSeconds(display.chapterTimeRemaining)} left in chapter"
+    MiniPlayerCycleComponent.STAT_TIME_IN_BOOK ->
+        "${formatTimeHoursMinutes(display.bookTimeRemaining)} left in book"
+}
 
 // Kotlin mirror of MiniPlayerStatBand in MiniPlayerCardContent.swift.
 @Composable
@@ -510,6 +506,9 @@ internal fun MiniPlayerStatBand(
         spacing = 0.dp,
         contentColor = contentColor,
         isOrientationLocked = isOrientationLocked,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 8.dp),
     )
 }

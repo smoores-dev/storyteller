@@ -394,10 +394,7 @@ class EbookPlayerViewModel {
     func handleOnAppear() {
         #if os(iOS)
         recoveryManager = WebViewRecoveryManager(viewModel: self)
-        ScreenWakeLock.shared.set(
-            UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true,
-            reason: .bookOpen,
-        )
+        ScreenWakeLock.shared.set(UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true, reason: .bookOpen)
         #endif
 
         Task { @MainActor in
@@ -430,11 +427,7 @@ class EbookPlayerViewModel {
             _ = self?.recoveryManager?.handleBookStructureReadyIfRecovering()
         }
         #endif
-        session.onPlaybackActivityChanged = {
-            ScreenWakeLock.shared.set(
-                $0 && (UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true)
-            )
-        }
+        session.onPlaybackActivityChanged = { ScreenWakeLock.shared.set($0 && (UserDefaults.standard.object(forKey: "ReaderKeepAwake") as? Bool ?? true)) }
         session.onReadaloudAvailabilityChanged = { [weak self] available in
             self?.styleManager?.setReadaloudModeAvailable(available)
         }
@@ -965,8 +958,7 @@ class EbookPlayerViewModel {
         let fragment = locations?.fragments?.first
         // Page bookmarks store a sentence ID. Selection bookmarks store the CFI as their fragment.
         let hasBookmarkedElement =
-            highlight.isBookmark && fragment?.contains("#") == false
-            && fragment != locations?.partialCfi
+            highlight.isBookmark && fragment?.contains("#") == false && fragment != locations?.partialCfi
         if let cfi = locations?.partialCfi, !hasBookmarkedElement {
             do {
                 try await bridge.sendJsGoToCFICommand(cfi: cfi)

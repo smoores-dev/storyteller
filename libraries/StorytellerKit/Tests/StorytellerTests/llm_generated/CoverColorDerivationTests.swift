@@ -110,20 +110,8 @@ struct CoverColorDerivationTests {
         let audioKey = CoverColorDerivation.key(bookID: bookID, audio: true)
 
         let actor = CoverCacheActor(directory: directory)
-        _ = await actor.deriveColors(
-            bookID: bookID,
-            audio: false,
-            width: 1,
-            height: 1,
-            rgb: [255, 0, 255],
-        )
-        _ = await actor.deriveColors(
-            bookID: bookID,
-            audio: true,
-            width: 1,
-            height: 1,
-            rgb: [0, 255, 0],
-        )
+        _ = await actor.deriveColors(bookID: bookID, audio: false, width: 1, height: 1, rgb: [255, 0, 255])
+        _ = await actor.deriveColors(bookID: bookID, audio: true, width: 1, height: 1, rgb: [0, 255, 0])
         #expect(CoverColorDerivation.cachedColors(forKey: standardKey) != nil)
         #expect(CoverColorDerivation.cachedColors(forKey: audioKey) != nil)
 

@@ -33,10 +33,8 @@ struct SidebarBookInfoTab: View {
         }
         .task(id: metadata?.id) {
             shelfNames = []
-            guard let metadata,
-                let shelves = try? await StaticShelfService.list(sourceID: metadata.sourceID),
-                !Task.isCancelled
-            else { return }
+            guard let metadata, let shelves = try? await StaticShelfService.list(sourceID: metadata.sourceID),
+                !Task.isCancelled else { return }
             shelfNames = shelves.filter { shelf in
                 shelf.books.contains { $0.bookUuid == metadata.uuid }
             }.map(\.name)

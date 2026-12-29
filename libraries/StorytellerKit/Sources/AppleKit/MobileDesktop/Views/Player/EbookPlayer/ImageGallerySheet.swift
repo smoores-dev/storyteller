@@ -142,11 +142,9 @@ private struct GalleryThumbnail: View {
                     let aspect = image.size.height > 0 ? image.size.width / image.size.height : 1
                     Image(uiImage: image)
                         .resizable()
-                        .modifier(
-                            GalleryAspectScaling(
-                                extremeAspect: aspect > 2.5 || aspect < 0.4
-                            )
-                        )
+                        .modifier(GalleryAspectScaling(
+                            extremeAspect: aspect > 2.5 || aspect < 0.4,
+                        ))
                 } else {
                     Rectangle()
                         .fill(Color.secondary.opacity(0.12))

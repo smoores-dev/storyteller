@@ -60,14 +60,12 @@ enum SlotLayout {
         }
         #if os(iOS)
         return [
-            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline,
-            .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
             .sleepTimer, .mirror, .scrollMode, .freeBrowseLock, .orientationLock,
         ]
         #else
         return [
-            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline,
-            .imageGallery, .search, .textSettings,
+            .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
             .sleepTimer, .scrollMode, .freeBrowseLock,
         ]
         #endif
@@ -154,9 +152,7 @@ extension SettingsViewModel {
     func normalizeSlotArrays() {
         #if os(iOS)
         miniPlayerContentRowSlots = SlotLayout.sanitized(
-            miniPlayerContentRowSlots,
-            for: .miniContentRow,
-        )
+            miniPlayerContentRowSlots, for: .miniContentRow)
         miniPlayerStatSlots = SlotLayout.sanitized(miniPlayerStatSlots, for: .miniStatBand)
         miniPlayerScrubRowSlots = SlotLayout.sanitized(miniPlayerScrubRowSlots, for: .miniScrubRow)
         miniPlayerExtraSlots = SlotLayout.sanitized(miniPlayerExtraSlots, for: .miniExtraRow)
@@ -167,9 +163,7 @@ extension SettingsViewModel {
         menuBarSlots = SlotLayout.sanitized(menuBarSlots, for: .menuBar)
         fullPlayerStatSlots = SlotLayout.sanitized(fullPlayerStatSlots, for: .fullPlayerStats)
         fullPlayerControlSlots = SlotLayout.sanitized(
-            fullPlayerControlSlots,
-            for: .fullPlayerControls,
-        )
+            fullPlayerControlSlots, for: .fullPlayerControls)
     }
 
     func slotComplication(_ slot: SlotRef) -> PlayerComplication {
@@ -191,12 +185,12 @@ extension SettingsViewModel {
     private func slotArray(for region: SlotRegion) -> [PlayerComplication] {
         switch region {
             #if os(iOS)
-                case .miniContentRow: return miniPlayerContentRowSlots
-                case .miniStatBand: return miniPlayerStatSlots
-                case .miniScrubRow: return miniPlayerScrubRowSlots
-                case .miniExtraRow: return miniPlayerExtraSlots
+            case .miniContentRow: return miniPlayerContentRowSlots
+            case .miniStatBand: return miniPlayerStatSlots
+            case .miniScrubRow: return miniPlayerScrubRowSlots
+            case .miniExtraRow: return miniPlayerExtraSlots
             #else
-                case .miniContentRow, .miniStatBand, .miniScrubRow, .miniExtraRow: return []
+            case .miniContentRow, .miniStatBand, .miniScrubRow, .miniExtraRow: return []
             #endif
             case .dockLeading: return dockLeadingSlots
             case .dockTrailing: return dockTrailingSlots
@@ -210,12 +204,12 @@ extension SettingsViewModel {
     private func setSlotArray(_ slots: [PlayerComplication], for region: SlotRegion) {
         switch region {
             #if os(iOS)
-                case .miniContentRow: miniPlayerContentRowSlots = slots
-                case .miniStatBand: miniPlayerStatSlots = slots
-                case .miniScrubRow: miniPlayerScrubRowSlots = slots
-                case .miniExtraRow: miniPlayerExtraSlots = slots
+            case .miniContentRow: miniPlayerContentRowSlots = slots
+            case .miniStatBand: miniPlayerStatSlots = slots
+            case .miniScrubRow: miniPlayerScrubRowSlots = slots
+            case .miniExtraRow: miniPlayerExtraSlots = slots
             #else
-                case .miniContentRow, .miniStatBand, .miniScrubRow, .miniExtraRow: break
+            case .miniContentRow, .miniStatBand, .miniScrubRow, .miniExtraRow: break
             #endif
             case .dockLeading: dockLeadingSlots = slots
             case .dockTrailing: dockTrailingSlots = slots

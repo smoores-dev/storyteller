@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 /** Static JNI surface that owns and dispatches to the produced Exo audio players. */
 @Keep
 object AndroidAudioPlayerBridge {
-    @Volatile private var applicationContext: Context? = null
+    @Volatile
+    private var applicationContext: Context? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val players = mutableMapOf<String, ExoAudioPlayer>()
@@ -30,11 +31,14 @@ object AndroidAudioPlayerBridge {
         player(playerID).load(loadID, localPath)
     }
 
-    @JvmStatic fun play(playerID: String) = onMain { players[playerID]?.play() }
+    @JvmStatic
+    fun play(playerID: String) = onMain { players[playerID]?.play() }
 
-    @JvmStatic fun pause(playerID: String) = onMain { players[playerID]?.pause() }
+    @JvmStatic
+    fun pause(playerID: String) = onMain { players[playerID]?.pause() }
 
-    @JvmStatic fun stop(playerID: String) = onMain { players[playerID]?.stop() }
+    @JvmStatic
+    fun stop(playerID: String) = onMain { players[playerID]?.stop() }
 
     @JvmStatic
     fun seek(playerID: String, seconds: Double) = onMain {
@@ -66,39 +70,36 @@ object AndroidAudioPlayerBridge {
         players.remove(playerID)?.release()
     }
 
-    private fun player(playerID: String): ExoAudioPlayer =
-        players.getOrPut(playerID) {
-            ExoAudioPlayer(
-                context =
-                    checkNotNull(applicationContext) {
-                        "AndroidAudioPlayerBridge.initialize(context) was not called"
-                    },
-                callback =
-                    object : ExoAudioPlayer.Callback {
-                        override fun loadDidComplete(
-                            loadID: String,
-                            durationSeconds: Double,
-                            error: String,
-                        ) {
-                            StorytellerAndroidBridge.androidAudioPlayerLoadDidComplete(
-                                playerID,
-                                loadID,
-                                durationSeconds,
-                                error,
-                            )
-                        }
+    private fun player(playerID: String): ExoAudioPlayer = players.getOrPut(playerID) {
+        ExoAudioPlayer(
+            context = checkNotNull(applicationContext) {
+                "AndroidAudioPlayerBridge.initialize(context) was not called"
+            },
+            callback = object : ExoAudioPlayer.Callback {
+                override fun loadDidComplete(
+                    loadID: String,
+                    durationSeconds: Double,
+                    error: String,
+                ) {
+                    StorytellerAndroidBridge.androidAudioPlayerLoadDidComplete(
+                        playerID,
+                        loadID,
+                        durationSeconds,
+                        error,
+                    )
+                }
 
-                        override fun playerEvent(loadID: String, event: String, flag: Boolean) {
-                            StorytellerAndroidBridge.androidAudioPlayerEvent(
-                                playerID,
-                                loadID,
-                                event,
-                                flag,
-                            )
-                        }
-                    },
-            )
-        }
+                override fun playerEvent(loadID: String, event: String, flag: Boolean) {
+                    StorytellerAndroidBridge.androidAudioPlayerEvent(
+                        playerID,
+                        loadID,
+                        event,
+                        flag,
+                    )
+                }
+            },
+        )
+    }
 
     private fun onMain(action: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {

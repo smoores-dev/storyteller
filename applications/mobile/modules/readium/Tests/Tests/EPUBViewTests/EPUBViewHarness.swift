@@ -1,13 +1,12 @@
 // Test support: mounts `EPUBView` the way the Expo native view manager does and
 // exposes the JS<->native traffic a test needs to drive and observe.
 import Foundation
+@testable import Readium
 import ReadiumNavigator
 import ReadiumShared
 import Testing
 import UIKit
 import WebKit
-
-@testable import Readium
 
 /// Stands in for the `WKScriptMessage` WebKit hands to
 /// `EPUBView.userContentController(_:didReceive:)` when the injected
@@ -64,7 +63,7 @@ final class EPUBViewHarness {
         locator: Locator,
         isPlaying: Bool = false,
         scrollMode: Bool = false,
-        chapters: [String: [String]] = [:],
+        chapters: [String: [String]] = [:]
     ) {
         self.chapters = chapters
 
@@ -86,7 +85,7 @@ final class EPUBViewHarness {
         get throws {
             try #require(
                 view.navigator,
-                "EPUBView did not create a navigator (is the publication registered?)",
+                "EPUBView did not create a navigator (is the publication registered?)"
             )
         }
     }
@@ -102,7 +101,7 @@ final class EPUBViewHarness {
     @discardableResult
     func mount(
         fragments: [String] = [],
-        configurePage: (VirtualWebPage) -> Void = { _ in },
+        configurePage: (VirtualWebPage) -> Void = { _ in }
     ) async throws -> EPUBNavigatorViewController {
         view.finalizeProps()
         let navigator = try self.navigator
@@ -113,23 +112,17 @@ final class EPUBViewHarness {
             guard let self, let view, self.deliverReadyOnScroll else {
                 return
             }
-            view.userContentController(
-                WKUserContentController(),
-                didReceive: ScriptMessage(
-                    name: "storytellerInitialLocatorReady"
-                ),
-            )
+            view.userContentController(WKUserContentController(), didReceive: ScriptMessage(
+                name: "storytellerInitialLocatorReady"
+            ))
         }
         navigator.onDocumentLoaded = { [weak self, weak view] in
             guard let self, let view, self.deliverDocumentLoaded else {
                 return
             }
-            view.userContentController(
-                WKUserContentController(),
-                didReceive: ScriptMessage(
-                    name: "storytellerDocumentLoaded"
-                ),
-            )
+            view.userContentController(WKUserContentController(), didReceive: ScriptMessage(
+                name: "storytellerDocumentLoaded"
+            ))
         }
         configurePage(navigator.page)
         navigator.simulateViewDidLoad(fragments: fragments)
@@ -160,7 +153,7 @@ final class EPUBViewHarness {
             return EmittedLocator(
                 href: href,
                 progression: locations?["progression"] as? Double,
-                fragments: locations?["fragments"] as? [String] ?? [],
+                fragments: locations?["fragments"] as? [String] ?? []
             )
         }
     }
@@ -189,7 +182,7 @@ final class EPUBViewHarness {
     @discardableResult
     func waitUntil(
         _ nanoseconds: UInt64 = 5_000_000_000,
-        _ condition: () -> Bool,
+        _ condition: () -> Bool
     ) async -> Bool {
         let deadline = Date().addingTimeInterval(Double(nanoseconds) / 1_000_000_000)
         while Date() < deadline {
@@ -211,10 +204,7 @@ extension Locator {
     static func midChapter(progression: Double = 0.42, fragment: String? = nil) -> Locator {
         Locator(
             href: AnyURL(string: EPUBViewHarness.chapter),
-            locations: Locator.Locations(
-                fragments: fragment.map { [$0] } ?? [],
-                progression: progression,
-            ),
+            locations: Locator.Locations(fragments: fragment.map { [$0] } ?? [], progression: progression)
         )
     }
 
@@ -222,7 +212,7 @@ extension Locator {
     static func chapterStart() -> Locator {
         Locator(
             href: AnyURL(string: EPUBViewHarness.chapter),
-            locations: Locator.Locations(progression: 0),
+            locations: Locator.Locations(progression: 0)
         )
     }
 }

@@ -86,7 +86,8 @@ internal fun ImageGalleryScreen(
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(
-                    Modifier.fillMaxWidth()
+                    Modifier
+                        .fillMaxWidth()
                         .background(palette.surface)
                         .statusBarsPadding()
                         .padding(horizontal = 24.dp)
@@ -96,7 +97,8 @@ internal fun ImageGalleryScreen(
                     Text("Images", style = editorialTitle(34), color = ink)
                     Spacer(Modifier.weight(1f))
                     Box(
-                        Modifier.size(30.dp)
+                        Modifier
+                            .size(30.dp)
                             .border(1.dp, palette.cardBorder, CircleShape)
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
@@ -112,52 +114,49 @@ internal fun ImageGalleryScreen(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(palette.cardBorder))
 
                 when {
-                    loading ->
-                        Box(
-                            Modifier.fillMaxSize().padding(top = 80.dp),
-                            Alignment.TopCenter,
-                        ) {
-                            CircularProgressIndicator(color = palette.ratingAccent)
-                        }
-                    images.isEmpty() ->
-                        Column(
-                            Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 70.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                Icons.Filled.Photo,
-                                null,
-                                tint = subtleInk,
-                                modifier = Modifier.size(34.dp),
+                    loading -> Box(
+                        Modifier.fillMaxSize().padding(top = 80.dp),
+                        Alignment.TopCenter,
+                    ) {
+                        CircularProgressIndicator(color = palette.ratingAccent)
+                    }
+                    images.isEmpty() -> Column(
+                        Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 70.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.Photo,
+                            null,
+                            tint = subtleInk,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Text("No Images", style = editorialTitle(22), color = ink)
+                        Text(
+                            "This book has no indexed images.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = subtleInk,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    else -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(120.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(images, key = { it.id }) { image ->
+                            GalleryCell(
+                                image = image,
+                                palette = palette,
+                                ink = ink,
+                                subtleInk = subtleInk,
+                                loadThumbnail = loadThumbnail,
+                                onClick = { viewing = image },
                             )
-                            Text("No Images", style = editorialTitle(22), color = ink)
-                            Text(
-                                "This book has no indexed images.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = subtleInk,
-                                textAlign = TextAlign.Center,
-                            )
                         }
-                    else ->
-                        LazyVerticalGrid(
-                            columns = GridCells.Adaptive(120.dp),
-                            contentPadding = PaddingValues(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            items(images, key = { it.id }) { image ->
-                                GalleryCell(
-                                    image = image,
-                                    palette = palette,
-                                    ink = ink,
-                                    subtleInk = subtleInk,
-                                    loadThumbnail = loadThumbnail,
-                                    onClick = { viewing = image },
-                                )
-                            }
-                        }
+                    }
                 }
             }
         }
@@ -196,7 +195,8 @@ private fun GalleryCell(
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
-            Modifier.fillMaxWidth()
+            Modifier
+                .fillMaxWidth()
                 .height(104.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(palette.cardBackground),
@@ -222,12 +222,12 @@ private fun GalleryCell(
                 image.kind,
                 fontSize = 10.sp,
                 color = Color.White.copy(alpha = 0.85f),
-                modifier =
-                    Modifier.align(Alignment.BottomStart)
-                        .padding(5.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
             )
         }
         Text(
@@ -277,40 +277,41 @@ private fun ImageGalleryViewer(
                     shown.asImageBitmap(),
                     contentDescription = image.title,
                     contentScale = ContentScale.Fit,
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .pointerInput(image.id) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    scale = (scale * zoom).coerceIn(1f, 8f)
-                                    offset = if (scale > 1f) offset + pan else Offset.Zero
-                                }
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(image.id) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(1f, 8f)
+                                offset = if (scale > 1f) offset + pan else Offset.Zero
                             }
-                            .pointerInput(image.id) {
-                                detectTapGestures(
-                                    onTap = { chromeVisible = !chromeVisible },
-                                    onDoubleTap = {
-                                        if (scale > 1f) {
-                                            scale = 1f
-                                            offset = Offset.Zero
-                                        } else {
-                                            scale = 2.5f
-                                        }
-                                    },
-                                )
-                            }
-                            .graphicsLayer(
-                                scaleX = scale,
-                                scaleY = scale,
-                                translationX = offset.x,
-                                translationY = offset.y,
-                            ),
+                        }
+                        .pointerInput(image.id) {
+                            detectTapGestures(
+                                onTap = { chromeVisible = !chromeVisible },
+                                onDoubleTap = {
+                                    if (scale > 1f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                },
+                            )
+                        }
+                        .graphicsLayer(
+                            scaleX = scale,
+                            scaleY = scale,
+                            translationX = offset.x,
+                            translationY = offset.y,
+                        ),
                 )
             }
 
             if (chromeVisible) {
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth()
+                        Modifier
+                            .fillMaxWidth()
                             .background(Color.Black.copy(alpha = 0.45f))
                             .statusBarsPadding()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -338,7 +339,8 @@ private fun ImageGalleryViewer(
                             )
                         }
                         Box(
-                            Modifier.size(34.dp)
+                            Modifier
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(Color.Black.copy(alpha = 0.45f))
                                 .clickable(onClick = onDismiss),
@@ -361,10 +363,10 @@ private fun ImageGalleryViewer(
                             caption,
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.85f),
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .background(Color.Black.copy(alpha = 0.55f))
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
                 }
@@ -379,4 +381,5 @@ private fun viewerMetaLabel(image: BookImage): String =
         .joinToString(" \u00B7 ")
 
 // Length gate drops junk alt text like "image" or "img".
-private fun viewerCaption(image: BookImage): String? = image.caption?.takeIf { it.length >= 8 }
+private fun viewerCaption(image: BookImage): String? =
+    image.caption?.takeIf { it.length >= 8 }

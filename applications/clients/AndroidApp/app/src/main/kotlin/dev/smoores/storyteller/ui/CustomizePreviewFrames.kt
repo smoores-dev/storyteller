@@ -38,21 +38,19 @@ import dev.smoores.storyteller.model.hasActiveComplication
 // at the real screen edge, so a fixed stand-in replaces the safe area inset.
 private val PreviewSafeAreaBottom = 12.dp
 
-private val MiniPlayerBezel =
-    RoundedCornerShape(
-        topStart = 8.dp,
-        bottomStart = 38.dp,
-        bottomEnd = 38.dp,
-        topEnd = 8.dp,
-    )
+private val MiniPlayerBezel = RoundedCornerShape(
+    topStart = 8.dp,
+    bottomStart = 38.dp,
+    bottomEnd = 38.dp,
+    topEnd = 8.dp,
+)
 
-private val MenuBarBezel =
-    RoundedCornerShape(
-        topStart = 38.dp,
-        bottomStart = 8.dp,
-        bottomEnd = 8.dp,
-        topEnd = 38.dp,
-    )
+private val MenuBarBezel = RoundedCornerShape(
+    topStart = 38.dp,
+    bottomStart = 8.dp,
+    bottomEnd = 8.dp,
+    topEnd = 38.dp,
+)
 
 @Composable
 internal fun MiniPlayerPreviewFrame(
@@ -112,12 +110,11 @@ private fun PreviewFrameBox(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier =
-            modifier
-                .padding(horizontal = 4.dp)
-                .clip(bezel)
-                .background(backgroundColor)
-                .border(4.dp, LocalContentColor.current.copy(alpha = 0.25f), bezel),
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .clip(bezel)
+            .background(backgroundColor)
+            .border(4.dp, LocalContentColor.current.copy(alpha = 0.25f), bezel),
         content = content,
     )
 }
@@ -135,23 +132,23 @@ private fun FakePage(
     ) {
         repeat(lineCount) { line ->
             Box(
-                Modifier.fillMaxWidth()
+                Modifier
+                    .fillMaxWidth()
                     .padding(end = fakeLineTrailingPadding(line))
                     .height(6.dp)
-                    .background(lineColor, RoundedCornerShape(2.dp))
+                    .background(lineColor, RoundedCornerShape(2.dp)),
             )
         }
     }
 }
 
-private fun fakeLineTrailingPadding(line: Int): Dp =
-    when (line % 5) {
-        0 -> 0.dp
-        1 -> 12.dp
-        2 -> 4.dp
-        3 -> 40.dp
-        else -> 8.dp
-    }
+private fun fakeLineTrailingPadding(line: Int): Dp = when (line % 5) {
+    0 -> 0.dp
+    1 -> 12.dp
+    2 -> 4.dp
+    3 -> 40.dp
+    else -> 8.dp
+}
 
 // The GlassEffectModifier stand-in: same tinted Surface idiom ReaderAudioCard
 // uses for the real card.
@@ -204,164 +201,158 @@ internal fun CustomizePreviewDock(
     var demoRate by remember { mutableDoubleStateOf(1.0) }
     var demoProgress by remember { mutableDoubleStateOf(0.42) }
 
-    val demoDisplay =
-        PlayerDisplayModel.sample.copy(
-            isPlaying = demoPlaying,
-            playbackRate = demoRate,
-            chapterProgress = demoProgress,
-            bookFraction = 0.73,
-            isScrollingMode = isScrollingMode,
-            freeBrowseMode = freeBrowseMode,
-        )
+    val demoDisplay = PlayerDisplayModel.sample.copy(
+        isPlaying = demoPlaying,
+        playbackRate = demoRate,
+        chapterProgress = demoProgress,
+        bookFraction = 0.73,
+        isScrollingMode = isScrollingMode,
+        freeBrowseMode = freeBrowseMode,
+    )
 
-    val demoActions =
-        PlayerActions(
-            onPlayPause = { demoPlaying = !demoPlaying },
-            onSkipBackward = { demoProgress = (demoProgress - 0.05).coerceAtLeast(0.0) },
-            onSkipForward = { demoProgress = (demoProgress + 0.05).coerceAtMost(1.0) },
-            onRateChange = { demoRate = it },
-            onSeek = { demoProgress = it.coerceIn(0.0, 1.0) },
-            onLeadingTap = {
-                if (miniPlayer.leadingStyle == MiniPlayerLeadingStyle.CYCLE) {
-                    onToggleCycleShowingSecond()
-                }
-            },
-            onToggleMirror = onToggleMirror,
-            onToggleScrollingMode = onToggleScrollingMode,
-            onToggleFreeBrowse = onToggleFreeBrowse,
-            onToggleOrientationLock = onToggleOrientationLock,
-        )
+    val demoActions = PlayerActions(
+        onPlayPause = { demoPlaying = !demoPlaying },
+        onSkipBackward = { demoProgress = (demoProgress - 0.05).coerceAtLeast(0.0) },
+        onSkipForward = { demoProgress = (demoProgress + 0.05).coerceAtMost(1.0) },
+        onRateChange = { demoRate = it },
+        onSeek = { demoProgress = it.coerceIn(0.0, 1.0) },
+        onLeadingTap = {
+            if (miniPlayer.leadingStyle == MiniPlayerLeadingStyle.CYCLE) {
+                onToggleCycleShowingSecond()
+            }
+        },
+        onToggleMirror = onToggleMirror,
+        onToggleScrollingMode = onToggleScrollingMode,
+        onToggleFreeBrowse = onToggleFreeBrowse,
+        onToggleOrientationLock = onToggleOrientationLock,
+    )
 
     val hasStatBand = miniPlayer.statSlots.hasActiveComplication
     val hasDockControls = dock.centerSlots.hasActiveComplication
     val hasDockContent =
         (dock.leadingSlots + dock.trailingSlots + dock.centerSlots).hasActiveComplication
 
-    val cardBandHeight =
-        MiniPlayerMetrics.bottomBandHeight(
-            showStats = hasStatBand,
-            navInset = PreviewSafeAreaBottom,
-        )
-    val cardInset =
-        MiniPlayerMetrics.compactHeight(
-            size = miniPlayer.size,
-            showStats = hasStatBand,
-        ) + cardBandHeight
-    val dockInset =
-        if (hasDockContent) {
-            DockMetrics.reservedBottomInset(withPlaybackControls = hasDockControls) + 8.dp
-        } else {
-            PreviewSafeAreaBottom
-        }
+    val cardBandHeight = MiniPlayerMetrics.bottomBandHeight(
+        showStats = hasStatBand,
+        navInset = PreviewSafeAreaBottom,
+    )
+    val cardInset = MiniPlayerMetrics.compactHeight(
+        size = miniPlayer.size,
+        showStats = hasStatBand,
+    ) + cardBandHeight
+    val dockInset = if (hasDockContent) {
+        DockMetrics.reservedBottomInset(withPlaybackControls = hasDockControls) + 8.dp
+    } else {
+        PreviewSafeAreaBottom
+    }
     // No blank page above the widget; a floating miniplayer gets a sliver so the
     // preview reads as overlapping the page rather than reserving space.
-    val floatGap =
-        if (widget == CustomizePreviewWidget.MINI_PLAYER && !alwaysShowMiniPlayer) {
-            8.dp
-        } else {
-            0.dp
-        }
-    val stripHeight =
-        maxOf(
-            when (widget) {
-                CustomizePreviewWidget.MINI_PLAYER -> cardInset + floatGap
-                CustomizePreviewWidget.DOCK -> dockInset
-            },
-            48.dp,
-        )
+    val floatGap = if (widget == CustomizePreviewWidget.MINI_PLAYER && !alwaysShowMiniPlayer) {
+        8.dp
+    } else {
+        0.dp
+    }
+    val stripHeight = maxOf(
+        when (widget) {
+            CustomizePreviewWidget.MINI_PLAYER -> cardInset + floatGap
+            CustomizePreviewWidget.DOCK -> dockInset
+        },
+        48.dp,
+    )
 
-    val progressEnabled =
-        when (widget) {
-            CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressIndicator
-            CustomizePreviewWidget.DOCK -> dock.progressIndicator
-        }
-    val progressScope =
-        when (widget) {
-            CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressScope
-            CustomizePreviewWidget.DOCK -> dock.progressScope
-        }
-    val progressThickness =
-        when (widget) {
-            CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressThickness
-            CustomizePreviewWidget.DOCK -> dock.progressThickness
-        }
-    val progressValue =
-        if (progressScope == MiniPlayerProgressScope.BOOK) {
-            demoDisplay.bookFraction ?: 0.0
-        } else {
-            demoProgress
-        }
+    val progressEnabled = when (widget) {
+        CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressIndicator
+        CustomizePreviewWidget.DOCK -> dock.progressIndicator
+    }
+    val progressScope = when (widget) {
+        CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressScope
+        CustomizePreviewWidget.DOCK -> dock.progressScope
+    }
+    val progressThickness = when (widget) {
+        CustomizePreviewWidget.MINI_PLAYER -> miniPlayer.progressThickness
+        CustomizePreviewWidget.DOCK -> dock.progressThickness
+    }
+    val progressValue = if (progressScope == MiniPlayerProgressScope.BOOK) {
+        demoDisplay.bookFraction ?: 0.0
+    } else {
+        demoProgress
+    }
 
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         CustomizePreviewLabel()
 
-        Box(Modifier.fillMaxWidth().height(stripHeight).background(backgroundColor)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(stripHeight)
+                .background(backgroundColor),
+        ) {
             when (widget) {
-                CustomizePreviewWidget.MINI_PLAYER ->
-                    PreviewChromeCard(
-                        backgroundColor = backgroundColor,
-                        foregroundColor = foregroundColor,
-                    ) {
-                        Box(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth()) {
-                                MiniPlayerCardContent(
-                                    config = miniPlayer,
-                                    display = demoDisplay,
-                                    actions = demoActions,
-                                    contentColor = foregroundColor,
-                                    backgroundColor = backgroundColor,
-                                    isOrientationLocked = isOrientationLocked,
-                                )
-                                Box(Modifier.fillMaxWidth().height(cardBandHeight)) {
-                                    if (hasStatBand) {
-                                        MiniPlayerStatBand(
-                                            config = miniPlayer,
-                                            display = demoDisplay,
-                                            actions = demoActions,
-                                            contentColor = foregroundColor,
-                                            isOrientationLocked = isOrientationLocked,
-                                            modifier =
-                                                Modifier.align(Alignment.BottomCenter)
-                                                    .padding(
-                                                        bottom =
-                                                            MiniPlayerMetrics.statBandInset(
-                                                                PreviewSafeAreaBottom
-                                                            )
-                                                    ),
-                                        )
-                                    }
+                CustomizePreviewWidget.MINI_PLAYER -> PreviewChromeCard(
+                    backgroundColor = backgroundColor,
+                    foregroundColor = foregroundColor,
+                ) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            MiniPlayerCardContent(
+                                config = miniPlayer,
+                                display = demoDisplay,
+                                actions = demoActions,
+                                contentColor = foregroundColor,
+                                backgroundColor = backgroundColor,
+                                isOrientationLocked = isOrientationLocked,
+                            )
+                            Box(Modifier.fillMaxWidth().height(cardBandHeight)) {
+                                if (hasStatBand) {
+                                    MiniPlayerStatBand(
+                                        config = miniPlayer,
+                                        display = demoDisplay,
+                                        actions = demoActions,
+                                        contentColor = foregroundColor,
+                                        isOrientationLocked = isOrientationLocked,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(
+                                                bottom = MiniPlayerMetrics.statBandInset(
+                                                    PreviewSafeAreaBottom,
+                                                ),
+                                            ),
+                                    )
                                 }
                             }
-                            Box(
-                                Modifier.align(Alignment.TopCenter)
-                                    .padding(top = MiniPlayerMetrics.grabberTopPadding)
-                                    .size(width = 36.dp, height = 5.dp)
-                                    .background(
-                                        foregroundColor.copy(alpha = 0.5f),
-                                        RoundedCornerShape(2.5.dp),
-                                    )
-                            )
                         }
-                    }
-
-                CustomizePreviewWidget.DOCK ->
-                    if (hasDockContent) {
-                        ReaderDock(
-                            leadingSlots = dock.leadingSlots,
-                            trailingSlots = dock.trailingSlots,
-                            centerSlots = dock.centerSlots,
-                            transparency = dock.transparency,
-                            display = demoDisplay,
-                            actions = demoActions,
-                            backgroundColor = backgroundColor,
-                            contentColor = foregroundColor,
-                            positionAtTop = false,
-                            mirrored = miniPlayer.mirrored,
-                            isOrientationLocked = isOrientationLocked,
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                        Box(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = MiniPlayerMetrics.grabberTopPadding)
+                                .size(width = 36.dp, height = 5.dp)
+                                .background(
+                                    foregroundColor.copy(alpha = 0.5f),
+                                    RoundedCornerShape(2.5.dp),
+                                ),
                         )
                     }
+                }
+
+                CustomizePreviewWidget.DOCK -> if (hasDockContent) {
+                    ReaderDock(
+                        leadingSlots = dock.leadingSlots,
+                        trailingSlots = dock.trailingSlots,
+                        centerSlots = dock.centerSlots,
+                        transparency = dock.transparency,
+                        display = demoDisplay,
+                        actions = demoActions,
+                        backgroundColor = backgroundColor,
+                        contentColor = foregroundColor,
+                        positionAtTop = false,
+                        mirrored = miniPlayer.mirrored,
+                        isOrientationLocked = isOrientationLocked,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth(),
+                    )
+                }
             }
 
             if (progressEnabled) {

@@ -95,9 +95,7 @@ public actor LiveReadingSyncActor {
             onPeerFound: { id, host, port in
                 Task {
                     await LiveReadingSyncActor.shared.registerPeer(
-                        id: id,
-                        host: host,
-                        port: port,
+                        id: id, host: host, port: port
                     )
                 }
             },

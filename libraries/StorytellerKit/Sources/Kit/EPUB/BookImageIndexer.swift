@@ -113,18 +113,16 @@ public enum BookImageIndexer {
             }
 
             let kindSource = [caption ?? "", alt, epubType, filename].joined(separator: " ")
-            items.append(
-                BookImageItem(
-                    sectionIndex: sectionIndex,
-                    sectionId: sectionId,
-                    imagePath: imagePath,
-                    elementId: elementId.isEmpty ? nil : elementId,
-                    altText: alt.isEmpty ? nil : alt,
-                    caption: caption?.isEmpty == false ? caption : nil,
-                    kind: .inferred(from: kindSource),
-                    pageLabel: currentPageLabel,
-                )
-            )
+            items.append(BookImageItem(
+                sectionIndex: sectionIndex,
+                sectionId: sectionId,
+                imagePath: imagePath,
+                elementId: elementId.isEmpty ? nil : elementId,
+                altText: alt.isEmpty ? nil : alt,
+                caption: caption?.isEmpty == false ? caption : nil,
+                kind: .inferred(from: kindSource),
+                pageLabel: currentPageLabel,
+            ))
         }
         return items
     }

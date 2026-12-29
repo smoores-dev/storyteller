@@ -5,8 +5,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,14 +28,10 @@ class AndroidNowPlayingSessionPlayerTest {
         assertSame(originalItem, player.currentMediaItem)
         assertEquals(25_000L, player.currentPosition)
 
-        player.updateAudiobookState(
-            chapters.copy(currentChapterID = "chapter-5", currentChapterIndex = 4)
-        )
+        player.updateAudiobookState(chapters.copy(currentChapterID = "chapter-5", currentChapterIndex = 4))
         assertEquals("Ending", player.currentMediaItem?.mediaMetadata?.title)
         assertEquals(180_000L, player.duration)
-        player.configureCommands(
-            commandConfiguration().copy(supportsChangePlaybackPosition = false)
-        )
+        player.configureCommands(commandConfiguration().copy(supportsChangePlaybackPosition = false))
         assertFalse(player.isCurrentMediaItemSeekable)
         player.configureCommands(commandConfiguration())
         assertTrue(player.isCurrentMediaItemSeekable)
@@ -84,10 +80,11 @@ class AndroidNowPlayingSessionPlayerTest {
     @Test
     fun publishesChapterStateAndForwardsCommands() {
         val commands = mutableListOf<ReceivedCommand>()
-        val player =
-            AndroidNowPlayingSessionPlayer(Looper.getMainLooper()) { token, command, value, text ->
-                commands += ReceivedCommand(token, command, value, text)
-            }
+        val player = AndroidNowPlayingSessionPlayer(
+            Looper.getMainLooper(),
+        ) { token, command, value, text ->
+            commands += ReceivedCommand(token, command, value, text)
+        }
         player.configureCommands(commandConfiguration())
         player.update(snapshot())
 
@@ -132,23 +129,23 @@ class AndroidNowPlayingSessionPlayerTest {
     @Test
     fun publishesChaptersAsASelectableQueue() {
         val commands = mutableListOf<ReceivedCommand>()
-        val player =
-            AndroidNowPlayingSessionPlayer(Looper.getMainLooper()) { token, command, value, text ->
-                commands += ReceivedCommand(token, command, value, text)
-            }
+        val player = AndroidNowPlayingSessionPlayer(
+            Looper.getMainLooper(),
+        ) { token, command, value, text ->
+            commands += ReceivedCommand(token, command, value, text)
+        }
         player.configureCommands(commandConfiguration())
         player.update(snapshot())
         player.updateAudiobookState(
             AndroidNowPlayingAudiobookState(
                 currentChapterID = "chapter-2",
                 currentChapterIndex = 1,
-                chapters =
-                    listOf(
-                        AndroidNowPlayingChapter("chapter-1", "Chapter 1", 100.0),
-                        AndroidNowPlayingChapter("chapter-2", "Chapter 2", 120.0),
-                        AndroidNowPlayingChapter("chapter-3", "Chapter 3", 140.0),
-                    ),
-            )
+                chapters = listOf(
+                    AndroidNowPlayingChapter("chapter-1", "Chapter 1", 100.0),
+                    AndroidNowPlayingChapter("chapter-2", "Chapter 2", 120.0),
+                    AndroidNowPlayingChapter("chapter-3", "Chapter 3", 140.0),
+                ),
+            ),
         )
 
         assertEquals(3, player.mediaItemCount)
@@ -178,10 +175,11 @@ class AndroidNowPlayingSessionPlayerTest {
     @Test
     fun windowsTheQueueToStartOneChapterBeforeTheActiveOne() {
         val commands = mutableListOf<ReceivedCommand>()
-        val player =
-            AndroidNowPlayingSessionPlayer(Looper.getMainLooper()) { token, command, value, text ->
-                commands += ReceivedCommand(token, command, value, text)
-            }
+        val player = AndroidNowPlayingSessionPlayer(
+            Looper.getMainLooper(),
+        ) { token, command, value, text ->
+            commands += ReceivedCommand(token, command, value, text)
+        }
         player.configureCommands(commandConfiguration())
         player.update(snapshot())
         player.updateAudiobookState(windowedAudiobookState())
@@ -209,10 +207,11 @@ class AndroidNowPlayingSessionPlayerTest {
     @Test
     fun nextAndPreviousTravelAsChapterGesturesWithoutLocalResolution() {
         val commands = mutableListOf<ReceivedCommand>()
-        val player =
-            AndroidNowPlayingSessionPlayer(Looper.getMainLooper()) { token, command, value, text ->
-                commands += ReceivedCommand(token, command, value, text)
-            }
+        val player = AndroidNowPlayingSessionPlayer(
+            Looper.getMainLooper(),
+        ) { token, command, value, text ->
+            commands += ReceivedCommand(token, command, value, text)
+        }
         player.configureCommands(commandConfiguration())
         player.update(snapshot())
         player.updateAudiobookState(windowedAudiobookState())
@@ -248,7 +247,7 @@ class AndroidNowPlayingSessionPlayerTest {
                 currentChapterID = "chapter-1",
                 currentChapterIndex = 0,
                 chapters = listOf(AndroidNowPlayingChapter("chapter-1", "Chapter 1", 100.0)),
-            )
+            ),
         )
 
         assertFalse(player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
@@ -279,7 +278,7 @@ class AndroidNowPlayingSessionPlayerTest {
     fun positionSeekingFollowsTheCommandConfiguration() {
         val player = AndroidNowPlayingSessionPlayer(Looper.getMainLooper()) { _, _, _, _ -> }
         player.configureCommands(
-            commandConfiguration().copy(supportsChangePlaybackPosition = false)
+            commandConfiguration().copy(supportsChangePlaybackPosition = false),
         )
         player.update(snapshot())
 
@@ -288,40 +287,36 @@ class AndroidNowPlayingSessionPlayerTest {
         assertTrue(player.isCommandAvailable(Player.COMMAND_SEEK_FORWARD))
     }
 
-    private fun snapshot() =
-        AndroidNowPlayingSnapshot(
-            title = "The Book",
-            artist = "Chapter 2",
-            albumTitle = "The Author",
-            durationSeconds = 120.0,
-            elapsedSeconds = 12.5,
-            playbackRate = 1.25,
-            isPlaying = true,
-            artwork = byteArrayOf(1, 2, 3),
-        )
+    private fun snapshot() = AndroidNowPlayingSnapshot(
+        title = "The Book",
+        artist = "Chapter 2",
+        albumTitle = "The Author",
+        durationSeconds = 120.0,
+        elapsedSeconds = 12.5,
+        playbackRate = 1.25,
+        isPlaying = true,
+        artwork = byteArrayOf(1, 2, 3),
+    )
 
-    private fun windowedAudiobookState() =
-        AndroidNowPlayingAudiobookState(
-            currentChapterID = "chapter-4",
-            currentChapterIndex = 3,
-            chapters =
-                listOf(
-                    AndroidNowPlayingChapter("chapter-1", "Intro", 100.0),
-                    AndroidNowPlayingChapter("chapter-2", "Rising", 120.0),
-                    AndroidNowPlayingChapter("chapter-3", "Climax", 140.0),
-                    AndroidNowPlayingChapter("chapter-4", "Falling", 160.0),
-                    AndroidNowPlayingChapter("chapter-5", "Ending", 180.0),
-                ),
-        )
+    private fun windowedAudiobookState() = AndroidNowPlayingAudiobookState(
+        currentChapterID = "chapter-4",
+        currentChapterIndex = 3,
+        chapters = listOf(
+            AndroidNowPlayingChapter("chapter-1", "Intro", 100.0),
+            AndroidNowPlayingChapter("chapter-2", "Rising", 120.0),
+            AndroidNowPlayingChapter("chapter-3", "Climax", 140.0),
+            AndroidNowPlayingChapter("chapter-4", "Falling", 160.0),
+            AndroidNowPlayingChapter("chapter-5", "Ending", 180.0),
+        ),
+    )
 
-    private fun commandConfiguration() =
-        AndroidNowPlayingCommandConfiguration(
-            token = "commands",
-            skipForwardSeconds = 15.0,
-            skipBackwardSeconds = 10.0,
-            supportsChangePlaybackPosition = true,
-            supportsChangePlaybackRate = true,
-        )
+    private fun commandConfiguration() = AndroidNowPlayingCommandConfiguration(
+        token = "commands",
+        skipForwardSeconds = 15.0,
+        skipBackwardSeconds = 10.0,
+        supportsChangePlaybackPosition = true,
+        supportsChangePlaybackRate = true,
+    )
 
     private data class ReceivedCommand(
         val token: String,

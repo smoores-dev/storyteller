@@ -37,12 +37,11 @@
 // in the view cannot quietly depend on Readium behaving perfectly), the rest
 // assert what `EPUBView` must do about it.
 import Foundation
+@preconcurrency import WebKit
 import ReadiumNavigator
 import ReadiumShared
 import Testing
 import UIKit
-@preconcurrency import WebKit
-
 @testable import Readium
 
 /// WebKit and the view both have to be touched from the main thread.
@@ -67,22 +66,17 @@ struct StaleLocationReportTests {
     @Test func userPageTurnReachesJavaScript() async throws {
         let harness = EPUBViewHarness(locator: .midChapter(progression: savedProgression))
         let navigator = try await harness.mount(fragments: fragments)
-        _ = await harness.waitUntil {
-            navigator.currentLocation?.locations.progression == savedProgression
-        }
+        _ = await harness.waitUntil { navigator.currentLocation?.locations.progression == savedProgression }
         await harness.settle()
 
         let before = harness.emitted.count
         navigator.simulateUserPageTurn(to: 0.55, focusedFragment: "p28")
         let reported = await harness.waitUntil { harness.emitted.count > before }
 
-        #expect(
-            reported,
-            "a page turn the reader made must reach JavaScript, saw \(harness.emitted)",
-        )
+        #expect(reported, "a page turn the reader made must reach JavaScript, saw \(harness.emitted)")
         #expect(
             harness.emitted.last?.progression == 0.55,
-            "the reader's own page turn must be reported as it happened, saw \(harness.emitted)",
+            "the reader's own page turn must be reported as it happened, saw \(harness.emitted)"
         )
     }
 
@@ -120,7 +114,7 @@ struct StaleLocationReportTests {
         }
         #expect(
             stale,
-            "expected the unreported spread to read as the chapter start, saw \(reportedProgressions(navigator))",
+            "expected the unreported spread to read as the chapter start, saw \(reportedProgressions(navigator))"
         )
         // The web view has not been scrolled to the saved position yet either: the
         // pending-location scroll happens 0.2s after the document loads.
@@ -131,7 +125,7 @@ struct StaleLocationReportTests {
         }
         #expect(
             corrected,
-            "the corrected progression never arrived, saw \(reportedProgressions(navigator))",
+            "the corrected progression never arrived, saw \(reportedProgressions(navigator))"
         )
     }
 
@@ -177,9 +171,9 @@ struct StaleLocationReportTests {
         #expect(
             echoes.isEmpty,
             """
-            EPUBView reported the start of the chapter to JavaScript while Readium was restoring \
-            the saved position. Emitted after the reload: \(afterReload)
-            """,
+            EPUBView reported the start of the chapter to JavaScript while Readium \
+            was restoring the saved position. Emitted after the reload: \(afterReload)
+            """
         )
     }
 
@@ -209,8 +203,7 @@ struct StaleLocationReportTests {
 
         // Round trip whatever was reported, exactly as the optimistic cache patch
         // would, then check where the reader ends up.
-        let stored =
-            harness.emitted.last?.locatorValue(savedFragment: savedFragment)
+        let stored = harness.emitted.last?.locatorValue(savedFragment: savedFragment)
             ?? .midChapter(progression: savedProgression, fragment: savedFragment)
         harness.pushLocator(stored)
         await harness.settle()
@@ -221,11 +214,11 @@ struct StaleLocationReportTests {
         let jumpedToStart = harness.goCalls.contains { ($0.locations.progression ?? 0) == 0 }
         #expect(
             !jumpedToStart,
-            "A locator produced during the restore made EPUBView navigate to the beginning of the chapter. go() calls: \(goCalls)",
+            "A locator produced during the restore made EPUBView navigate to the beginning of the chapter. go() calls: \(goCalls)"
         )
         #expect(
             navigator.currentLocation?.locations.progression == savedProgression,
-            "the reader should still be where they were, saw \(reportedProgressions(navigator))",
+            "the reader should still be where they were, saw \(reportedProgressions(navigator))"
         )
     }
 
@@ -257,7 +250,7 @@ struct StaleLocationReportTests {
         let echoes = afterReload.filter(\.isChapterStart)
         #expect(
             echoes.isEmpty,
-            "EPUBView failed open and reported the stale chapter start for a book with no media overlays: \(afterReload)",
+            "EPUBView failed open and reported the stale chapter start for a book with no media overlays: \(afterReload)"
         )
     }
 
@@ -270,11 +263,10 @@ struct StaleLocationReportTests {
     /// (`EPUBNavigatorViewController.swift:700-731`). A clip-tagged locator compared
     /// against it is therefore never "the same position", which is what `!=` already
     /// returns.
-    @Test func navigatorLocationCarriesNoClipIdSoFragmentEqualityCannotGateNavigation() async throws
-    {
+    @Test func navigatorLocationCarriesNoClipIdSoFragmentEqualityCannotGateNavigation() async throws {
         let harness = EPUBViewHarness(
             locator: .midChapter(progression: savedProgression, fragment: savedFragment),
-            chapters: [EPUBViewHarness.chapter: fragments],
+            chapters: [EPUBViewHarness.chapter: fragments]
         )
         let navigator = try await harness.mount(fragments: fragments)
         _ = await harness.waitUntil {
@@ -289,13 +281,10 @@ struct StaleLocationReportTests {
         await harness.settle()
 
         let emitted = try #require(harness.emitted.last, "nothing was emitted")
-        #expect(
-            !emitted.fragments.isEmpty,
-            "expected EPUBView to merge a clip id into what it reports",
-        )
+        #expect(!emitted.fragments.isEmpty, "expected EPUBView to merge a clip id into what it reports")
         #expect(
             navigator.currentLocation?.locations.fragments.isEmpty ?? true,
-            "the navigator's own locator gained a fragment; the comparison below would no longer be a no-op",
+            "the navigator's own locator gained a fragment; the comparison below would no longer be a no-op"
         )
     }
 
@@ -351,16 +340,13 @@ struct StaleLocationReportTests {
         )
         await harness.settle()
 
-        let wentBackwards = harness.goCalls[beforePush...].contains {
-            ($0.locations.progression ?? 1) < 0.55
-        }
+        let wentBackwards = harness.goCalls[beforePush...].contains { ($0.locations.progression ?? 1) < 0.55 }
         #expect(
             !wentBackwards,
             """
-            A prop locator that lagged behind the reader made EPUBView navigate backwards inside \
-            the chapter. go() calls: \
-            \(harness.goCalls.map { "\($0.locations.progression.map(String.init(describing:)) ?? "nil")" })
-            """,
+            A prop locator that lagged behind the reader made EPUBView navigate \
+            backwards inside the chapter. go() calls: \(harness.goCalls.map { "\($0.locations.progression.map(String.init(describing:)) ?? "nil")" })
+            """
         )
     }
 
@@ -394,12 +380,10 @@ struct StaleLocationReportTests {
         harness.pushLocator(.midChapter(progression: 0.2, fragment: "p8"))
         await harness.settle()
 
-        let wentBackwards = harness.goCalls[beforePush...].contains {
-            ($0.locations.progression ?? 1) < 0.55
-        }
+        let wentBackwards = harness.goCalls[beforePush...].contains { ($0.locations.progression ?? 1) < 0.55 }
         #expect(
             !wentBackwards,
-            "A locator from outside the reader's own navigation jumped them back to 0.2: \(harness.goCalls[beforePush...])",
+            "A locator from outside the reader's own navigation jumped them back to 0.2: \(harness.goCalls[beforePush...])"
         )
     }
 
@@ -424,7 +408,7 @@ struct StaleLocationReportTests {
         await harness.settle()
         #expect(
             harness.emitted.count == beforeReload,
-            "nothing should be reported while the app is in the background, saw \(Array(harness.emitted.dropFirst(beforeReload)))",
+            "nothing should be reported while the app is in the background, saw \(Array(harness.emitted.dropFirst(beforeReload)))"
         )
 
         navigator.simulateDidBecomeActive(fragments: fragments)
@@ -437,7 +421,7 @@ struct StaleLocationReportTests {
         let echoes = afterReload.filter(\.isChapterStart)
         #expect(
             echoes.isEmpty,
-            "the reload flushed on becoming active echoed the chapter start: \(afterReload)",
+            "the reload flushed on becoming active echoed the chapter start: \(afterReload)"
         )
     }
 }
@@ -455,8 +439,8 @@ extension EmittedLocator {
             href: AnyURL(string: href),
             locations: Locator.Locations(
                 fragments: isChapterStart ? [] : [savedFragment],
-                progression: progression,
-            ),
+                progression: progression
+            )
         )
     }
 }

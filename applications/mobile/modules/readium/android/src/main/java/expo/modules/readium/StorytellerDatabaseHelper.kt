@@ -26,7 +26,7 @@ class StorytellerDatabaseHelper(private val context: Context) {
 
     fun getCurrentlyReading(): List<BookEntry> = readOnlyList { db ->
         db.rawQuery(
-                """
+            """
             SELECT $BOOK_COLS
             FROM book b
             $FORMAT_JOINS
@@ -35,11 +35,9 @@ class StorytellerDatabaseHelper(private val context: Context) {
             LEFT JOIN position p ON p.book_uuid = b.uuid
             WHERE a.uuid IS NOT NULL OR r.uuid IS NOT NULL
             ORDER BY COALESCE(p.timestamp, 0) DESC
-            """
-                    .trimIndent(),
-                null,
-            )
-            .use { it.collectBooks(db) }
+            """.trimIndent(),
+            null,
+        ).use { it.collectBooks(db) }
     }
 
     // Mirrors filterNextUp() in mobile/app/(root)/shelf/[type].tsx: for each
@@ -47,7 +45,7 @@ class StorytellerDatabaseHelper(private val context: Context) {
     // Read book earlier in that series.
     fun getNextUp(): List<BookEntry> = readOnlyList { db ->
         db.rawQuery(
-                """
+            """
             WITH latest_read AS (
                 SELECT
                     bts.series_uuid,
@@ -82,18 +80,16 @@ class StorytellerDatabaseHelper(private val context: Context) {
             $FORMAT_JOINS
             WHERE a.uuid IS NOT NULL OR r.uuid IS NOT NULL
             ORDER BY lr.last_read_ts DESC
-            """
-                    .trimIndent(),
-                null,
-            )
-            .use { it.collectBooks(db) }
+            """.trimIndent(),
+            null,
+        ).use { it.collectBooks(db) }
     }
 
     fun getStartReading(limit: Int = START_READING_LIMIT): List<BookEntry> = readOnlyList { db ->
         // Cap the "To read" list — users may have hundreds queued, but only
         // the most recent additions are useful on a Home shelf.
         db.rawQuery(
-                """
+            """
             SELECT $BOOK_COLS
             FROM book b
             $FORMAT_JOINS
@@ -102,84 +98,74 @@ class StorytellerDatabaseHelper(private val context: Context) {
             WHERE a.uuid IS NOT NULL OR r.uuid IS NOT NULL
             ORDER BY b.created_at DESC
             LIMIT ?
-            """
-                    .trimIndent(),
-                arrayOf(limit.toString()),
-            )
-            .use { it.collectBooks(db) }
+            """.trimIndent(),
+            arrayOf(limit.toString()),
+        ).use { it.collectBooks(db) }
     }
 
     fun getRecentlyAdded(limit: Int = RECENT_ADDED_LIMIT): List<BookEntry> = readOnlyList { db ->
         db.rawQuery(
-                """
+            """
             SELECT $BOOK_COLS
             FROM book b
             $FORMAT_JOINS
             WHERE a.uuid IS NOT NULL OR r.uuid IS NOT NULL
             ORDER BY b.created_at DESC
             LIMIT ?
-            """
-                    .trimIndent(),
-                arrayOf(limit.toString()),
-            )
-            .use { it.collectBooks(db) }
+            """.trimIndent(),
+            arrayOf(limit.toString()),
+        ).use { it.collectBooks(db) }
     }
 
     fun getDownloads(): List<BookEntry> = readOnlyList { db ->
         db.rawQuery(
-                """
+            """
             SELECT $BOOK_COLS
             FROM book b
             $FORMAT_JOINS
             WHERE a.uuid IS NOT NULL OR r.uuid IS NOT NULL
             ORDER BY b.title COLLATE NOCASE ASC
-            """
-                    .trimIndent(),
-                null,
-            )
-            .use { it.collectBooks(db) }
+            """.trimIndent(),
+            null,
+        ).use { it.collectBooks(db) }
     }
 
     fun getBook(uuid: String, format: String): BookEntry? = readOnlyOrNull { db ->
-        val sql =
-            when (format) {
-                "audiobook" ->
-                    """
+        val sql = when (format) {
+            "audiobook" -> """
                 SELECT $BOOK_COLS
                 FROM book b
                 $FORMAT_JOINS
                 WHERE b.uuid = ? AND a.uuid IS NOT NULL
                 LIMIT 1
-            """
-                        .trimIndent()
-                "readaloud" ->
-                    """
+            """.trimIndent()
+            "readaloud" -> """
                 SELECT $BOOK_COLS
                 FROM book b
                 $FORMAT_JOINS
                 WHERE b.uuid = ? AND r.uuid IS NOT NULL
                 LIMIT 1
-            """
-                        .trimIndent()
-                else -> return@readOnlyOrNull null
-            }
+            """.trimIndent()
+            else -> return@readOnlyOrNull null
+        }
         db.rawQuery(sql, arrayOf(uuid)).use { it.collectBooks(db).firstOrNull() }
     }
 
     fun getPositionLocator(bookUuid: String): String? = readOnlyOrNull { db ->
         db.rawQuery(
-                "SELECT locator FROM position WHERE book_uuid = ? LIMIT 1",
-                arrayOf(bookUuid),
-            )
-            .use { cursor ->
-                if (cursor.moveToFirst()) cursor.getStringOrNull(0) else null
-            }
+            "SELECT locator FROM position WHERE book_uuid = ? LIMIT 1",
+            arrayOf(bookUuid),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getStringOrNull(0) else null
+        }
     }
 
     // Clips JSON can run into multiple megabytes; simpleQueryForString bypasses
     // the 2 MB CursorWindow limit that rawQuery hits for large cells.
     fun getReadaloudClips(bookUuid: String): String? = readOnlyOrNull { db ->
-        db.compileStatement("SELECT clips FROM readaloud WHERE book_uuid = ? LIMIT 1").use { stmt ->
+        db.compileStatement(
+            "SELECT clips FROM readaloud WHERE book_uuid = ? LIMIT 1"
+        ).use { stmt ->
             stmt.bindString(1, bookUuid)
             runCatching { stmt.simpleQueryForString() }.getOrNull()
         }
@@ -189,20 +175,17 @@ class StorytellerDatabaseHelper(private val context: Context) {
 
     fun getServerInfoForBook(bookUuid: String): ServerInfo? = readOnlyOrNull { db ->
         db.rawQuery(
-                """
-                SELECT s.uuid, s.base_url
-                FROM book b
-                INNER JOIN server s ON s.uuid = b.server_uuid
-                WHERE b.uuid = ?
-                LIMIT 1
-                """
-                    .trimIndent(),
-                arrayOf(bookUuid),
-            )
-            .use { cursor ->
-                if (cursor.moveToFirst()) ServerInfo(cursor.getString(0), cursor.getString(1))
-                else null
-            }
+            """
+            SELECT s.uuid, s.base_url
+            FROM book b
+            INNER JOIN server s ON s.uuid = b.server_uuid
+            WHERE b.uuid = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(bookUuid),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) ServerInfo(cursor.getString(0), cursor.getString(1)) else null
+        }
     }
 
     private fun Cursor.collectBooks(db: SQLiteDatabase): List<BookEntry> {
@@ -218,7 +201,7 @@ class StorytellerDatabaseHelper(private val context: Context) {
                     coverUri = resolveCoverUri(getStringOrNull(2)),
                     format = getString(3),
                     manifestJson = getStringOrNull(4),
-                )
+                ),
             )
         }
         return entries
@@ -226,23 +209,21 @@ class StorytellerDatabaseHelper(private val context: Context) {
 
     private fun fetchPrimaryAuthor(db: SQLiteDatabase, bookUuid: String): String? {
         return db.rawQuery(
-                """
-                SELECT c.name
-                FROM creator c
-                INNER JOIN book_to_creator btc ON btc.creator_uuid = c.uuid
-                WHERE btc.book_uuid = ? AND btc.role = 'aut'
-                LIMIT 3
-                """
-                    .trimIndent(),
-                arrayOf(bookUuid),
-            )
-            .use { cursor ->
-                val names = mutableListOf<String>()
-                while (cursor.moveToNext()) {
-                    cursor.getStringOrNull(0)?.let { names.add(it) }
-                }
-                if (names.isEmpty()) null else names.joinToString(", ")
+            """
+            SELECT c.name
+            FROM creator c
+            INNER JOIN book_to_creator btc ON btc.creator_uuid = c.uuid
+            WHERE btc.book_uuid = ? AND btc.role = 'aut'
+            LIMIT 3
+            """.trimIndent(),
+            arrayOf(bookUuid),
+        ).use { cursor ->
+            val names = mutableListOf<String>()
+            while (cursor.moveToNext()) {
+                cursor.getStringOrNull(0)?.let { names.add(it) }
             }
+            if (names.isEmpty()) null else names.joinToString(", ")
+        }
     }
 
     private fun resolveCoverUri(relativePath: String?): Uri? {
@@ -284,15 +265,13 @@ class StorytellerDatabaseHelper(private val context: Context) {
 
         // Shared column projection + joins. Column order matches collectBooks().
         // All queries filter to downloaded via `a.uuid IS NOT NULL OR r.uuid IS NOT NULL`.
-        private const val BOOK_COLS =
-            """
+        private const val BOOK_COLS = """
             b.uuid, b.title, b.audiobook_cover_url,
             CASE WHEN a.uuid IS NOT NULL THEN 'audiobook' ELSE 'readaloud' END AS fmt,
             CASE WHEN a.uuid IS NOT NULL THEN a.manifest ELSE r.audio_manifest END AS manifest
         """
 
-        private const val FORMAT_JOINS =
-            """
+        private const val FORMAT_JOINS = """
             LEFT JOIN audiobook a ON a.book_uuid = b.uuid AND a.download_status = 'DOWNLOADED'
             LEFT JOIN readaloud r ON r.book_uuid = b.uuid AND r.download_status = 'DOWNLOADED'
         """

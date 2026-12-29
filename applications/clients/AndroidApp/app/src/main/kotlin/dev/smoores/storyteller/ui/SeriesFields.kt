@@ -1,21 +1,22 @@
 package dev.smoores.storyteller.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.Book
@@ -82,18 +82,14 @@ internal fun SeriesFields(
                     TextButton(
                         onClick = { onChange(series.filterIndexed { i, _ -> i != index }) },
                         enabled = enabled,
-                    ) {
-                        Text("Remove")
-                    }
+                    ) { Text("Remove") }
                 }
             }
         }
         TextButton(
             onClick = { onChange(series + SeriesDraft(null, "", "", series.isEmpty())) },
             enabled = enabled,
-        ) {
-            Text("Add Series")
-        }
+        ) { Text("Add Series") }
     }
 }
 
@@ -118,15 +114,10 @@ internal fun InlineSeriesEditor(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f, fill = false),
-            ) {
-                summary()
-            }
+            ) { summary() }
             Box(
-                modifier =
-                    Modifier.width(32.dp).height(28.dp).clickable(
-                        role = Role.Button,
-                        onClickLabel = "Edit series",
-                    ) {
+                modifier = Modifier.width(32.dp).height(28.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Edit series") {
                         series = book.seriesDrafts()
                         error = null
                         editing = true
@@ -144,31 +135,24 @@ internal fun InlineSeriesEditor(
     } else {
         Column(Modifier.fillMaxWidth()) {
             SeriesFields(series, onChange = { series = it }, enabled = !saving)
-            error?.let {
-                Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-            }
+            error?.let { Text(it, color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 if (saving) CircularProgressIndicator()
                 TextButton(onClick = { editing = false }, enabled = !saving) { Text("Cancel") }
-                TextButton(
-                    onClick = {
-                        saving = true
-                        scope.launch {
-                            try {
-                                val result = save(book, QuickEditFields(series = series))
-                                if (result.outcome == "saved") editing = false
-                                else error = result.message ?: "Could not save series"
-                            } catch (exception: Exception) {
-                                error = exception.message ?: "Could not save series"
-                            } finally {
-                                saving = false
-                            }
+                TextButton(onClick = {
+                    saving = true
+                    scope.launch {
+                        try {
+                            val result = save(book, QuickEditFields(series = series))
+                            if (result.outcome == "saved") editing = false
+                            else error = result.message ?: "Could not save series"
+                        } catch (exception: Exception) {
+                            error = exception.message ?: "Could not save series"
+                        } finally {
+                            saving = false
                         }
-                    },
-                    enabled = !saving,
-                ) {
-                    Text("Save")
-                }
+                    }
+                }, enabled = !saving) { Text("Save") }
             }
         }
     }

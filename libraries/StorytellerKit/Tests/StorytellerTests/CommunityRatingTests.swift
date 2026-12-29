@@ -75,8 +75,7 @@ private let communityRow = """
     let audible = communityRow.replacingOccurrences(of: "hardcover-book-id", with: "audible")
     let audibleRow = try JSONDecoder().decode(CommunityRating.self, from: Data(audible.utf8))
     #expect(
-        audibleRow.resolvedURL(identifiers: [])?.absoluteString
-            == "https://www.audible.com/pd/Audiobook/123"
+        audibleRow.resolvedURL(identifiers: [])?.absoluteString == "https://www.audible.com/pd/Audiobook/123"
     )
 }
 
@@ -96,11 +95,8 @@ private let communityRow = """
     let missing = try rating("")
     #expect(missing.resolvedURL(identifiers: []) == nil)
     let identifier = BookIdentifier(
-        typeUuid: "custom",
-        kind: nil,
-        name: "Goodreads",
-        urlTemplate: "https://www.goodreads.com/book/show/{value}",
-        value: "23437156",
+        typeUuid: "custom", kind: nil, name: "Goodreads",
+        urlTemplate: "https://www.goodreads.com/book/show/{value}", value: "23437156",
     )
     #expect(missing.resolvedURL(identifiers: [identifier])?.absoluteString == url)
     let invalid = try rating("https://example.com/book/show/23437156")
@@ -182,12 +178,8 @@ private let communityRow = """
     let json = communityRow.replacingOccurrences(of: "hardcover-book-id", with: "audible")
         .replacingOccurrences(of: "123", with: "B012BNY8RY")
     let row = try JSONDecoder().decode(CommunityRating.self, from: Data(json.utf8))
-    #expect(
-        row.resolvedURL(identifiers: [], bookTitle: "Six of Crows")?.absoluteString
-            == "https://www.audible.com/pd/Six-of-Crows-Audiobook/B012BNY8RY"
-    )
-    #expect(
-        row.resolvedURL(identifiers: [], bookTitle: "A / Book?")?.absoluteString
-            == "https://www.audible.com/pd/A-Book-Audiobook/B012BNY8RY"
-    )
+    #expect(row.resolvedURL(identifiers: [], bookTitle: "Six of Crows")?.absoluteString
+        == "https://www.audible.com/pd/Six-of-Crows-Audiobook/B012BNY8RY")
+    #expect(row.resolvedURL(identifiers: [], bookTitle: "A / Book?")?.absoluteString
+        == "https://www.audible.com/pd/A-Book-Audiobook/B012BNY8RY")
 }

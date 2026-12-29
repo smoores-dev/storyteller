@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,12 +25,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as listItems
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items as listItems
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -106,9 +107,7 @@ internal enum class LibraryTab(val label: String) {
 
 private sealed interface CoverLoadState {
     data object Loading : CoverLoadState
-
     data object Missing : CoverLoadState
-
     data class Loaded(val bitmap: Bitmap) : CoverLoadState
 }
 
@@ -144,53 +143,42 @@ internal fun LibraryScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<BookID>()) }
     val query = searchText.trim()
-    val visibleBooks =
-        remember(
-            state.books,
-            tab,
-            query,
-            sortField,
-            sortAscending,
-            filters,
-        ) {
-            val comparator =
-                sortComparator(sortField).let { if (sortAscending) it else it.reversed() }
-            val tabBooks =
-                when (tab) {
-                    LibraryTab.Home -> emptyList()
-                    LibraryTab.Library -> state.books.sortedWith(comparator)
-                    LibraryTab.Downloaded ->
-                        state.books.filter(Book::hasDownloadedMedia).sortedWith(comparator)
+    val visibleBooks = remember(
+        state.books, tab, query, sortField, sortAscending, filters,
+    ) {
+        val comparator = sortComparator(sortField)
+            .let { if (sortAscending) it else it.reversed() }
+        val tabBooks = when (tab) {
+            LibraryTab.Home -> emptyList()
+            LibraryTab.Library -> state.books.sortedWith(comparator)
+            LibraryTab.Downloaded -> state.books
+                .filter(Book::hasDownloadedMedia)
+                .sortedWith(comparator)
+        }
+        tabBooks.filter { book ->
+            (query.isEmpty() || book.matches(query)) && filters.matches(book)
+        }
+    }
+    val filterOptions = remember(state.books) { libraryFilterOptions(state.books) }
+    val homeSections = remember(state.books, state.homeSections, query, groups) {
+        val booksByID = state.books.associateBy(Book::id)
+        state.homeSections.map { section ->
+            VisibleHomeSection(
+                kind = section.kind,
+                title = section.title,
+                books = section.bookIDs.mapNotNull(booksByID::get).filter { book ->
+                    query.isEmpty() || book.matches(query)
+                },
+            )
+        } + groups.flatMap { (kind, entries) ->
+            entries.mapNotNull { (id, entry) ->
+                val books = entry.books.filter { query.isEmpty() || it.matches(query) }
+                if (books.isEmpty()) null else VisibleHomeSection("${kind.name}:$id", entry.name, books.take(12)) {
+                    openGroup(kind, id)
                 }
-            tabBooks.filter { book ->
-                (query.isEmpty() || book.matches(query)) && filters.matches(book)
             }
         }
-    val filterOptions = remember(state.books) { libraryFilterOptions(state.books) }
-    val homeSections =
-        remember(state.books, state.homeSections, query, groups) {
-            val booksByID = state.books.associateBy(Book::id)
-            state.homeSections.map { section ->
-                VisibleHomeSection(
-                    kind = section.kind,
-                    title = section.title,
-                    books =
-                        section.bookIDs.mapNotNull(booksByID::get).filter { book ->
-                            query.isEmpty() || book.matches(query)
-                        },
-                )
-            } +
-                groups.flatMap { (kind, entries) ->
-                    entries.mapNotNull { (id, entry) ->
-                        val books = entry.books.filter { query.isEmpty() || it.matches(query) }
-                        if (books.isEmpty()) null
-                        else
-                            VisibleHomeSection("${kind.name}:$id", entry.name, books.take(12)) {
-                                openGroup(kind, id)
-                            }
-                    }
-                }
-        }
+    }
 
     Column(modifier.fillMaxSize()) {
         state.sourceMessage?.let { message ->
@@ -202,7 +190,8 @@ internal fun LibraryScreen(
                 )
             }
         }
-        val bulkAvailable = tab != LibraryTab.Home && bulkOptions != null && bulkAction != null
+        val bulkAvailable = tab != LibraryTab.Home &&
+            bulkOptions != null && bulkAction != null
         // Selected books that filtered out of view no longer participate in actions.
         LaunchedEffect(visibleBooks, selecting) {
             if (selecting) {
@@ -224,93 +213,85 @@ internal fun LibraryScreen(
             )
         }
         when {
-            !state.settingsLoaded || (state.settings.configured && !state.libraryLoaded) ->
+            !state.settingsLoaded ||
+                (state.settings.configured && !state.libraryLoaded) ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            !state.settings.configured ->
-                EmptyLibrary(
-                    title = "No server configured",
-                    message = "Save a Storyteller source in Settings to load its library.",
-                    action = configure,
-                )
-            state.books.isEmpty() ->
-                EmptyLibrary(
-                    title = "No books",
-                    message = connectionText(state.sourceStatus, state.sourceMessage),
-                    action = configure,
-                )
-            tab == LibraryTab.Home &&
-                homeSections.all { it.books.isEmpty() } &&
-                searchText.isNotBlank() ->
-                EmptyLibrary(
-                    title = "No matches",
-                    message = "Try a different title or author.",
-                )
-            tab != LibraryTab.Home &&
-                visibleBooks.isEmpty() &&
+            !state.settings.configured -> EmptyLibrary(
+                title = "No server configured",
+                message = "Save a Storyteller source in Settings to load its library.",
+                action = configure,
+            )
+            state.books.isEmpty() -> EmptyLibrary(
+                title = "No books",
+                message = connectionText(state.sourceStatus, state.sourceMessage),
+                action = configure,
+            )
+            tab == LibraryTab.Home && homeSections.all { it.books.isEmpty() } &&
+                searchText.isNotBlank() -> EmptyLibrary(
+                title = "No matches",
+                message = "Try a different title or author.",
+            )
+            tab != LibraryTab.Home && visibleBooks.isEmpty() &&
                 (searchText.isNotBlank() || filters.isActive) ->
                 EmptyLibrary(
-                    title = "No matches",
-                    message = "Try a different search or clear the filters.",
-                )
-            visibleBooks.isEmpty() && tab == LibraryTab.Downloaded ->
-                EmptyLibrary(
-                    title = "No downloads",
-                    message = "Download a book from Home or Library to find it here.",
-                )
-            tab == LibraryTab.Home ->
-                HomeSections(
-                    sections = homeSections,
+                title = "No matches",
+                message = "Try a different search or clear the filters.",
+            )
+            visibleBooks.isEmpty() && tab == LibraryTab.Downloaded -> EmptyLibrary(
+                title = "No downloads",
+                message = "Download a book from Home or Library to find it here.",
+            )
+            tab == LibraryTab.Home -> HomeSections(
+                sections = homeSections,
+                bookActions = bookActions,
+                coverRevision = coverRevision,
+                cover = cover,
+                cachedCover = cachedCover,
+                viewOptions = viewOptions,
+            )
+            else -> Box(Modifier.fillMaxSize()) {
+                BookGrid(
+                    books = visibleBooks,
                     bookActions = bookActions,
                     coverRevision = coverRevision,
                     cover = cover,
                     cachedCover = cachedCover,
                     viewOptions = viewOptions,
+                    selecting = bulkAvailable && selecting,
+                    selectedIds = selectedIds,
+                    toggleSelected = { id ->
+                        selecting = true
+                        selectedIds = if (id in selectedIds) {
+                            selectedIds - id
+                        } else {
+                            selectedIds + id
+                        }
+                    },
                 )
-            else ->
-                Box(Modifier.fillMaxSize()) {
-                    BookGrid(
-                        books = visibleBooks,
-                        bookActions = bookActions,
-                        coverRevision = coverRevision,
-                        cover = cover,
-                        cachedCover = cachedCover,
-                        viewOptions = viewOptions,
-                        selecting = bulkAvailable && selecting,
-                        selectedIds = selectedIds,
-                        toggleSelected = { id ->
-                            selecting = true
-                            selectedIds =
-                                if (id in selectedIds) {
-                                    selectedIds - id
-                                } else {
-                                    selectedIds + id
-                                }
+                if (bulkAvailable && selecting) {
+                    val selectedBooks = visibleBooks.filter { it.id in selectedIds }
+                    BulkSelectionBar(
+                        selectedBooks = selectedBooks,
+                        allSelected = visibleBooks.isNotEmpty() &&
+                            selectedBooks.size == visibleBooks.size,
+                        selectAll = {
+                            selectedIds = visibleBooks.mapTo(mutableSetOf()) { it.id }
                         },
+                        deselectAll = { selectedIds = emptySet() },
+                        clear = {
+                            selectedIds = emptySet()
+                            selecting = false
+                        },
+                        loadOptions = bulkOptions!!,
+                        runAction = bulkAction!!,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp),
                     )
-                    if (bulkAvailable && selecting) {
-                        val selectedBooks = visibleBooks.filter { it.id in selectedIds }
-                        BulkSelectionBar(
-                            selectedBooks = selectedBooks,
-                            allSelected =
-                                visibleBooks.isNotEmpty() &&
-                                    selectedBooks.size == visibleBooks.size,
-                            selectAll = {
-                                selectedIds = visibleBooks.mapTo(mutableSetOf()) { it.id }
-                            },
-                            deselectAll = { selectedIds = emptySet() },
-                            clear = {
-                                selectedIds = emptySet()
-                                selecting = false
-                            },
-                            loadOptions = bulkOptions!!,
-                            runAction = bulkAction!!,
-                            modifier =
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
-                        )
-                    }
                 }
+            }
         }
     }
 }
@@ -344,10 +325,10 @@ private fun SortFilterBar(
     var filterPage by remember { mutableStateOf<FilterDimension?>(null) }
 
     Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -358,12 +339,11 @@ private fun SortFilterBar(
                 label = { Text(sortField.label) },
                 leadingIcon = {
                     Icon(
-                        imageVector =
-                            if (sortAscending) {
-                                Icons.Filled.ArrowUpward
-                            } else {
-                                Icons.Filled.ArrowDownward
-                            },
+                        imageVector = if (sortAscending) {
+                            Icons.Filled.ArrowUpward
+                        } else {
+                            Icons.Filled.ArrowDownward
+                        },
                         contentDescription = if (sortAscending) "Ascending" else "Descending",
                         modifier = Modifier.size(16.dp),
                     )
@@ -384,12 +364,11 @@ private fun SortFilterBar(
                         trailingIcon = {
                             if (field == sortField) {
                                 Icon(
-                                    imageVector =
-                                        if (sortAscending) {
-                                            Icons.Filled.ArrowUpward
-                                        } else {
-                                            Icons.Filled.ArrowDownward
-                                        },
+                                    imageVector = if (sortAscending) {
+                                        Icons.Filled.ArrowUpward
+                                    } else {
+                                        Icons.Filled.ArrowDownward
+                                    },
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -485,12 +464,11 @@ private fun FilterMenuContent(
                     Text(
                         current ?: "All",
                         style = MaterialTheme.typography.labelMedium,
-                        color =
-                            if (current != null) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                        color = if (current != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 },
                 onClick = { setPage(dimension) },
@@ -720,8 +698,9 @@ private fun HomeSections(
                     LazyRow(
                         state = rowState,
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement =
-                            Arrangement.spacedBy(viewOptions.spacing.points.dp * 0.75f),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            viewOptions.spacing.points.dp * 0.75f,
+                        ),
                     ) {
                         listItems(section.books, key = Book::id) { book ->
                             BookTile(
@@ -800,51 +779,44 @@ private fun BookTile(
 ) {
     val mode = bookActions.settings?.coverPlaybackMode(book.media)
     var showMenu by remember(book.id) { mutableStateOf(false) }
-    val longPress: (() -> Unit)? =
-        when {
-            selecting || mode == null -> toggleSelected?.let { toggle -> { toggle(book.id) } }
-            toggleSelected == null -> ({ bookActions.open(book, null) })
-            else -> ({ showMenu = true })
-        }
-    val tileModifier =
-        modifier.combinedClickable(
-            onClick = {
-                if (selecting) toggleSelected?.invoke(book.id) else bookActions.open(book, mode)
-            },
-            onLongClick = longPress,
-        )
+    val longPress: (() -> Unit)? = when {
+        selecting || mode == null -> toggleSelected?.let { toggle -> { toggle(book.id) } }
+        toggleSelected == null -> ({ bookActions.open(book, null) })
+        else -> ({ showMenu = true })
+    }
+    val tileModifier = modifier.combinedClickable(
+        onClick = {
+            if (selecting) toggleSelected?.invoke(book.id) else bookActions.open(book, mode)
+        },
+        onLongClick = longPress,
+    )
     Column(
-        tileModifier.let { base ->
-            if (selected) {
-                base
-                    .border(
-                        2.dp,
-                        MaterialTheme.colorScheme.primary,
-                        RoundedCornerShape(8.dp),
-                    )
-                    .padding(2.dp)
-            } else {
-                base
-            }
-        }
+        tileModifier
+            .let { base ->
+                if (selected) {
+                    base
+                        .border(
+                            2.dp,
+                            MaterialTheme.colorScheme.primary,
+                            RoundedCornerShape(8.dp),
+                        )
+                        .padding(2.dp)
+                } else {
+                    base
+                }
+            },
     ) {
         Box {
             if (showMenu && toggleSelected != null) {
                 DropdownMenu(expanded = true, onDismissRequest = { showMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Book Details") },
-                        onClick = {
-                            showMenu = false
-                            bookActions.open(book, null)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Select") },
-                        onClick = {
-                            showMenu = false
-                            toggleSelected(book.id)
-                        },
-                    )
+                    DropdownMenuItem(text = { Text("Book Details") }, onClick = {
+                        showMenu = false
+                        bookActions.open(book, null)
+                    })
+                    DropdownMenuItem(text = { Text("Select") }, onClick = {
+                        showMenu = false
+                        toggleSelected(book.id)
+                    })
                 }
             }
             BookCover(
@@ -863,13 +835,15 @@ private fun BookTile(
                 Icon(
                     if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                     contentDescription = if (selected) "Selected" else "Not selected",
-                    tint =
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp),
+                    tint = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(22.dp),
                 )
             }
         }
@@ -881,22 +855,20 @@ private fun BookTile(
         )
         val rows = ShowOnItem.displayRows(viewOptions.showOnItemSelection)
         when {
-            rows == null ->
-                if (book.authors.isNotBlank()) {
-                    Text(
-                        book.authors,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                    )
-                }
-            else ->
-                rows.forEach { row ->
-                    Text(
-                        ShowOnItem.rowText(row, book),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                    )
-                }
+            rows == null -> if (book.authors.isNotBlank()) {
+                Text(
+                    book.authors,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                )
+            }
+            else -> rows.forEach { row ->
+                Text(
+                    ShowOnItem.rowText(row, book),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -904,14 +876,11 @@ private fun BookTile(
 // Mirrors the iOS search predicate: space-separated terms ANDed, each matching
 // title, an author name, or a series name.
 private fun Book.matches(query: String): Boolean =
-    query
-        .split(" ")
-        .filter { it.isNotEmpty() }
-        .all { term ->
-            title.contains(term, ignoreCase = true) ||
-                authorNames.any { it.contains(term, ignoreCase = true) } ||
-                series.any { it.name.contains(term, ignoreCase = true) }
-        }
+    query.split(" ").filter { it.isNotEmpty() }.all { term ->
+        title.contains(term, ignoreCase = true) ||
+            authorNames.any { it.contains(term, ignoreCase = true) } ||
+            series.any { it.name.contains(term, ignoreCase = true) }
+    }
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -954,23 +923,21 @@ internal fun LibraryHeader(
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null)
                     },
-                    trailingIcon =
-                        if (searchText.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { updateSearch("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
+                    trailingIcon = if (searchText.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { updateSearch("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear search")
                             }
-                        } else {
-                            null
-                        },
+                        }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     shape = CircleShape,
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                        ),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                 )
                 openViewOptions?.let { open ->
                     IconButton(onClick = open) {
@@ -1029,56 +996,51 @@ internal fun BookCover(
     preferredArtwork: CoverStyle = CoverStyle.Auto,
     cornerRadius: Dp = 6.dp,
 ) {
-    val ebookState =
-        rememberCoverLoadState(
-            book = book,
-            audio = false,
-            available = book.hasEbook || book.hasReadaloud,
-            width = width,
-            height = height,
-            revision = revision,
-            load = load,
-            cached = cached,
-        )
-    val audioState =
-        rememberCoverLoadState(
-            book = book,
-            audio = true,
-            available = book.hasAudio,
-            width = width,
-            height = width,
-            revision = revision,
-            load = load,
-            cached = cached,
-        )
+    val ebookState = rememberCoverLoadState(
+        book = book,
+        audio = false,
+        available = book.hasEbook || book.hasReadaloud,
+        width = width,
+        height = height,
+        revision = revision,
+        load = load,
+        cached = cached,
+    )
+    val audioState = rememberCoverLoadState(
+        book = book,
+        audio = true,
+        available = book.hasAudio,
+        width = width,
+        height = width,
+        revision = revision,
+        load = load,
+        cached = cached,
+    )
     val ebookBitmap = (ebookState as? CoverLoadState.Loaded)?.bitmap
     val audioBitmap = (audioState as? CoverLoadState.Loaded)?.bitmap
     val loadedEbookImage = remember(ebookBitmap) { ebookBitmap?.asImageBitmap() }
     val loadedAudioImage = remember(audioBitmap) { audioBitmap?.asImageBitmap() }
-    val ebookImage =
-        if (preferredArtwork == CoverStyle.Audio && loadedAudioImage != null) {
-            null
-        } else {
-            loadedEbookImage
-        }
-    val audioImage =
-        if (preferredArtwork == CoverStyle.Ebook && loadedEbookImage != null) {
-            null
-        } else {
-            loadedAudioImage
-        }
+    val ebookImage = if (preferredArtwork == CoverStyle.Audio && loadedAudioImage != null) {
+        null
+    } else {
+        loadedEbookImage
+    }
+    val audioImage = if (preferredArtwork == CoverStyle.Ebook && loadedEbookImage != null) {
+        null
+    } else {
+        loadedAudioImage
+    }
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val backgroundColor =
-        if (showsPanel) {
-            rememberCoverBackgroundColor(
-                ebookBitmap ?: audioBitmap,
-                darkTheme,
-                book = book,
-                audio = ebookBitmap == null,
-            )
-        } else {
-            Color.Transparent
-        }
+    val backgroundColor = if (showsPanel) {
+        rememberCoverBackgroundColor(
+            ebookBitmap ?: audioBitmap,
+            darkTheme,
+            book = book,
+            audio = ebookBitmap == null,
+        )
+    } else {
+        Color.Transparent
+    }
     val primaryBitmap = ebookBitmap ?: audioBitmap
     LaunchedEffect(primaryBitmap) {
         primaryBitmap?.let(onPrimaryBitmap)
@@ -1098,22 +1060,20 @@ internal fun BookCover(
             val hasBothCovers = layersMedia && ebookImage != null && audioImage != null
             // Unsynced ebook+audiobook pairs sit slightly askew until aligned, unless
             // the double-cover alignment setting forces them straight.
-            val tilted =
-                hasBothCovers &&
-                    !book.hasReadaloud &&
-                    CoverColorSettings.doubleCoverAlignment != "straight"
+            val tilted = hasBothCovers && !book.hasReadaloud &&
+                CoverColorSettings.doubleCoverAlignment != "straight"
 
             if (audioImage != null && (layersMedia || ebookImage == null)) {
                 Image(
                     bitmap = audioImage,
                     contentDescription = "${book.title} audiobook cover",
                     contentScale = ContentScale.Fit,
-                    modifier =
-                        Modifier.size(coverWidth)
-                            .offset(x = if (hasBothCovers) shift else 0.dp)
-                            .rotate(if (tilted) 2.5f else 0f)
-                            .clip(coverShape)
-                            .zIndex(1f),
+                    modifier = Modifier
+                        .size(coverWidth)
+                        .offset(x = if (hasBothCovers) shift else 0.dp)
+                        .rotate(if (tilted) 2.5f else 0f)
+                        .clip(coverShape)
+                        .zIndex(1f),
                 )
             }
 
@@ -1122,32 +1082,35 @@ internal fun BookCover(
                     bitmap = ebookImage,
                     contentDescription = "${book.title} ebook cover",
                     contentScale = ContentScale.Fit,
-                    modifier =
-                        Modifier.width(coverWidth)
-                            .height(ebookHeight)
-                            .offset(x = if (hasBothCovers) -shift else 0.dp)
-                            .rotate(if (tilted) -2.5f else 0f)
-                            .clip(coverShape)
-                            .zIndex(2f),
+                    modifier = Modifier
+                        .width(coverWidth)
+                        .height(ebookHeight)
+                        .offset(x = if (hasBothCovers) -shift else 0.dp)
+                        .rotate(if (tilted) -2.5f else 0f)
+                        .clip(coverShape)
+                        .zIndex(2f),
                 )
             }
 
             if (ebookImage == null && audioImage == null) {
-                if (ebookState == CoverLoadState.Loading || audioState == CoverLoadState.Loading) {
+                if (ebookState == CoverLoadState.Loading ||
+                    audioState == CoverLoadState.Loading
+                ) {
                     CircularProgressIndicator()
                 } else {
                     Text("No cover", style = MaterialTheme.typography.bodySmall)
                 }
             }
 
-            if (
-                showsReadaloudBadge &&
-                    book.hasReadaloud &&
-                    (ebookImage != null || audioImage != null)
+            if (showsReadaloudBadge && book.hasReadaloud &&
+                (ebookImage != null || audioImage != null)
             ) {
                 Surface(
-                    modifier =
-                        Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).zIndex(3f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(22.dp)
+                        .zIndex(3f),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                 ) {
@@ -1162,12 +1125,10 @@ internal fun BookCover(
 
             if (showsProgressBadge && (ebookImage != null || audioImage != null)) {
                 Surface(
-                    modifier =
-                        Modifier.align(Alignment.BottomEnd).padding(3.dp).size(22.dp).zIndex(3f),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).size(22.dp).zIndex(3f),
                     shape = CircleShape,
-                    color =
-                        progressBackgroundColor
-                            ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                    color = progressBackgroundColor
+                        ?: MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
                 ) {
                     CircularProgressIndicator(
                         progress = { book.progress.toFloat().coerceIn(0f, 1f) },
@@ -1192,36 +1153,33 @@ private fun rememberCoverLoadState(
     load: suspend (Book, Boolean, Int, Int) -> Bitmap?,
     cached: (Book, Boolean) -> Bitmap?,
 ): CoverLoadState {
-    val initialState =
+    val initialState = if (!available) {
+        CoverLoadState.Missing
+    } else {
+        cached(book, audio)?.let(CoverLoadState::Loaded) ?: CoverLoadState.Loading
+    }
+    val state by produceState<CoverLoadState>(
+        initialState,
+        book.id,
+        book.coverVersion,
+        audio,
+        available,
+        width,
+        height,
+        revision,
+    ) {
         if (!available) {
-            CoverLoadState.Missing
-        } else {
-            cached(book, audio)?.let(CoverLoadState::Loaded) ?: CoverLoadState.Loading
+            value = CoverLoadState.Missing
+            return@produceState
         }
-    val state by
-        produceState<CoverLoadState>(
-            initialState,
-            book.id,
-            book.coverVersion,
-            audio,
-            available,
-            width,
-            height,
-            revision,
-        ) {
-            if (!available) {
-                value = CoverLoadState.Missing
-                return@produceState
-            }
-            cached(book, audio)?.let {
-                value = CoverLoadState.Loaded(it)
-                return@produceState
-            }
-            value = CoverLoadState.Loading
-            value =
-                runCatching { load(book, audio, width, height) }
-                    .getOrNull()
-                    ?.let(CoverLoadState::Loaded) ?: CoverLoadState.Missing
+        cached(book, audio)?.let {
+            value = CoverLoadState.Loaded(it)
+            return@produceState
         }
+        value = CoverLoadState.Loading
+        value = runCatching { load(book, audio, width, height) }.getOrNull()
+            ?.let(CoverLoadState::Loaded)
+            ?: CoverLoadState.Missing
+    }
     return state
 }

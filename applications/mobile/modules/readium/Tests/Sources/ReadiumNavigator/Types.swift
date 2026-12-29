@@ -52,7 +52,7 @@ public struct EPUBPreferences: Equatable {
         paragraphSpacing: Double? = nil,
         scroll: Bool? = nil,
         textAlign: TextAlignment? = nil,
-        textColor: Color? = nil,
+        textColor: Color? = nil
     ) {
         self.backgroundColor = backgroundColor
         self.fontFamily = fontFamily
@@ -194,10 +194,10 @@ public enum NavigatorError: Error, CustomStringConvertible {
 
     public var description: String {
         switch self {
-            case .noPreviousResource: return "no previous resource"
-            case .noNextResource: return "no next resource"
-            case .spreadNotLoaded: return "spread not loaded"
-            case .invalidLocator: return "invalid locator"
+        case .noPreviousResource: return "no previous resource"
+        case .noNextResource: return "no next resource"
+        case .spreadNotLoaded: return "spread not loaded"
+        case .invalidLocator: return "invalid locator"
         }
     }
 

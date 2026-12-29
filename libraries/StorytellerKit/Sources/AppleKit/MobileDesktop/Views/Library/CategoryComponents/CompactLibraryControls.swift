@@ -59,13 +59,9 @@ struct CompactCategoryHeader<Header: View>: View {
                 .accessibilityLabel(showingSearch ? "Close filter" : "Filter")
             }
             if showingSearch {
-                DebouncedSearchField(
-                    placeholder: "Filter",
-                    searchText: $filterText,
-                    focusRequest: $searchFocusRequest,
-                )
-                .frame(width: 240)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                DebouncedSearchField(placeholder: "Filter", searchText: $filterText, focusRequest: $searchFocusRequest)
+                    .frame(width: 240)
+                    .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
     }

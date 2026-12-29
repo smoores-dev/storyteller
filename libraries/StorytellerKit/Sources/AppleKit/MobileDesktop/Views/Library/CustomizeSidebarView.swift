@@ -631,11 +631,7 @@ struct CustomizeSidebarView: View {
         }
         if id.hasPrefix("pin.series:") { return "books.vertical" }
         if id.hasPrefix("pin.author:") { return "person.2" }
-        if id.hasPrefix("pin.collection:") || id.hasPrefix("pin.serverCollection:")
-            || SidebarPinHelper.staticShelfPin(id) != nil
-        {
-            return "rectangle.stack"
-        }
+        if id.hasPrefix("pin.collection:") || id.hasPrefix("pin.serverCollection:") || SidebarPinHelper.staticShelfPin(id) != nil { return "rectangle.stack" }
         if id.hasPrefix("pin.tag:") { return "tag" }
         if id.hasPrefix("pin.narrator:") { return "mic" }
         if id.hasPrefix("pin.translator:") { return "character.book.closed.fill" }

@@ -15,21 +15,23 @@ import dev.smoores.storyteller.data.LastOpenBookStore
 import dev.smoores.storyteller.model.AlignmentOverrideState
 import dev.smoores.storyteller.model.AppSettings
 import dev.smoores.storyteller.model.AudiobookPlayerState
-import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.BookAlignmentReport
+import dev.smoores.storyteller.model.FullPlayerCustomization
+import dev.smoores.storyteller.model.SessionKind
+import dev.smoores.storyteller.model.SessionState
+import dev.smoores.storyteller.model.Book
 import dev.smoores.storyteller.model.BookDetails
 import dev.smoores.storyteller.model.BookID
 import dev.smoores.storyteller.model.BookImage
-import dev.smoores.storyteller.model.BulkActionOptions
 import dev.smoores.storyteller.model.DebugLogState
 import dev.smoores.storyteller.model.DownloadOperation
 import dev.smoores.storyteller.model.DownloadUpdate
-import dev.smoores.storyteller.model.FullPlayerCustomization
 import dev.smoores.storyteller.model.HomeSection
+import dev.smoores.storyteller.model.LiveSyncStatus
+import dev.smoores.storyteller.model.BulkActionOptions
 import dev.smoores.storyteller.model.IdentifierContext
 import dev.smoores.storyteller.model.IdentifierRow
 import dev.smoores.storyteller.model.IdentifierType
-import dev.smoores.storyteller.model.LiveSyncStatus
 import dev.smoores.storyteller.model.QuickEditContext
 import dev.smoores.storyteller.model.QuickEditFields
 import dev.smoores.storyteller.model.QuickEditResult
@@ -39,8 +41,6 @@ import dev.smoores.storyteller.model.RatingSaveResult
 import dev.smoores.storyteller.model.ReaderOpenResult
 import dev.smoores.storyteller.model.ReaderState
 import dev.smoores.storyteller.model.ReadingVisit
-import dev.smoores.storyteller.model.SessionKind
-import dev.smoores.storyteller.model.SessionState
 import dev.smoores.storyteller.model.SourceStatusUpdate
 import dev.smoores.storyteller.model.StorytellerSettings
 import kotlinx.coroutines.channels.Channel
@@ -80,8 +80,7 @@ data class StorytellerUiState(
     val error: String? = null,
 )
 
-class StorytellerViewModel
-private constructor(
+class StorytellerViewModel private constructor(
     private val client: StorytellerBridgeClient,
     private val lastOpenBooks: LastOpenBookStore,
     private val browserLogins: BrowserLoginStore,
@@ -132,28 +131,24 @@ private constructor(
         }
         viewModelScope.launch {
             if (runCatching { client.bootstrap() }.onFailure(::showError).isFailure) {
-                mutableState.value =
-                    mutableState.value.copy(
-                        settingsLoaded = true,
-                        libraryLoaded = true,
-                    )
+                mutableState.value = mutableState.value.copy(
+                    settingsLoaded = true,
+                    libraryLoaded = true,
+                )
                 return@launch
             }
 
             runCatching {
-                    client.observeLibraryChanges(::librarySnapshotDidChange)
-                }
-                .onFailure(::showError)
-            runCatching { loadSettings() }
-                .onFailure { error ->
-                    mutableState.value = mutableState.value.copy(settingsLoaded = true)
-                    showError(error)
-                }
-            runCatching { refreshLibraryNow(refresh = false) }
-                .onFailure { error ->
-                    mutableState.value = mutableState.value.copy(libraryLoaded = true)
-                    showError(error)
-                }
+                client.observeLibraryChanges(::librarySnapshotDidChange)
+            }.onFailure(::showError)
+            runCatching { loadSettings() }.onFailure { error ->
+                mutableState.value = mutableState.value.copy(settingsLoaded = true)
+                showError(error)
+            }
+            runCatching { refreshLibraryNow(refresh = false) }.onFailure { error ->
+                mutableState.value = mutableState.value.copy(libraryLoaded = true)
+                showError(error)
+            }
         }
     }
 
@@ -173,8 +168,9 @@ private constructor(
                     val current = mutableState.value
                     val currentBook = current.books.firstOrNull { it.id == book.id }
                     if (currentBook?.coverVersion == loaded.version) {
-                        mutableState.value =
-                            current.copy(bookDetails = current.bookDetails + (book.id to loaded))
+                        mutableState.value = current.copy(
+                            bookDetails = current.bookDetails + (book.id to loaded),
+                        )
                     }
                 }
                 .onFailure(::showError)
@@ -183,12 +179,10 @@ private constructor(
     }
 
     internal suspend fun loadShelves(sourceID: String, shelfID: String?): List<PersonalShelf> {
-        val request =
-            org.json
-                .JSONObject()
-                .put("sourceID", sourceID)
-                .put("operation", if (shelfID == null) "list" else "books")
-                .put("uuid", shelfID)
+        val request = org.json.JSONObject()
+            .put("sourceID", sourceID)
+            .put("operation", if (shelfID == null) "list" else "books")
+            .put("uuid", shelfID)
         return client.staticShelfRequest(request).personalShelves(shelfID)
     }
 
@@ -205,18 +199,17 @@ private constructor(
         statusUUID: String? = null,
         statusName: String? = null,
         preventReImport: Boolean? = null,
-    ): Boolean =
-        client.bulkAction(
-            action = action,
-            books = books,
-            sourceID = sourceID,
-            names = names,
-            uuids = uuids,
-            role = role,
-            statusUUID = statusUUID,
-            statusName = statusName,
-            preventReImport = preventReImport,
-        )
+    ): Boolean = client.bulkAction(
+        action = action,
+        books = books,
+        sourceID = sourceID,
+        names = names,
+        uuids = uuids,
+        role = role,
+        statusUUID = statusUUID,
+        statusName = statusName,
+        preventReImport = preventReImport,
+    )
 
     suspend fun liveSyncStatus(): LiveSyncStatus = client.liveSyncStatus()
 
@@ -279,39 +272,31 @@ private constructor(
         mutableState.value = mutableState.value.copy(savingSettings = true, error = null)
         viewModelScope.launch {
             runCatching {
-                val serverURL =
-                    pendingBrowserLoginServerURL()
-                        ?: throw IllegalStateException(
-                            "Could not tell which server this sign-in belongs to. " +
-                                "Enter the server address and try again."
-                        )
+                val serverURL = pendingBrowserLoginServerURL()
+                    ?: throw IllegalStateException(
+                        "Could not tell which server this sign-in belongs to. " +
+                            "Enter the server address and try again.",
+                    )
                 val settings = client.completeBrowserLogin(serverURL, callbackURL)
                 browserLogins.clear()
                 val connected = settings.connected == true
-                mutableState.value =
-                    mutableState.value.copy(
-                        settingsLoaded = true,
-                        settings = settings,
-                        savingSettings = false,
-                        successfulSettingsSaves =
-                            mutableState.value.successfulSettingsSaves + if (connected) 1 else 0,
-                    )
+                mutableState.value = mutableState.value.copy(
+                    settingsLoaded = true,
+                    settings = settings,
+                    savingSettings = false,
+                    successfulSettingsSaves = mutableState.value.successfulSettingsSaves +
+                        if (connected) 1 else 0,
+                )
                 if (connected) refreshLibraryNow(refresh = false)
+            }.onFailure { error ->
+                mutableState.value = mutableState.value.copy(savingSettings = false)
+                showError(error)
             }
-                .onFailure { error ->
-                    mutableState.value = mutableState.value.copy(savingSettings = false)
-                    showError(error)
-                }
         }
     }
 
     private suspend fun pendingBrowserLoginServerURL(): String? {
-        browserLogins
-            .load()
-            ?.takeIf { it.isNotBlank() }
-            ?.let {
-                return it
-            }
+        browserLogins.load()?.takeIf { it.isNotBlank() }?.let { return it }
         state.first { it.settingsLoaded }
         return mutableState.value.settings.serverURL.takeIf { it.isNotBlank() }
     }
@@ -322,18 +307,16 @@ private constructor(
         viewModelScope.launch {
             runCatching {
                 val settings = client.signOutStorytellerSource()
-                mutableState.value =
-                    mutableState.value.copy(
-                        settingsLoaded = true,
-                        settings = settings,
-                        savingSettings = false,
-                    )
+                mutableState.value = mutableState.value.copy(
+                    settingsLoaded = true,
+                    settings = settings,
+                    savingSettings = false,
+                )
                 refreshLibraryNow(refresh = false)
+            }.onFailure { error ->
+                mutableState.value = mutableState.value.copy(savingSettings = false)
+                showError(error)
             }
-                .onFailure { error ->
-                    mutableState.value = mutableState.value.copy(savingSettings = false)
-                    showError(error)
-                }
         }
     }
 
@@ -343,9 +326,7 @@ private constructor(
         viewModelScope.launch {
             preferenceWrites.withLock {
                 runCatching { client.readerPreferences(dark, command, value, text) }
-                    .onSuccess {
-                        mutableState.value = mutableState.value.copy(readerPreferences = it)
-                    }
+                    .onSuccess { mutableState.value = mutableState.value.copy(readerPreferences = it) }
                     .onFailure(::showError)
             }
         }
@@ -369,23 +350,23 @@ private constructor(
     ) {
         viewModelScope.launch {
             runCatching {
-                    client.saveAppSettings(
-                        progressSyncIntervalSeconds = progressSyncIntervalSeconds,
-                        metadataRefreshIntervalSeconds = metadataRefreshIntervalSeconds,
-                        autoSyncToNewerServerPosition = autoSyncToNewerServerPosition,
-                        liveReadingSyncEnabled = liveReadingSyncEnabled,
-                        automaticRewindEnabled = automaticRewindEnabled,
-                        automaticRewindAfterInterruption = automaticRewindAfterInterruption,
-                        automaticRewindAfterBreak = automaticRewindAfterBreak,
-                        tapToPlayPreferredPlayer = tapToPlayPreferredPlayer,
-                        preferAudioOverEbook = preferAudioOverEbook,
-                        accentColorHex = accentColorHex,
-                        colorMode = colorMode,
-                        colorIntensity = colorIntensity,
-                        doubleCoverAlignment = doubleCoverAlignment,
-                        experimentalSettings = experimentalSettings,
-                    )
-                }
+                client.saveAppSettings(
+                    progressSyncIntervalSeconds = progressSyncIntervalSeconds,
+                    metadataRefreshIntervalSeconds = metadataRefreshIntervalSeconds,
+                    autoSyncToNewerServerPosition = autoSyncToNewerServerPosition,
+                    liveReadingSyncEnabled = liveReadingSyncEnabled,
+                    automaticRewindEnabled = automaticRewindEnabled,
+                    automaticRewindAfterInterruption = automaticRewindAfterInterruption,
+                    automaticRewindAfterBreak = automaticRewindAfterBreak,
+                    tapToPlayPreferredPlayer = tapToPlayPreferredPlayer,
+                    preferAudioOverEbook = preferAudioOverEbook,
+                    accentColorHex = accentColorHex,
+                    colorMode = colorMode,
+                    colorIntensity = colorIntensity,
+                    doubleCoverAlignment = doubleCoverAlignment,
+                    experimentalSettings = experimentalSettings,
+                )
+            }
                 .onSuccess { saved ->
                     CoverColorSettings.update(saved)
                     mutableState.value = mutableState.value.copy(appSettings = saved)
@@ -396,20 +377,17 @@ private constructor(
 
     fun download(book: Book, category: String) {
         val operation = DownloadOperation(book.id, category)
-        mutableState.value =
-            mutableState.value.copy(
-                pendingDownloads = mutableState.value.pendingDownloads + operation,
-                error = null,
-            )
+        mutableState.value = mutableState.value.copy(
+            pendingDownloads = mutableState.value.pendingDownloads + operation,
+            error = null,
+        )
         viewModelScope.launch {
             runCatching {
-                    client.download(book, category)
-                }
-                .onFailure(::showError)
-            mutableState.value =
-                mutableState.value.copy(
-                    pendingDownloads = mutableState.value.pendingDownloads - operation
-                )
+                client.download(book, category)
+            }.onFailure(::showError)
+            mutableState.value = mutableState.value.copy(
+                pendingDownloads = mutableState.value.pendingDownloads - operation,
+            )
         }
     }
 
@@ -417,23 +395,20 @@ private constructor(
         val operation = DownloadOperation(book.id, category)
         viewModelScope.launch {
             runCatching {
-                    client.cancelDownload(book, category)
-                    mutableState.value =
-                        mutableState.value.copy(
-                            pendingDownloads = mutableState.value.pendingDownloads - operation
-                        )
-                }
-                .onFailure(::showError)
+                client.cancelDownload(book, category)
+                mutableState.value = mutableState.value.copy(
+                    pendingDownloads = mutableState.value.pendingDownloads - operation,
+                )
+            }.onFailure(::showError)
         }
     }
 
     fun deleteDownload(book: Book, category: String) {
         viewModelScope.launch {
             runCatching {
-                    client.deleteDownload(book, category)
-                    refreshLibraryNow(refresh = false)
-                }
-                .onFailure(::showError)
+                client.deleteDownload(book, category)
+                refreshLibraryNow(refresh = false)
+            }.onFailure(::showError)
         }
     }
 
@@ -479,14 +454,13 @@ private constructor(
         if (currentReaderKey == key) return
         currentReaderKey = key
         val request = ++readerRequest
-        mutableState.value =
-            mutableState.value.copy(
-                readerOpen = null,
-                reader = null,
-                readerBookID = book.id,
-                readerModeName = mode,
-                error = null,
-            )
+        mutableState.value = mutableState.value.copy(
+            readerOpen = null,
+            reader = null,
+            readerBookID = book.id,
+            readerModeName = mode,
+            error = null,
+        )
         viewModelScope.launch {
             val result = runCatching { client.openReader(book, mode) }
             if (request != readerRequest) return@launch
@@ -505,13 +479,12 @@ private constructor(
         if (currentReaderKey == null && mutableState.value.readerOpen == null) return
         currentReaderKey = null
         ++readerRequest
-        mutableState.value =
-            mutableState.value.copy(
-                readerOpen = null,
-                reader = null,
-                readerBookID = null,
-                readerModeName = null,
-            )
+        mutableState.value = mutableState.value.copy(
+            readerOpen = null,
+            reader = null,
+            readerBookID = null,
+            readerModeName = null,
+        )
         viewModelScope.launch {
             runCatching { client.closeReader() }.onFailure(::showError)
         }
@@ -523,25 +496,17 @@ private constructor(
         }
     }
 
-    suspend fun bookImages(): List<BookImage> = runCatching {
-        client.bookImages()
-    }
-        .getOrDefault(emptyList())
+    suspend fun bookImages(): List<BookImage> =
+        runCatching { client.bookImages() }.getOrDefault(emptyList())
 
-    suspend fun bookImageThumbnail(imageID: String, size: Int): Bitmap? = runCatching {
-        client.bookImageThumbnail(imageID, size)
-    }
-        .getOrNull()
+    suspend fun bookImageThumbnail(imageID: String, size: Int): Bitmap? =
+        runCatching { client.bookImageThumbnail(imageID, size) }.getOrNull()
 
-    suspend fun bookImageFull(imageID: String, width: Int, height: Int): Bitmap? = runCatching {
-        client.bookImageFull(imageID, width, height)
-    }
-        .getOrNull()
+    suspend fun bookImageFull(imageID: String, width: Int, height: Int): Bitmap? =
+        runCatching { client.bookImageFull(imageID, width, height) }.getOrNull()
 
-    suspend fun readingTimeline(): List<ReadingVisit> = runCatching {
-        client.readingTimeline()
-    }
-        .getOrDefault(emptyList())
+    suspend fun readingTimeline(): List<ReadingVisit> =
+        runCatching { client.readingTimeline() }.getOrDefault(emptyList())
 
     suspend fun clearReadingTimeline(visitIDs: List<String>) {
         runCatching { client.clearReadingTimeline(visitIDs) }.onFailure(::showError)
@@ -567,10 +532,9 @@ private constructor(
             mutableState.value.readerBookID == session.bookID &&
                 mutableState.value.readerOpen != null -> closeReader()
             session.kind == SessionKind.Audiobook -> closeAudiobook()
-            else ->
-                viewModelScope.launch {
-                    runCatching { client.sessionClose() }.onFailure(::showError)
-                }
+            else -> viewModelScope.launch {
+                runCatching { client.sessionClose() }.onFailure(::showError)
+            }
         }
     }
 
@@ -590,14 +554,17 @@ private constructor(
     fun selectAudiobookChapter(chapterID: String) =
         controlAudiobook("selectChapter", text = chapterID)
 
-    fun setAudiobookPlaybackRate(rate: Double) = controlAudiobook("setPlaybackRate", value = rate)
+    fun setAudiobookPlaybackRate(rate: Double) =
+        controlAudiobook("setPlaybackRate", value = rate)
 
-    fun setAudiobookVolume(volume: Double) = controlAudiobook("setVolume", value = volume)
+    fun setAudiobookVolume(volume: Double) =
+        controlAudiobook("setVolume", value = volume)
 
     fun startAudiobookSleepTimer(seconds: Double) =
         controlAudiobook("startSleepTimer", value = seconds)
 
-    fun startAudiobookEndOfChapterSleepTimer() = controlAudiobook("startEndOfChapterSleepTimer")
+    fun startAudiobookEndOfChapterSleepTimer() =
+        controlAudiobook("startEndOfChapterSleepTimer")
 
     fun cancelAudiobookSleepTimer() = controlAudiobook("cancelSleepTimer")
 
@@ -639,16 +606,14 @@ private constructor(
 
     private suspend fun loadSettings() {
         val settings = client.storytellerSettings()
-        mutableState.value =
-            mutableState.value.copy(
-                settingsLoaded = true,
-                settings = settings,
-            )
-        runCatching { client.appSettings() }
-            .onSuccess { loaded ->
-                CoverColorSettings.update(loaded)
-                mutableState.value = mutableState.value.copy(appSettings = loaded)
-            }
+        mutableState.value = mutableState.value.copy(
+            settingsLoaded = true,
+            settings = settings,
+        )
+        runCatching { client.appSettings() }.onSuccess { loaded ->
+            CoverColorSettings.update(loaded)
+            mutableState.value = mutableState.value.copy(appSettings = loaded)
+        }
     }
 
     private fun librarySnapshotDidChange() {
@@ -657,56 +622,48 @@ private constructor(
 
     private suspend fun refreshLibraryNow(refresh: Boolean) {
         refreshMutex.withLock {
-            mutableState.value =
-                mutableState.value.copy(
-                    libraryBusy = true,
-                    refreshingLibrary = refresh,
-                )
+            mutableState.value = mutableState.value.copy(
+                libraryBusy = true,
+                refreshingLibrary = refresh,
+            )
             try {
                 val snapshot = client.librarySnapshot(refresh)
                 val current = mutableState.value
                 val settings = current.settings
-                val refreshCovers =
-                    refresh ||
-                        !current.libraryLoaded ||
-                        current.sourceStatus != snapshot.sourceStatus ||
-                        current.books.map(Book::coverIdentity) !=
-                            snapshot.books.map(Book::coverIdentity)
-                val books =
-                    updateDownloadStates(
-                        books = snapshot.books,
-                        updates = downloadUpdates,
-                        operations = downloadUpdates.keys,
-                    )
+                val refreshCovers = refresh || !current.libraryLoaded ||
+                    current.sourceStatus != snapshot.sourceStatus ||
+                    current.books.map(Book::coverIdentity) !=
+                    snapshot.books.map(Book::coverIdentity)
+                val books = updateDownloadStates(
+                    books = snapshot.books,
+                    updates = downloadUpdates,
+                    operations = downloadUpdates.keys,
+                )
                 val versions = books.associate { it.id to it.coverVersion }
-                mutableState.value =
-                    current.copy(
-                        books = books,
-                        bookDetails =
-                            current.bookDetails.filter { (id, details) ->
-                                versions[id] == details.version
-                            },
-                        homeSections = snapshot.homeSections,
-                        libraryLoaded = true,
-                        coverRevision = current.coverRevision + if (refreshCovers) 1 else 0,
-                        sourceStatus = snapshot.sourceStatus,
-                        sourceMessage = snapshot.sourceMessage,
-                        settings =
-                            if (settings.configured) {
-                                settings.copy(
-                                    connectionStatus = snapshot.sourceStatus,
-                                    connectionMessage = snapshot.sourceMessage,
-                                )
-                            } else {
-                                settings
-                            },
-                    )
+                mutableState.value = current.copy(
+                    books = books,
+                    bookDetails = current.bookDetails.filter { (id, details) ->
+                        versions[id] == details.version
+                    },
+                    homeSections = snapshot.homeSections,
+                    libraryLoaded = true,
+                    coverRevision = current.coverRevision + if (refreshCovers) 1 else 0,
+                    sourceStatus = snapshot.sourceStatus,
+                    sourceMessage = snapshot.sourceMessage,
+                    settings = if (settings.configured) {
+                        settings.copy(
+                            connectionStatus = snapshot.sourceStatus,
+                            connectionMessage = snapshot.sourceMessage,
+                        )
+                    } else {
+                        settings
+                    },
+                )
             } finally {
-                mutableState.value =
-                    mutableState.value.copy(
-                        libraryBusy = false,
-                        refreshingLibrary = false,
-                    )
+                mutableState.value = mutableState.value.copy(
+                    libraryBusy = false,
+                    refreshingLibrary = false,
+                )
             }
         }
     }
@@ -716,32 +673,28 @@ private constructor(
         val affected = downloadUpdates.keys + next.keys
         downloadUpdates = next
         val current = mutableState.value
-        mutableState.value =
-            current.copy(
-                books = updateDownloadStates(current.books, next, affected),
-                downloadsActive =
-                    next.values.any { it.state == "downloading" || it.state == "importing" },
-            )
+        mutableState.value = current.copy(
+            books = updateDownloadStates(current.books, next, affected),
+            downloadsActive = next.values.any { it.state == "downloading" || it.state == "importing" },
+        )
     }
 
     private fun applySourceStatus(update: SourceStatusUpdate) {
         val current = mutableState.value
         val reconnected = current.sourceStatus != "connected" && update.status == "connected"
-        mutableState.value =
-            current.copy(
-                sourceStatus = update.status,
-                sourceMessage = update.message,
-                coverRevision = current.coverRevision + if (reconnected) 1 else 0,
-                settings =
-                    if (current.settings.configured) {
-                        current.settings.copy(
-                            connectionStatus = update.status,
-                            connectionMessage = update.message,
-                        )
-                    } else {
-                        current.settings
-                    },
-            )
+        mutableState.value = current.copy(
+            sourceStatus = update.status,
+            sourceMessage = update.message,
+            coverRevision = current.coverRevision + if (reconnected) 1 else 0,
+            settings = if (current.settings.configured) {
+                current.settings.copy(
+                    connectionStatus = update.status,
+                    connectionMessage = update.message,
+                )
+            } else {
+                current.settings
+            },
+        )
     }
 
     private fun updateDownloadStates(
@@ -754,27 +707,25 @@ private constructor(
         return books.map { book ->
             if (book.id !in affectedBookIDs) return@map book
             book.copy(
-                media =
-                    book.media.map { media ->
-                        val operation = DownloadOperation(book.id, media.category)
-                        if (operation !in operations) return@map media
-                        val update = updates[operation]
-                        media.copy(
-                            downloadState = update?.state,
-                            downloadProgress = update?.progress,
-                        )
-                    }
+                media = book.media.map { media ->
+                    val operation = DownloadOperation(book.id, media.category)
+                    if (operation !in operations) return@map media
+                    val update = updates[operation]
+                    media.copy(
+                        downloadState = update?.state,
+                        downloadProgress = update?.progress,
+                    )
+                },
             )
         }
     }
 
     private fun showError(error: Throwable) {
-        mutableState.value =
-            mutableState.value.copy(
-                error = error.message ?: error.toString(),
-                libraryBusy = false,
-                refreshingLibrary = false,
-            )
+        mutableState.value = mutableState.value.copy(
+            error = error.message ?: error.toString(),
+            libraryBusy = false,
+            refreshingLibrary = false,
+        )
     }
 
     private fun controlAudiobook(
@@ -784,9 +735,8 @@ private constructor(
     ) {
         viewModelScope.launch {
             runCatching {
-                    client.controlAudiobook(command, value, text)
-                }
-                .onFailure(::showError)
+                client.controlAudiobook(command, value, text)
+            }.onFailure(::showError)
         }
     }
 
@@ -799,8 +749,7 @@ private constructor(
                         StorytellerBridgeClient(context.applicationContext),
                         LastOpenBookStore(context.applicationContext),
                         BrowserLoginStore(context.applicationContext),
-                    )
-                        as T
+                    ) as T
             }
     }
 }
@@ -813,11 +762,10 @@ private data class CoverIdentity(
     val hasReadaloud: Boolean,
 )
 
-private fun Book.coverIdentity() =
-    CoverIdentity(
-        id = id,
-        version = coverVersion,
-        hasEbook = hasEbook,
-        hasAudio = hasAudio,
-        hasReadaloud = hasReadaloud,
-    )
+private fun Book.coverIdentity() = CoverIdentity(
+    id = id,
+    version = coverVersion,
+    hasEbook = hasEbook,
+    hasAudio = hasAudio,
+    hasReadaloud = hasReadaloud,
+)

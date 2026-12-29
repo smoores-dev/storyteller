@@ -288,19 +288,12 @@ private func saveStorytellerCredentials(
 }
 
 public func readerPreferencesJSON(
-    requestID: String,
-    dark: Bool,
-    command: String,
-    value: Double,
-    text: String,
+    requestID: String, dark: Bool, command: String, value: Double, text: String
 ) async throws {
     try await deliverAndroidBridgePayload(requestID: requestID) {
         try requireAndroidBootstrap()
         return try await AndroidReaderSession.preferencesJSON(
-            dark: dark,
-            command: command,
-            value: value,
-            text: text,
+            dark: dark, command: command, value: value, text: text
         )
     }
 }
@@ -666,15 +659,11 @@ public func bulkActionOptionsJSON(requestID: String, bookIDsJSON: String) async 
             let statuses: [BookStatus]
             if sourceIDs.count == 1, let sourceID = sourceIDs.first {
                 statuses = await BookServiceActor.shared.getAvailableStatuses(sourceID: sourceID)
-            } else {
-                statuses = []
-            }
+            } else { statuses = [] }
             return try encodeJSON(
                 AndroidBulkOptions(
                     singleServerSourceID: nil,
-                    statuses: statuses.map {
-                        AndroidNamedUUID(uuid: $0.uuid, name: $0.name, label: $0.displayLabel)
-                    },
+                    statuses: statuses.map { AndroidNamedUUID(uuid: $0.uuid, name: $0.name, label: $0.displayLabel) },
                     collections: [],
                     removableCollections: [],
                     removableTags: [],
@@ -951,8 +940,7 @@ public func updateBookMetadata(
                 }
                 relations.append(
                     StorytellerSeriesRelationUpdate(
-                        uuid: originalSeries.first { $0.uuid == entry.uuid && $0.name == name }?
-                            .uuid,
+                        uuid: originalSeries.first { $0.uuid == entry.uuid && $0.name == name }?.uuid,
                         name: name,
                         featured: entry.featured,
                         position: position.isEmpty ? nil : Double(position),
@@ -1360,12 +1348,8 @@ private func makeLibrarySnapshotJSON(refresh: Bool) async throws -> String {
                 communityRatings: (book.externalData ?? []).compactMap { rating in
                     guard let value = rating.displayValue else { return nil }
                     return AndroidCommunityRating(
-                        sourceName: rating.sourceName,
-                        value: value,
-                        url: rating.resolvedURL(
-                            identifiers: book.identifierList,
-                            bookTitle: book.title,
-                        )?.absoluteString,
+                        sourceName: rating.sourceName, value: value,
+                        url: rating.resolvedURL(identifiers: book.identifierList, bookTitle: book.title)?.absoluteString
                     )
                 },
                 progress: book.status?.name.lowercased() == "read"

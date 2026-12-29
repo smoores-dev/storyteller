@@ -30,7 +30,8 @@ internal object UiScale {
         if (densityDpi <= 0f) return 1f
         val xdpi = plausibleDpi(metrics.xdpi, densityDpi)
         val ydpi = plausibleDpi(metrics.ydpi, densityDpi)
-        val (widthPixels, heightPixels) = displaySizePixels(context.applicationContext, metrics)
+        val (widthPixels, heightPixels) =
+            displaySizePixels(context.applicationContext, metrics)
         val diagonalInches = hypot(widthPixels / xdpi, heightPixels / ydpi)
         if (diagonalInches < TABLET_MIN_DIAGONAL_INCHES) return 1f
         val densityToDpi = densityDpi / ((xdpi + ydpi) / 2f)
@@ -80,9 +81,8 @@ internal object UiScale {
         context: Context,
         metrics: DisplayMetrics,
     ): Pair<Float, Float> {
-        val windowManager =
-            context.getSystemService(WindowManager::class.java)
-                ?: return metrics.widthPixels.toFloat() to metrics.heightPixels.toFloat()
+        val windowManager = context.getSystemService(WindowManager::class.java)
+            ?: return metrics.widthPixels.toFloat() to metrics.heightPixels.toFloat()
         // Maximum, not current, so split-screen does not shrink the scale.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = windowManager.maximumWindowMetrics.bounds

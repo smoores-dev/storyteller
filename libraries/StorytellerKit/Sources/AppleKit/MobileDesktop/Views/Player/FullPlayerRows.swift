@@ -100,10 +100,7 @@ struct FullPlayerControlsRow: View {
 
     private var scale: CGFloat {
         guard availableWidth.isFinite else { return 1 }
-        let slotCount = max(
-            SlotLayout.padded(slots, for: .fullPlayerControls).count { visible($0) },
-            1,
-        )
+        let slotCount = max(SlotLayout.padded(slots, for: .fullPlayerControls).count { visible($0) }, 1)
         let natural = Self.naturalButtonSize + 14 + (editing != nil ? 10 : 0)
         return min(1, max(0.55, (availableWidth / CGFloat(slotCount)) / natural))
     }
@@ -120,9 +117,7 @@ struct FullPlayerControlsRow: View {
                 if visible(slot) {
                     controlSlot(slot)
                         .slotEditable(
-                            SlotRef(region: .fullPlayerControls, index: index),
-                            editing,
-                        )
+                            SlotRef(region: .fullPlayerControls, index: index), editing)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -248,8 +243,7 @@ struct FullPlayerControlsRow: View {
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showVolumePopover) {
-                let content =
-                    volumePopover
+                let content = volumePopover
                     .frame(minWidth: 200, maxWidth: 240)
                 #if os(iOS)
                 content.presentationCompactAdaptation(.popover)
@@ -286,8 +280,7 @@ struct FullPlayerControlsRow: View {
             }
             .buttonStyle(.plain)
             .popover(isPresented: $showSleepTimerPopover) {
-                let content =
-                    sleepTimerPopover
+                let content = sleepTimerPopover
                     .frame(minWidth: 200, maxWidth: 240)
                 #if os(iOS)
                 content.presentationCompactAdaptation(.popover)

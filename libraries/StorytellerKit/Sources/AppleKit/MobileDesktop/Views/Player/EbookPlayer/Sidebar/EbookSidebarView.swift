@@ -122,8 +122,7 @@ struct SidebarSubTabPicker<Tab: Hashable>: View {
                             .font(.subheadline)
                             .fontWeight(selected == entry.tab ? .semibold : .regular)
                             .foregroundStyle(
-                                selected == entry.tab ? theme.foreground : theme.secondary
-                            )
+                                selected == entry.tab ? theme.foreground : theme.secondary)
                         Rectangle()
                             .fill(selected == entry.tab ? theme.accent : Color.clear)
                             .frame(height: 2)

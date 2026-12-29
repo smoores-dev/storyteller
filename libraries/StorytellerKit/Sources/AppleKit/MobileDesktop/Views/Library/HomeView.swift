@@ -440,8 +440,7 @@ struct HomeView: View {
         loadSectionsTask?.cancel()
         loadSectionsTask = Task.detached(priority: .userInitiated) {
             let newSections = Self.deriveHomeSections(
-                config: config,
-                shelves: shelves,
+                config: config, shelves: shelves,
                 context: context,
                 searchText: search,
             )
@@ -459,8 +458,7 @@ struct HomeView: View {
     }
 
     private static nonisolated func deriveHomeSections(
-        config: [HomeSectionConfigItem],
-        shelves: [BookSourceID: [UserShelf]],
+        config: [HomeSectionConfigItem], shelves: [BookSourceID: [UserShelf]],
         context: MediaViewModel.LibraryRenderContext,
         searchText: String,
     ) -> [HomeSection] {
@@ -481,9 +479,7 @@ struct HomeView: View {
         for book in context.metadata {
             books[book.id] = book
             for collection in book.collections ?? [] {
-                let id = SidebarPinHelper.pinId(
-                    forCollection: collection.libraryID(sourceID: book.sourceID)
-                )
+                let id = SidebarPinHelper.pinId(forCollection: collection.libraryID(sourceID: book.sourceID))
                 collections[id, default: (collection.name, [])].books.append(book)
             }
         }
@@ -494,13 +490,8 @@ struct HomeView: View {
             }.prefix(12)
             guard !preview.isEmpty else { return }
             groups[id] = HomeSection(
-                title: title,
-                mediaKind: .ebook,
-                items: Array(preview),
-                destination: id,
-                tagFilter: nil,
-                statusFilter: nil,
-                sortOrder: nil,
+                title: title, mediaKind: .ebook, items: Array(preview), destination: id,
+                tagFilter: nil, statusFilter: nil, sortOrder: nil,
             )
         }
         for (id, group) in collections {
@@ -523,24 +514,18 @@ struct HomeView: View {
                 let prefix = itemID == "collections" ? "pin.serverCollection:" : "pin.staticShelf:"
                 let rows = groups.values.filter {
                     $0.destination.hasPrefix(prefix) && !configured.contains($0.destination)
-                        && !(itemID == "collections"
-                            && configured.contains("pin.collection:" + $0.title))
+                        && !(itemID == "collections" && configured.contains("pin.collection:" + $0.title))
                 }
-                result += rows.sorted {
-                    $0.title.localizedStandardCompare($1.title) == .orderedAscending
-                }
+                result += rows.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
             } else if let group = groups[itemID] {
                 result.append(group)
-            } else if let section = makePinnedSection(
-                pinId: itemID,
-                context: context,
-                searchText: searchText,
-            ) {
+            } else if let section = makePinnedSection(pinId: itemID, context: context, searchText: searchText) {
                 result.append(section)
             }
         }
         return result
     }
+
 
     private var selectedItem: BookMetadata? {
         guard let selection else { return nil }
@@ -842,13 +827,9 @@ struct HomeView: View {
     private func sectionFilterView(for filter: SectionFilter) -> some View {
         if let shelf = SidebarPinHelper.staticShelfPin(filter.destination) {
             StaticShelfPinnedView(sourceID: shelf.sourceID, uuid: shelf.uuid)
-        } else if let prefix = ["pin.serverCollection:", "pin.collection:"].first(where: {
-            filter.destination.hasPrefix($0)
-        }) {
+        } else if let prefix = ["pin.serverCollection:", "pin.collection:"].first(where: { filter.destination.hasPrefix($0) }) {
             MediaGridView(
-                title: filter.title,
-                mediaKind: .ebook,
-                viewOptionsKey: "collectionsView.ebook",
+                title: filter.title, mediaKind: .ebook, viewOptionsKey: "collectionsView.ebook",
                 collectionFilter: String(filter.destination.dropFirst(prefix.count)),
             )
         } else {

@@ -17,10 +17,7 @@ struct CommunityRatingLinks: View {
                 }
                 MetadataFlowLayout(spacing: 12, lineSpacing: 2) {
                     ForEach(ratings) { rating in
-                        if let url = rating.resolvedURL(
-                            identifiers: identifiers,
-                            bookTitle: book.title,
-                        ) {
+                        if let url = rating.resolvedURL(identifiers: identifiers, bookTitle: book.title) {
                             Link(destination: url) { score(rating) }
                                 .buttonStyle(.plain)
                         } else {
@@ -47,10 +44,7 @@ struct CommunityRatingLinks: View {
                         .offset(y: -4.3)
                         .foregroundStyle(Color(red: 0.22, green: 0.13, blue: 0.06))
                         .frame(width: 19, height: 19)
-                        .background(
-                            Color(red: 0.96, green: 0.93, blue: 0.86),
-                            in: RoundedRectangle(cornerRadius: 4),
-                        )
+                        .background(Color(red: 0.96, green: 0.93, blue: 0.86), in: RoundedRectangle(cornerRadius: 4))
                 default:
                     Text(rating.sourceName).font(.caption)
             }

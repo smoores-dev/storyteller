@@ -128,8 +128,7 @@ struct IdentifierEditorSheet: View {
                         }
                         Button {
                             rows.append(
-                                EditorRow(typeUuid: types.first?.uuid, value: "", scope: .book)
-                            )
+                                EditorRow(typeUuid: types.first?.uuid, value: "", scope: .book))
                         } label: {
                             Label("Add Identifier", systemImage: "plus.circle")
                         }
@@ -181,8 +180,8 @@ struct IdentifierEditorSheet: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 #if os(iOS)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
                 #endif
 
             Picker("", selection: scopeBinding(row)) {
@@ -275,15 +274,12 @@ struct IdentifierEditorSheet: View {
         Section("New Identifier Type") {
             TextField("Name", text: $newTypeName)
                 .textFieldStyle(.roundedBorder)
-            TextField(
-                "URL template (optional), e.g. https://example.com/{value}",
-                text: $newTypeURLTemplate,
-            )
-            .textFieldStyle(.roundedBorder)
-            #if os(iOS)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            #endif
+            TextField("URL template (optional), e.g. https://example.com/{value}", text: $newTypeURLTemplate)
+                .textFieldStyle(.roundedBorder)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
             HStack {
                 Spacer()
                 if isSubmittingNewType {

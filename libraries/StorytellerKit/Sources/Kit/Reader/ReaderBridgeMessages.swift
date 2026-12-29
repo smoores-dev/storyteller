@@ -1,5 +1,6 @@
 import Foundation
 
+
 public struct ReaderLocation: Codable, Sendable, Equatable {
     public var sectionIndex: Int?
     public var pageIndex: Int?

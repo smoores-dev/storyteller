@@ -128,7 +128,7 @@ final class UnifiedMetadataImportViewModel {
                     key: key,
                     label: row.displayText,
                     scopeLabel: row.scope.label,
-                ),
+                )
             )
         }
         selectedIdentifierKeys = Set(currentIdentifierEntries.map(\.key))
@@ -184,27 +184,15 @@ final class UnifiedMetadataImportViewModel {
             case .current: return nil
             case .hardcover:
                 guard let id = candidate.id else { return nil }
-                return CommunityRatingImport(
-                    provider: .hardcover,
-                    id: String(id),
-                    slug: candidate.slug,
-                    rating: rating,
-                )
+                return CommunityRatingImport(provider: .hardcover, id: String(id), slug: candidate.slug, rating: rating)
             case .audnexus:
                 guard let asin = audnexus.selectedAsin else { return nil }
-                return CommunityRatingImport(
-                    provider: .audnexus,
-                    id: asin,
-                    region: audnexus.region,
-                    rating: rating,
-                )
+                return CommunityRatingImport(provider: .audnexus, id: asin, region: audnexus.region, rating: rating)
         }
     }
 
     var selectedCommunityRatings: [CommunityRatingImport] {
-        Self.pickerColumns.filter { selectedRatingColumns.contains($0) }.compactMap(
-            communityRatingImport
-        )
+        Self.pickerColumns.filter { selectedRatingColumns.contains($0) }.compactMap(communityRatingImport)
     }
 
     func value(_ field: String, from column: Column) -> String {

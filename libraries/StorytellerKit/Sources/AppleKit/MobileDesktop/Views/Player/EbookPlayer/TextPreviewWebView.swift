@@ -67,8 +67,7 @@ func textPreviewHTML(
     let resolvedFamily =
         settingsVM.fontFamily == "System Default" ? "serif" : settingsVM.fontFamily
     let generics = ["serif", "sans-serif", "monospace"]
-    let fontFamilyCSS =
-        generics.contains(resolvedFamily)
+    let fontFamilyCSS = generics.contains(resolvedFamily)
         ? "font-family: \(resolvedFamily);"
         : "font-family: \"\(resolvedFamily)\", serif;"
     let paragraphGap = settingsVM.paragraphSpacing > 0 ? settingsVM.paragraphSpacing : 1.0
@@ -79,7 +78,8 @@ func textPreviewHTML(
         <!DOCTYPE html>
         <html>
         <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+        <meta name="viewport" \
+        content="width=device-width, initial-scale=1, user-scalable=no">
         <style>
         \(TextPreviewWebView.fontFacePlaceholder)
         html, body {

@@ -13,31 +13,27 @@ internal class ViewOptionsStore(context: Context) {
     fun load(viewKey: String): LibraryViewOptions {
         val json = preferences.getString(viewKey, null) ?: return LibraryViewOptions()
         return runCatching {
-                val obj = JSONObject(json)
-                LibraryViewOptions(
-                    coverStyle = obj.optString("coverStyle", "auto"),
-                    coverSize = obj.optDouble("coverSize", 0.5).toFloat(),
-                    gridSpacing = obj.optString("gridSpacing", "cozy"),
-                    showReadaloudBadge = obj.optBoolean("showReadaloudBadge", true),
-                    showProgressBadge = obj.optBoolean("showProgressBadge", false),
-                    showOnItem = obj.optString("showOnItem", "auto"),
-                )
-            }
-            .getOrDefault(LibraryViewOptions())
+            val obj = JSONObject(json)
+            LibraryViewOptions(
+                coverStyle = obj.optString("coverStyle", "auto"),
+                coverSize = obj.optDouble("coverSize", 0.5).toFloat(),
+                gridSpacing = obj.optString("gridSpacing", "cozy"),
+                showReadaloudBadge = obj.optBoolean("showReadaloudBadge", true),
+                showProgressBadge = obj.optBoolean("showProgressBadge", false),
+                showOnItem = obj.optString("showOnItem", "auto"),
+            )
+        }.getOrDefault(LibraryViewOptions())
     }
 
     fun save(viewKey: String, options: LibraryViewOptions) {
-        val json =
-            JSONObject()
-                .apply {
-                    put("coverStyle", options.coverStyle)
-                    put("coverSize", options.coverSize.toDouble())
-                    put("gridSpacing", options.gridSpacing)
-                    put("showReadaloudBadge", options.showReadaloudBadge)
-                    put("showProgressBadge", options.showProgressBadge)
-                    put("showOnItem", options.showOnItem)
-                }
-                .toString()
+        val json = JSONObject().apply {
+            put("coverStyle", options.coverStyle)
+            put("coverSize", options.coverSize.toDouble())
+            put("gridSpacing", options.gridSpacing)
+            put("showReadaloudBadge", options.showReadaloudBadge)
+            put("showProgressBadge", options.showProgressBadge)
+            put("showOnItem", options.showOnItem)
+        }.toString()
         preferences.edit().putString(viewKey, json).apply()
     }
 }

@@ -600,20 +600,12 @@ extension ReadingSession {
         guard commsBridge === bridge, !isEnded, snapshot.ready,
             navigation.revision == revision, playback.playbackRequestID == request,
             snapshot.gesture?.active != true, !snapshot.navigationBlocked,
-            navigation.snapshot.map({
-                $0.documentID == snapshot.documentID && $0.sequence <= snapshot.sequence
-            }) ?? true
+            navigation.snapshot.map({ $0.documentID == snapshot.documentID && $0.sequence <= snapshot.sequence }) ?? true
         else { throw CancellationError() }
         let explicit = navigation.freeBrowseExplicit
         let scrolling = navigation.freeBrowseFromScroll
         clearFreeBrowseState()
-        guard
-            await acceptUserDestination(
-                snapshot.location,
-                snapshot: snapshot,
-                reason: .userStartedPlayback,
-            ) != nil
-        else {
+        guard await acceptUserDestination(snapshot.location, snapshot: snapshot, reason: .userStartedPlayback) != nil else {
             if navigation.revision == revision, !isEnded {
                 navigation.freeBrowseExplicit = explicit
                 navigation.freeBrowseFromScroll = scrolling
@@ -665,10 +657,9 @@ extension ReadingSession {
         let initialRevision = navigation.revision
         let request = playback.playbackRequestID
         let playing = await engine.getCurrentState()?.isPlaying == true
-        guard !isEnded, navigation.revision == initialRevision,
-            playback.playbackRequestID == request
-        else { return }
-        if !playing, let saved = navigation.lastPlayedLocator {
+        guard !isEnded, navigation.revision == initialRevision, playback.playbackRequestID == request else { return }
+        if !playing, let saved = navigation.lastPlayedLocator
+        {
             let revision = beginAudioNavigation()
             defer { finishAudioNavigation(revision) }
             let restored: Bool
@@ -679,11 +670,9 @@ extension ReadingSession {
             }
             guard restored, navigation.revision == revision, !isEnded else { return }
             await acceptAudioPosition()
-            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request
-            else { return }
+            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request else { return }
             await saveProgressLocally(reason: .userDraggedSeekBar)
-            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request
-            else { return }
+            guard !isEnded, navigation.revision == revision, playback.playbackRequestID == request else { return }
         }
         clearFreeBrowseState()
         navigation.lastPlayedLocator = nil

@@ -547,13 +547,7 @@ struct MediaGridView: View {
         }
         return Array(
             repeating: GridItem(
-                .fixed(
-                    gridTileWidth(
-                        containerWidth: containerWidth,
-                        tileSize: tileSize,
-                        spacing: spacing,
-                    )
-                ),
+                .fixed(gridTileWidth(containerWidth: containerWidth, tileSize: tileSize, spacing: spacing)),
                 spacing: spacing,
                 alignment: .top,
             ),

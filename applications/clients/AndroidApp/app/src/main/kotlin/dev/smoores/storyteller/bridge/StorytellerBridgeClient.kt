@@ -16,38 +16,42 @@ import dev.smoores.storyteller.model.AlignmentUnalignedAudioFile
 import dev.smoores.storyteller.model.AlignmentUnalignedChapter
 import dev.smoores.storyteller.model.AppSettings
 import dev.smoores.storyteller.model.AudiobookChapter
+import dev.smoores.storyteller.model.BookAlignmentReport
 import dev.smoores.storyteller.model.AudiobookPlayerState
 import dev.smoores.storyteller.model.Book
-import dev.smoores.storyteller.model.BookAlignmentReport
 import dev.smoores.storyteller.model.BookDetails
-import dev.smoores.storyteller.model.BookID
 import dev.smoores.storyteller.model.BookImage
+import dev.smoores.storyteller.model.BookID
 import dev.smoores.storyteller.model.BookMedia
-import dev.smoores.storyteller.model.BulkActionOptions
-import dev.smoores.storyteller.model.DebugLogState
-import dev.smoores.storyteller.model.DockCustomization
 import dev.smoores.storyteller.model.DownloadOperation
+import dev.smoores.storyteller.model.DebugLogState
 import dev.smoores.storyteller.model.DownloadUpdate
-import dev.smoores.storyteller.model.FullPlayerCustomization
 import dev.smoores.storyteller.model.HomeSection
+import dev.smoores.storyteller.model.BulkActionOptions
 import dev.smoores.storyteller.model.IdentifierContext
 import dev.smoores.storyteller.model.IdentifierDisplayRow
 import dev.smoores.storyteller.model.IdentifierRow
 import dev.smoores.storyteller.model.IdentifierType
 import dev.smoores.storyteller.model.LibrarySnapshot
 import dev.smoores.storyteller.model.LiveSyncStatus
-import dev.smoores.storyteller.model.MenuBarCustomization
-import dev.smoores.storyteller.model.MiniPlayerCustomization
-import dev.smoores.storyteller.model.NamedUuid
-import dev.smoores.storyteller.model.PlaybackModes
 import dev.smoores.storyteller.model.QuickEditContext
 import dev.smoores.storyteller.model.QuickEditFields
 import dev.smoores.storyteller.model.QuickEditResult
+import dev.smoores.storyteller.model.NamedUuid
 import dev.smoores.storyteller.model.RatingContext
 import dev.smoores.storyteller.model.RatingDimensionInfo
 import dev.smoores.storyteller.model.RatingDraft
 import dev.smoores.storyteller.model.RatingSaveResult
+import dev.smoores.storyteller.model.UserRating
+import dev.smoores.storyteller.model.SessionKind
+import dev.smoores.storyteller.model.SessionState
+import dev.smoores.storyteller.model.DockCustomization
+import dev.smoores.storyteller.model.FullPlayerCustomization
+import dev.smoores.storyteller.model.MiniPlayerCustomization
+import dev.smoores.storyteller.model.PlaybackModes
 import dev.smoores.storyteller.model.ReaderDisplaySettings
+import dev.smoores.storyteller.model.MenuBarCustomization
+import dev.smoores.storyteller.model.customizationUpdateJson
 import dev.smoores.storyteller.model.ReaderHighlight
 import dev.smoores.storyteller.model.ReaderHighlightPaletteEntry
 import dev.smoores.storyteller.model.ReaderOpenResult
@@ -58,15 +62,11 @@ import dev.smoores.storyteller.model.ReaderSearchSection
 import dev.smoores.storyteller.model.ReaderSearchState
 import dev.smoores.storyteller.model.ReaderState
 import dev.smoores.storyteller.model.ReaderTheme
-import dev.smoores.storyteller.model.ReaderTocEntry
 import dev.smoores.storyteller.model.ReadingVisit
+import dev.smoores.storyteller.model.ReaderTocEntry
 import dev.smoores.storyteller.model.ServerPosition
-import dev.smoores.storyteller.model.SessionKind
-import dev.smoores.storyteller.model.SessionState
 import dev.smoores.storyteller.model.SourceStatusUpdate
 import dev.smoores.storyteller.model.StorytellerSettings
-import dev.smoores.storyteller.model.UserRating
-import dev.smoores.storyteller.model.customizationUpdateJson
 import dev.smoores.storyteller.platform.AndroidAudioPlayerBridge
 import dev.smoores.storyteller.platform.AndroidNetworkMonitor
 import dev.smoores.storyteller.platform.AndroidSecureStore
@@ -76,11 +76,11 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -98,21 +98,22 @@ class StorytellerBridgeClient(context: Context) {
     private val filesDirectory = context.filesDir.absolutePath
     // The Swift core owns persistent cover bytes. This cache only bounds
     // decoded Android bitmaps used by the currently active UI session.
-    private val coverBitmaps =
-        object : LruCache<CoverCacheKey, Bitmap>(bitmapCacheSizeKilobytes()) {
-            override fun sizeOf(key: CoverCacheKey, value: Bitmap): Int =
-                maxOf(1, value.allocationByteCount / 1024)
-        }
+    private val coverBitmaps = object : LruCache<CoverCacheKey, Bitmap>(bitmapCacheSizeKilobytes()) {
+        override fun sizeOf(key: CoverCacheKey, value: Bitmap): Int =
+            maxOf(1, value.allocationByteCount / 1024)
+    }
     private val missingCovers = ConcurrentHashMap.newKeySet<MissingCoverKey>()
     // Keyed by image id, which is only unique within the open book.
-    private val bookImageThumbnails =
-        object : LruCache<String, Bitmap>(bitmapCacheSizeKilobytes() / 2) {
-            override fun sizeOf(key: String, value: Bitmap): Int =
-                maxOf(1, value.allocationByteCount / 1024)
-        }
+    private val bookImageThumbnails = object : LruCache<String, Bitmap>(
+        bitmapCacheSizeKilobytes() / 2,
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            maxOf(1, value.allocationByteCount / 1024)
+    }
     private val coverRequests = Semaphore(4)
 
-    @Volatile private var bootstrapped = false
+    @Volatile
+    private var bootstrapped = false
     private var libraryRefreshNeeded = false
 
     suspend fun bootstrap() {
@@ -200,12 +201,7 @@ class StorytellerBridgeClient(context: Context) {
         }
     }
 
-    suspend fun readerPreferences(
-        dark: Boolean,
-        command: String,
-        value: Double,
-        text: String,
-    ): ReaderState {
+    suspend fun readerPreferences(dark: Boolean, command: String, value: Double, text: String): ReaderState {
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.readerPreferencesJSON(requestID, dark, command, value, text)
         }
@@ -235,29 +231,22 @@ class StorytellerBridgeClient(context: Context) {
         doubleCoverAlignment: String? = null,
         experimentalSettings: Boolean? = null,
     ): AppSettings {
-        val update =
-            JSONObject()
-                .apply {
-                    progressSyncIntervalSeconds?.let { put("progressSyncIntervalSeconds", it) }
-                    metadataRefreshIntervalSeconds?.let {
-                        put("metadataRefreshIntervalSeconds", it)
-                    }
-                    autoSyncToNewerServerPosition?.let { put("autoSyncToNewerServerPosition", it) }
-                    automaticRewindEnabled?.let { put("automaticRewindEnabled", it) }
-                    automaticRewindAfterInterruption?.let {
-                        put("automaticRewindAfterInterruption", it)
-                    }
-                    automaticRewindAfterBreak?.let { put("automaticRewindAfterBreak", it) }
-                    liveReadingSyncEnabled?.let { put("liveReadingSyncEnabled", it) }
-                    tapToPlayPreferredPlayer?.let { put("tapToPlayPreferredPlayer", it) }
-                    preferAudioOverEbook?.let { put("preferAudioOverEbook", it) }
-                    accentColorHex?.let { put("accentColorHex", it) }
-                    colorMode?.let { put("colorMode", it) }
-                    colorIntensity?.let { put("colorIntensity", it) }
-                    doubleCoverAlignment?.let { put("doubleCoverAlignment", it) }
-                    experimentalSettings?.let { put("experimentalSettings", it) }
-                }
-                .toString()
+        val update = JSONObject().apply {
+            progressSyncIntervalSeconds?.let { put("progressSyncIntervalSeconds", it) }
+            metadataRefreshIntervalSeconds?.let { put("metadataRefreshIntervalSeconds", it) }
+            autoSyncToNewerServerPosition?.let { put("autoSyncToNewerServerPosition", it) }
+            automaticRewindEnabled?.let { put("automaticRewindEnabled", it) }
+            automaticRewindAfterInterruption?.let { put("automaticRewindAfterInterruption", it) }
+            automaticRewindAfterBreak?.let { put("automaticRewindAfterBreak", it) }
+            liveReadingSyncEnabled?.let { put("liveReadingSyncEnabled", it) }
+            tapToPlayPreferredPlayer?.let { put("tapToPlayPreferredPlayer", it) }
+            preferAudioOverEbook?.let { put("preferAudioOverEbook", it) }
+            accentColorHex?.let { put("accentColorHex", it) }
+            colorMode?.let { put("colorMode", it) }
+            colorIntensity?.let { put("colorIntensity", it) }
+            doubleCoverAlignment?.let { put("doubleCoverAlignment", it) }
+            experimentalSettings?.let { put("experimentalSettings", it) }
+        }.toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.saveAppSettings(requestID, update)
         }
@@ -268,15 +257,13 @@ class StorytellerBridgeClient(context: Context) {
         val obj = JSONObject(json)
         return AppSettings(
             progressSyncIntervalSeconds = obj.optDouble("progressSyncIntervalSeconds", 60.0),
-            metadataRefreshIntervalSeconds =
-                obj.optDouble(
-                    "metadataRefreshIntervalSeconds",
-                    300.0,
-                ),
+            metadataRefreshIntervalSeconds = obj.optDouble(
+                "metadataRefreshIntervalSeconds",
+                300.0,
+            ),
             autoSyncToNewerServerPosition = obj.optBoolean("autoSyncToNewerServerPosition"),
             automaticRewindEnabled = obj.optBoolean("automaticRewindEnabled", true),
-            automaticRewindAfterInterruption =
-                obj.optDouble("automaticRewindAfterInterruption", 3.0),
+            automaticRewindAfterInterruption = obj.optDouble("automaticRewindAfterInterruption", 3.0),
             automaticRewindAfterBreak = obj.optDouble("automaticRewindAfterBreak", 10.0),
             liveReadingSyncEnabled = obj.optBoolean("liveReadingSyncEnabled"),
             tapToPlayPreferredPlayer = obj.optBoolean("tapToPlayPreferredPlayer"),
@@ -319,29 +306,26 @@ class StorytellerBridgeClient(context: Context) {
 
     suspend fun download(book: Book, category: String) {
         StorytellerAndroidBridge.downloadBook(
-                book.id.uuid,
-                book.id.sourceID,
-                category,
-            )
-            .awaitResult()
+            book.id.uuid,
+            book.id.sourceID,
+            category,
+        ).awaitResult()
     }
 
     suspend fun cancelDownload(book: Book, category: String) {
         StorytellerAndroidBridge.cancelBookDownload(
-                book.id.uuid,
-                book.id.sourceID,
-                category,
-            )
-            .awaitResult()
+            book.id.uuid,
+            book.id.sourceID,
+            category,
+        ).awaitResult()
     }
 
     suspend fun deleteDownload(book: Book, category: String) {
         StorytellerAndroidBridge.deleteBookDownload(
-                book.id.uuid,
-                book.id.sourceID,
-                category,
-            )
-            .awaitResult()
+            book.id.uuid,
+            book.id.sourceID,
+            category,
+        ).awaitResult()
     }
 
     suspend fun openAudiobook(book: Book) {
@@ -351,10 +335,9 @@ class StorytellerBridgeClient(context: Context) {
     suspend fun openAudiobook(bookID: BookID) {
         audiobookOperations.withLock {
             StorytellerAndroidBridge.openAudiobook(
-                    bookID.uuid,
-                    bookID.sourceID,
-                )
-                .awaitResult()
+                bookID.uuid,
+                bookID.sourceID,
+            ).awaitResult()
         }
     }
 
@@ -375,11 +358,10 @@ class StorytellerBridgeClient(context: Context) {
     suspend fun openHeadlessPlayback(bookID: BookID, category: String) {
         audiobookOperations.withLock {
             StorytellerAndroidBridge.openHeadlessPlayback(
-                    bookID.uuid,
-                    bookID.sourceID,
-                    category,
-                )
-                .awaitResult()
+                bookID.uuid,
+                bookID.sourceID,
+                category,
+            ).awaitResult()
         }
     }
 
@@ -494,9 +476,7 @@ class StorytellerBridgeClient(context: Context) {
         }
 
     suspend fun bookImageThumbnail(imageID: String, size: Int): Bitmap? {
-        bookImageThumbnails.get(imageID)?.let {
-            return it
-        }
+        bookImageThumbnails.get(imageID)?.let { return it }
         val bitmap = decodeBookImage(imageID, size, size) ?: return null
         bookImageThumbnails.put(imageID, bitmap)
         return bitmap
@@ -521,7 +501,9 @@ class StorytellerBridgeClient(context: Context) {
 
     fun observeReaderState(onChange: (ReaderState) -> Unit) {
         AndroidBridgeCallbacks.observeReaderState(this) { payload ->
-            runCatching { parseReaderState(payload) }.getOrNull()?.let(onChange)
+            runCatching { parseReaderState(payload) }
+                .getOrNull()
+                ?.let(onChange)
         }
     }
 
@@ -542,17 +524,15 @@ class StorytellerBridgeClient(context: Context) {
     private fun parseSessionState(json: String): SessionState {
         val obj = JSONObject(json)
         return SessionState(
-            kind =
-                if (obj.optString("kind") == "audiobook") {
-                    SessionKind.Audiobook
-                } else {
-                    SessionKind.Readaloud
-                },
-            bookID =
-                BookID(
-                    sourceID = obj.optString("sourceID"),
-                    uuid = obj.optString("bookID"),
-                ),
+            kind = if (obj.optString("kind") == "audiobook") {
+                SessionKind.Audiobook
+            } else {
+                SessionKind.Readaloud
+            },
+            bookID = BookID(
+                sourceID = obj.optString("sourceID"),
+                uuid = obj.optString("bookID"),
+            ),
             title = obj.optString("title"),
             author = obj.optString("author").takeIf { it.isNotBlank() },
             isPlaying = obj.optBoolean("isPlaying"),
@@ -623,42 +603,38 @@ class StorytellerBridgeClient(context: Context) {
             selectedDarkThemeId = obj.optString("selectedDarkThemeId").takeIf { it.isNotEmpty() },
             themes = parseReaderThemes(obj.optJSONArray("themes")),
             settings = obj.optJSONObject("settings")?.let(::parseReaderDisplaySettings),
-            overlay =
-                obj.optJSONObject("overlay")?.let(::parseReaderOverlayOptions)
-                    ?: ReaderOverlayOptions(),
-            miniPlayer =
-                obj.optJSONObject("miniPlayer")?.let(MiniPlayerCustomization::parse)
-                    ?: MiniPlayerCustomization(),
-            dock = obj.optJSONObject("dock")?.let(DockCustomization::parse) ?: DockCustomization(),
-            menuBar =
-                obj.optJSONObject("menuBar")?.let(MenuBarCustomization::parse)
-                    ?: MenuBarCustomization(),
-            fullPlayer =
-                obj.optJSONObject("fullPlayer")?.let(FullPlayerCustomization::parse)
-                    ?: FullPlayerCustomization(),
-            playbackModes =
-                obj.optJSONObject("playbackModes")?.let(PlaybackModes::parse) ?: PlaybackModes(),
+            overlay = obj.optJSONObject("overlay")?.let(::parseReaderOverlayOptions)
+                ?: ReaderOverlayOptions(),
+            miniPlayer = obj.optJSONObject("miniPlayer")?.let(MiniPlayerCustomization::parse)
+                ?: MiniPlayerCustomization(),
+            dock = obj.optJSONObject("dock")?.let(DockCustomization::parse)
+                ?: DockCustomization(),
+            menuBar = obj.optJSONObject("menuBar")?.let(MenuBarCustomization::parse)
+                ?: MenuBarCustomization(),
+            fullPlayer = obj.optJSONObject("fullPlayer")?.let(FullPlayerCustomization::parse)
+                ?: FullPlayerCustomization(),
+            playbackModes = obj.optJSONObject("playbackModes")?.let(PlaybackModes::parse)
+                ?: PlaybackModes(),
             experimentalSettings = obj.optBoolean("experimentalSettings", false),
-            search = obj.optJSONObject("search")?.let(::parseReaderSearch) ?: ReaderSearchState(),
+            search = obj.optJSONObject("search")?.let(::parseReaderSearch)
+                ?: ReaderSearchState(),
             highlights = parseReaderHighlights(obj.optJSONArray("highlights")),
             highlightPalette = parseHighlightPalette(obj.optJSONArray("highlightPalette")),
             pendingSelectionText = obj.optionalString("pendingSelectionText"),
-            pendingEdit =
-                obj.optJSONObject("pendingEdit")?.let { edit ->
-                    ReaderPendingEdit(
-                        id = edit.getString("id"),
-                        text = edit.optString("text"),
-                        colorId = edit.optionalString("colorId"),
-                        note = edit.optionalString("note"),
-                    )
-                },
-            pendingServerPosition =
-                obj.optJSONObject("pendingServerPosition")?.let { position ->
-                    ServerPosition(
-                        title = position.optionalString("title"),
-                        totalProgression = position.optionalDouble("totalProgression"),
-                    )
-                },
+            pendingEdit = obj.optJSONObject("pendingEdit")?.let { edit ->
+                ReaderPendingEdit(
+                    id = edit.getString("id"),
+                    text = edit.optString("text"),
+                    colorId = edit.optionalString("colorId"),
+                    note = edit.optionalString("note"),
+                )
+            },
+            pendingServerPosition = obj.optJSONObject("pendingServerPosition")?.let { position ->
+                ServerPosition(
+                    title = position.optionalString("title"),
+                    totalProgression = position.optionalDouble("totalProgression"),
+                )
+            },
             timelineBackDescription = obj.optionalString("timelineBackDescription"),
             timelineForwardDescription = obj.optionalString("timelineForwardDescription"),
         )
@@ -682,50 +658,47 @@ class StorytellerBridgeClient(context: Context) {
         }
     }
 
-    private fun parseHighlightPalette(array: JSONArray?): List<ReaderHighlightPaletteEntry> =
-        buildList {
-            if (array != null) {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    add(
-                        ReaderHighlightPaletteEntry(
-                            id = item.getString("id"),
-                            color = item.optString("color"),
-                            label = item.optString("label"),
-                        )
+    private fun parseHighlightPalette(
+        array: JSONArray?,
+    ): List<ReaderHighlightPaletteEntry> = buildList {
+        if (array != null) {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                add(
+                    ReaderHighlightPaletteEntry(
+                        id = item.getString("id"),
+                        color = item.optString("color"),
+                        label = item.optString("label"),
                     )
-                }
+                )
             }
         }
+    }
 
     private fun parseReaderOverlayOptions(obj: JSONObject): ReaderOverlayOptions {
         val defaults = ReaderOverlayOptions()
         return ReaderOverlayOptions(
             showProgress = obj.optBoolean("showProgress", defaults.showProgress),
             showPageNumber = obj.optBoolean("showPageNumber", defaults.showPageNumber),
-            showTimeRemainingInBook =
-                obj.optBoolean(
-                    "showTimeRemainingInBook",
-                    defaults.showTimeRemainingInBook,
-                ),
-            showTimeRemainingInChapter =
-                obj.optBoolean(
-                    "showTimeRemainingInChapter",
-                    defaults.showTimeRemainingInChapter,
-                ),
+            showTimeRemainingInBook = obj.optBoolean(
+                "showTimeRemainingInBook",
+                defaults.showTimeRemainingInBook,
+            ),
+            showTimeRemainingInChapter = obj.optBoolean(
+                "showTimeRemainingInChapter",
+                defaults.showTimeRemainingInChapter,
+            ),
             showSkipBackward = obj.optBoolean("showSkipBackward", defaults.showSkipBackward),
             showPlayPause = obj.optBoolean("showPlayPause", defaults.showPlayPause),
             showSkipForward = obj.optBoolean("showSkipForward", defaults.showSkipForward),
-            alwaysShowMiniPlayer =
-                obj.optBoolean(
-                    "alwaysShowMiniPlayer",
-                    defaults.alwaysShowMiniPlayer,
-                ),
-            showMiniPlayerStats =
-                obj.optBoolean(
-                    "showMiniPlayerStats",
-                    defaults.showMiniPlayerStats,
-                ),
+            alwaysShowMiniPlayer = obj.optBoolean(
+                "alwaysShowMiniPlayer",
+                defaults.alwaysShowMiniPlayer,
+            ),
+            showMiniPlayerStats = obj.optBoolean(
+                "showMiniPlayerStats",
+                defaults.showMiniPlayerStats,
+            ),
         )
     }
 
@@ -739,22 +712,21 @@ class StorytellerBridgeClient(context: Context) {
                     add(
                         ReaderSearchSection(
                             label = section.optString("label"),
-                            results =
-                                buildList {
-                                    if (resultArray != null) {
-                                        for (resultIndex in 0 until resultArray.length()) {
-                                            val result = resultArray.getJSONObject(resultIndex)
-                                            add(
-                                                ReaderSearchResult(
-                                                    cfi = result.getString("cfi"),
-                                                    pre = result.optString("pre"),
-                                                    match = result.optString("match"),
-                                                    post = result.optString("post"),
-                                                )
+                            results = buildList {
+                                if (resultArray != null) {
+                                    for (resultIndex in 0 until resultArray.length()) {
+                                        val result = resultArray.getJSONObject(resultIndex)
+                                        add(
+                                            ReaderSearchResult(
+                                                cfi = result.getString("cfi"),
+                                                pre = result.optString("pre"),
+                                                match = result.optString("match"),
+                                                post = result.optString("post"),
                                             )
-                                        }
+                                        )
                                     }
-                                },
+                                }
+                            },
                         )
                     )
                 }
@@ -793,25 +765,24 @@ class StorytellerBridgeClient(context: Context) {
                         foregroundColor = theme.optString("foregroundColor"),
                         highlightColor = theme.optString("highlightColor"),
                         highlightThickness = theme.optDouble("highlightThickness", 1.0),
-                        readaloudHighlightMode =
-                            theme.optString("readaloudHighlightMode", "background"),
+                        readaloudHighlightMode = theme.optString("readaloudHighlightMode", "background"),
                         userHighlightMode = theme.optString("userHighlightMode", "underline"),
-                        userHighlightColors =
-                            parseStringList(theme.optJSONArray("userHighlightColors")),
-                        userHighlightLabels =
-                            parseStringList(theme.optJSONArray("userHighlightLabels")),
+                        userHighlightColors = parseStringList(theme.optJSONArray("userHighlightColors")),
+                        userHighlightLabels = parseStringList(theme.optJSONArray("userHighlightLabels")),
                         customCSS = theme.optionalString("customCSS"),
                         readaloudHighlightFade = theme.optDouble("readaloudHighlightFade", 0.75),
-                        coverStrengthBackground = theme.optDouble("coverStrengthBackground", 0.2),
-                        coverStrengthForeground = theme.optDouble("coverStrengthForeground", 0.2),
-                        coverStrengthHighlight = theme.optDouble("coverStrengthHighlight", 0.2),
+                        coverStrengthBackground =
+                            theme.optDouble("coverStrengthBackground", 0.2),
+                        coverStrengthForeground =
+                            theme.optDouble("coverStrengthForeground", 0.2),
+                        coverStrengthHighlight =
+                            theme.optDouble("coverStrengthHighlight", 0.2),
                         readaloudTextItalic = theme.optBoolean("readaloudTextItalic", false),
                         readaloudTextBold = theme.optBoolean("readaloudTextBold", false),
-                        readaloudUnderlineStyle =
-                            theme.optString(
-                                "readaloudUnderlineStyle",
-                                "solid",
-                            ),
+                        readaloudUnderlineStyle = theme.optString(
+                            "readaloudUnderlineStyle",
+                            "solid",
+                        ),
                     )
                 )
             }
@@ -827,16 +798,14 @@ class StorytellerBridgeClient(context: Context) {
             marginLeftRight = obj.optDouble("marginLeftRight", defaults.marginLeftRight),
             marginTopBottom = obj.optDouble("marginTopBottom", defaults.marginTopBottom),
             // Older Swift payloads carry only the combined marginTopBottom.
-            marginTop =
-                obj.optDouble(
-                    "marginTop",
-                    obj.optDouble("marginTopBottom", defaults.marginTop),
-                ),
-            marginBottom =
-                obj.optDouble(
-                    "marginBottom",
-                    obj.optDouble("marginTopBottom", defaults.marginBottom),
-                ),
+            marginTop = obj.optDouble(
+                "marginTop",
+                obj.optDouble("marginTopBottom", defaults.marginTop),
+            ),
+            marginBottom = obj.optDouble(
+                "marginBottom",
+                obj.optDouble("marginTopBottom", defaults.marginBottom),
+            ),
             wordSpacing = obj.optDouble("wordSpacing", defaults.wordSpacing),
             letterSpacing = obj.optDouble("letterSpacing", defaults.letterSpacing),
             paragraphSpacing = obj.optDouble("paragraphSpacing", defaults.paragraphSpacing),
@@ -844,33 +813,27 @@ class StorytellerBridgeClient(context: Context) {
             textAlignment = obj.optString("textAlignment", defaults.textAlignment),
             singleColumnMode = obj.optBoolean("singleColumnMode", defaults.singleColumnMode),
             scrollingMode = obj.optBoolean("scrollingMode", defaults.scrollingMode),
-            disableReaderAnimations =
-                obj.optBoolean("disableReaderAnimations", defaults.disableReaderAnimations),
-            enableMarginClickNavigation =
-                obj.optBoolean(
-                    "enableMarginClickNavigation",
-                    defaults.enableMarginClickNavigation,
-                ),
+            disableReaderAnimations = obj.optBoolean("disableReaderAnimations", defaults.disableReaderAnimations),
+            enableMarginClickNavigation = obj.optBoolean(
+                "enableMarginClickNavigation",
+                defaults.enableMarginClickNavigation,
+            ),
             lockViewToAudio = obj.optBoolean("lockViewToAudio", defaults.lockViewToAudio),
-            readaloudDimOthers =
-                obj.optBoolean(
-                    "readaloudDimOthers",
-                    defaults.readaloudDimOthers,
-                ),
-            readaloudDimAmount =
-                obj.optDouble(
-                    "readaloudDimAmount",
-                    defaults.readaloudDimAmount,
-                ),
+            readaloudDimOthers = obj.optBoolean(
+                "readaloudDimOthers",
+                defaults.readaloudDimOthers,
+            ),
+            readaloudDimAmount = obj.optDouble(
+                "readaloudDimAmount",
+                defaults.readaloudDimAmount,
+            ),
         )
     }
 
     suspend fun cover(book: Book, audio: Boolean, width: Int, height: Int): Bitmap? {
         val cacheKey = CoverCacheKey(book.id, book.coverVersion, audio)
         val missingKey = MissingCoverKey(book.id, book.coverVersion, audio)
-        coverBitmaps.get(cacheKey)?.let {
-            return it
-        }
+        coverBitmaps.get(cacheKey)?.let { return it }
         if (missingKey in missingCovers) return null
 
         return coverRequests.withPermit {
@@ -904,21 +867,19 @@ class StorytellerBridgeClient(context: Context) {
         if (payload.data.isEmpty()) return
         withContext(Dispatchers.Default) {
             val bitmap = decodeBoundedNative(payload.data) ?: return@withContext
-            val (rgba, width, height) =
-                try {
-                    bitmapRgba(bitmap)
-                } finally {
-                    bitmap.recycle()
-                }
+            val (rgba, width, height) = try {
+                bitmapRgba(bitmap)
+            } finally {
+                bitmap.recycle()
+            }
             StorytellerAndroidBridge.deriveCoverColors(
-                    bookID,
-                    sourceID,
-                    audio,
-                    Base64.encodeToString(rgba, Base64.NO_WRAP),
-                    width,
-                    height,
-                )
-                .awaitResult()
+                bookID,
+                sourceID,
+                audio,
+                Base64.encodeToString(rgba, Base64.NO_WRAP),
+                width,
+                height,
+            ).awaitResult()
         }
     }
 
@@ -986,8 +947,8 @@ class StorytellerBridgeClient(context: Context) {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sampleSize = 1
         while (
-            bounds.outWidth.toLong() * bounds.outHeight / (sampleSize.toLong() * sampleSize) >
-                MAX_NATIVE_DECODE_PIXELS
+            bounds.outWidth.toLong() * bounds.outHeight /
+            (sampleSize.toLong() * sampleSize) > MAX_NATIVE_DECODE_PIXELS
         ) {
             sampleSize *= 2
         }
@@ -1016,12 +977,11 @@ class StorytellerBridgeClient(context: Context) {
         } else {
             if (response.shouldPersist) {
                 StorytellerAndroidBridge.persistCoverBytes(
-                        book.id.uuid,
-                        book.id.sourceID,
-                        audio,
-                        response.data,
-                    )
-                    .awaitResult()
+                    book.id.uuid,
+                    book.id.sourceID,
+                    audio,
+                    response.data,
+                ).awaitResult()
             }
             coverBitmaps.put(cacheKey, decoded)
         }
@@ -1034,18 +994,19 @@ class StorytellerBridgeClient(context: Context) {
         width: Int,
         height: Int,
         refresh: Boolean,
-    ): CoverPayload = AndroidBridgeCallbacks.requestCover { requestID ->
-        StorytellerAndroidBridge.coverResponseBytes(
-            requestID,
-            book.id.uuid,
-            book.id.sourceID,
-            book.coverVersion,
-            audio,
-            width,
-            height,
-            refresh,
-        )
-    }
+    ): CoverPayload =
+        AndroidBridgeCallbacks.requestCover { requestID ->
+            StorytellerAndroidBridge.coverResponseBytes(
+                requestID,
+                book.id.uuid,
+                book.id.sourceID,
+                book.coverVersion,
+                audio,
+                width,
+                height,
+                refresh,
+            )
+        }
 
     private suspend fun decodeCover(bytes: ByteArray, width: Int, height: Int): Bitmap? =
         withContext(Dispatchers.Default) {
@@ -1173,19 +1134,15 @@ class StorytellerBridgeClient(context: Context) {
     }
 
     suspend fun saveAlignmentOverrides(book: Book, state: AlignmentOverrideState): Boolean {
-        fun boolMap(values: Map<String, Boolean>) =
-            JSONObject().apply {
-                values.forEach { (key, value) -> put(key, value) }
-            }
-        val body =
-            JSONObject()
-                .apply {
-                    put("markedOkChapters", boolMap(state.markedOkChapters))
-                    put("excludedChapters", boolMap(state.excludedChapters))
-                    put("intendedUnalignedChapters", boolMap(state.intendedUnalignedChapters))
-                    put("excludedAudioFiles", boolMap(state.excludedAudioFiles))
-                }
-                .toString()
+        fun boolMap(values: Map<String, Boolean>) = JSONObject().apply {
+            values.forEach { (key, value) -> put(key, value) }
+        }
+        val body = JSONObject().apply {
+            put("markedOkChapters", boolMap(state.markedOkChapters))
+            put("excludedChapters", boolMap(state.excludedChapters))
+            put("intendedUnalignedChapters", boolMap(state.intendedUnalignedChapters))
+            put("excludedAudioFiles", boolMap(state.excludedAudioFiles))
+        }.toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.saveAlignmentOverrides(
                 requestID,
@@ -1197,16 +1154,15 @@ class StorytellerBridgeClient(context: Context) {
         return JSONObject(json).optBoolean("success")
     }
 
-    private fun parseAlignmentSummary(obj: JSONObject): AlignmentSummary =
-        AlignmentSummary(
-            grade = obj.optString("grade"),
-            score = if (obj.has("score") && !obj.isNull("score")) obj.getInt("score") else null,
-            chapters = obj.optInt("chapters"),
-            missingSentences = obj.optInt("missingSentences"),
-            mutedChapters = obj.optInt("mutedChapters"),
-            failedChapters = obj.optInt("failedChapters"),
-            unalignedAudio = obj.optInt("unalignedAudio"),
-        )
+    private fun parseAlignmentSummary(obj: JSONObject): AlignmentSummary = AlignmentSummary(
+        grade = obj.optString("grade"),
+        score = if (obj.has("score") && !obj.isNull("score")) obj.getInt("score") else null,
+        chapters = obj.optInt("chapters"),
+        missingSentences = obj.optInt("missingSentences"),
+        mutedChapters = obj.optInt("mutedChapters"),
+        failedChapters = obj.optInt("failedChapters"),
+        unalignedAudio = obj.optInt("unalignedAudio"),
+    )
 
     private fun parseAlignmentReport(json: String): BookAlignmentReport {
         val root = JSONObject(json)
@@ -1223,80 +1179,78 @@ class StorytellerBridgeClient(context: Context) {
                 after = it.optionalString("after"),
             )
         }
-        val chapters =
-            root.optJSONArray("chapters")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    val audioDuration =
-                        item.optJSONArray("audioFiles")?.let { files ->
-                            (0 until files.length()).sumOf { fileIndex ->
-                                val file = files.getJSONObject(fileIndex)
-                                file.getDouble("end") - file.getDouble("start")
-                            }
-                        } ?: 0.0
-                    AlignmentReportChapter(
-                        href = item.getString("href"),
-                        label = item.optString("label"),
-                        chapterSentenceCount = item.optInt("chapterSentenceCount"),
-                        alignedSentenceCount = item.optInt("alignedSentenceCount"),
-                        coverage =
-                            if (item.has("coverage") && !item.isNull("coverage")) {
-                                item.getDouble("coverage")
-                            } else {
-                                null
-                            },
-                        delta = item.optInt("delta"),
-                        flagged = item.optBoolean("flagged"),
-                        flags =
-                            item.optJSONArray("flags")?.let { flags ->
-                                List(flags.length()) { flagIndex ->
-                                    val flag = flags.getJSONObject(flagIndex)
-                                    AlignmentReportFlag(
-                                        label = flag.getString("label"),
-                                        tone = flag.optString("tone"),
-                                    )
-                                }
-                            } ?: emptyList(),
-                        firstMatchedSentenceContext =
-                            sentenceContext(item.optJSONObject("firstMatchedSentenceContext")),
-                        lastMatchedSentenceContext =
-                            sentenceContext(item.optJSONObject("lastMatchedSentenceContext")),
-                        transcriptionContext =
-                            transcriptionContext(item.optJSONObject("transcriptionContext")),
-                        endTranscriptionContext =
-                            transcriptionContext(item.optJSONObject("endTranscriptionContext")),
-                        audioDuration = audioDuration,
-                        markedOk = item.optBoolean("markedOk"),
-                        excludedFromScore = item.optBoolean("excludedFromScore"),
-                    )
-                }
-            } ?: emptyList()
-        val unalignedChapters =
-            root.optJSONArray("unalignedChapters")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    AlignmentUnalignedChapter(
-                        href = item.getString("href"),
-                        label = item.optString("label"),
-                        reason = item.optString("reason"),
-                        preview = item.optionalString("preview"),
-                        intended = item.optBoolean("intended"),
-                    )
-                }
-            } ?: emptyList()
-        val unalignedAudioFiles =
-            root.optJSONArray("unalignedAudioFiles")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    AlignmentUnalignedAudioFile(
-                        filepath = item.getString("filepath"),
-                        title = item.optionalString("title"),
-                        duration = item.optionalDouble("duration"),
-                        transcription = item.optionalString("transcription"),
-                        excluded = item.optBoolean("excluded"),
-                    )
-                }
-            } ?: emptyList()
+        val chapters = root.optJSONArray("chapters")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                val audioDuration = item.optJSONArray("audioFiles")?.let { files ->
+                    (0 until files.length()).sumOf { fileIndex ->
+                        val file = files.getJSONObject(fileIndex)
+                        file.getDouble("end") - file.getDouble("start")
+                    }
+                } ?: 0.0
+                AlignmentReportChapter(
+                    href = item.getString("href"),
+                    label = item.optString("label"),
+                    chapterSentenceCount = item.optInt("chapterSentenceCount"),
+                    alignedSentenceCount = item.optInt("alignedSentenceCount"),
+                    coverage = if (item.has("coverage") && !item.isNull("coverage")) {
+                        item.getDouble("coverage")
+                    } else {
+                        null
+                    },
+                    delta = item.optInt("delta"),
+                    flagged = item.optBoolean("flagged"),
+                    flags = item.optJSONArray("flags")?.let { flags ->
+                        List(flags.length()) { flagIndex ->
+                            val flag = flags.getJSONObject(flagIndex)
+                            AlignmentReportFlag(
+                                label = flag.getString("label"),
+                                tone = flag.optString("tone"),
+                            )
+                        }
+                    } ?: emptyList(),
+                    firstMatchedSentenceContext = sentenceContext(
+                        item.optJSONObject("firstMatchedSentenceContext"),
+                    ),
+                    lastMatchedSentenceContext = sentenceContext(
+                        item.optJSONObject("lastMatchedSentenceContext"),
+                    ),
+                    transcriptionContext = transcriptionContext(
+                        item.optJSONObject("transcriptionContext"),
+                    ),
+                    endTranscriptionContext = transcriptionContext(
+                        item.optJSONObject("endTranscriptionContext"),
+                    ),
+                    audioDuration = audioDuration,
+                    markedOk = item.optBoolean("markedOk"),
+                    excludedFromScore = item.optBoolean("excludedFromScore"),
+                )
+            }
+        } ?: emptyList()
+        val unalignedChapters = root.optJSONArray("unalignedChapters")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                AlignmentUnalignedChapter(
+                    href = item.getString("href"),
+                    label = item.optString("label"),
+                    reason = item.optString("reason"),
+                    preview = item.optionalString("preview"),
+                    intended = item.optBoolean("intended"),
+                )
+            }
+        } ?: emptyList()
+        val unalignedAudioFiles = root.optJSONArray("unalignedAudioFiles")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                AlignmentUnalignedAudioFile(
+                    filepath = item.getString("filepath"),
+                    title = item.optionalString("title"),
+                    duration = item.optionalDouble("duration"),
+                    transcription = item.optionalString("transcription"),
+                    excluded = item.optBoolean("excluded"),
+                )
+            }
+        } ?: emptyList()
         return BookAlignmentReport(
             createdAt = root.optionalString("createdAt"),
             summary = parseAlignmentSummary(root.getJSONObject("summary")),
@@ -1326,35 +1280,27 @@ class StorytellerBridgeClient(context: Context) {
     }
 
     suspend fun updateBookMetadata(book: Book, fields: QuickEditFields): QuickEditResult {
-        val body =
-            JSONObject()
-                .apply {
-                    fields.title?.let { put("title", it) }
-                    fields.subtitle?.let { put("subtitle", it) }
-                    fields.description?.let { put("description", it) }
-                    fields.authors?.let { put("authors", it) }
-                    fields.narrators?.let { put("narrators", it) }
-                    fields.series?.let { series ->
-                        put(
-                            "series",
-                            JSONArray().apply {
-                                series.forEach { entry ->
-                                    put(
-                                        JSONObject().apply {
-                                            put("uuid", entry.uuid ?: JSONObject.NULL)
-                                            put("name", entry.name)
-                                            put("position", entry.position)
-                                            put("featured", entry.featured)
-                                        }
-                                    )
-                                }
-                            },
-                        )
+        val body = JSONObject().apply {
+            fields.title?.let { put("title", it) }
+            fields.subtitle?.let { put("subtitle", it) }
+            fields.description?.let { put("description", it) }
+            fields.authors?.let { put("authors", it) }
+            fields.narrators?.let { put("narrators", it) }
+            fields.series?.let { series ->
+                put("series", JSONArray().apply {
+                    series.forEach { entry ->
+                        put(JSONObject().apply {
+                            put("uuid", entry.uuid ?: JSONObject.NULL)
+                            put("name", entry.name)
+                            put("position", entry.position)
+                            put("featured", entry.featured)
+                        })
                     }
-                    fields.publicationDate?.let { put("publicationDate", it) }
-                    fields.tags?.let { put("tags", it) }
-                }
-                .toString()
+                })
+            }
+            fields.publicationDate?.let { put("publicationDate", it) }
+            fields.tags?.let { put("tags", it) }
+        }.toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.updateBookMetadata(
                 requestID,
@@ -1383,18 +1329,16 @@ class StorytellerBridgeClient(context: Context) {
     }
 
     suspend fun saveBookIdentifiers(book: Book, rows: List<IdentifierRow>): Boolean {
-        val body =
-            JSONArray(
-                    rows.map { row ->
-                        JSONObject().apply {
-                            row.typeUuid?.let { put("typeUuid", it) }
-                            put("value", row.value)
-                            put("scope", row.scope)
-                            row.formatUuid?.let { put("formatUuid", it) }
-                        }
-                    }
-                )
-                .toString()
+        val body = JSONArray(
+            rows.map { row ->
+                JSONObject().apply {
+                    row.typeUuid?.let { put("typeUuid", it) }
+                    put("value", row.value)
+                    put("scope", row.scope)
+                    row.formatUuid?.let { put("formatUuid", it) }
+                }
+            },
+        ).toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.saveBookIdentifiers(
                 requestID,
@@ -1428,44 +1372,40 @@ class StorytellerBridgeClient(context: Context) {
 
     private fun parseIdentifierContext(json: String): IdentifierContext {
         val root = JSONObject(json)
-        val displayRows =
-            root.optJSONArray("displayRows")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    IdentifierDisplayRow(
-                        label = item.getString("label"),
-                        value = item.getString("value"),
-                        url = item.optionalString("url"),
-                        audiobookScoped = item.optBoolean("audiobookScoped"),
-                    )
-                }
-            } ?: emptyList()
-        val rows =
-            root.optJSONArray("rows")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    IdentifierRow(
-                        typeUuid = item.optionalString("typeUuid"),
-                        value = item.getString("value"),
-                        scope = item.optString("scope", "book"),
-                        formatUuid = item.optionalString("formatUuid"),
-                    )
-                }
-            } ?: emptyList()
-        val types =
-            root.optJSONArray("types")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    IdentifierType(
-                        uuid = item.getString("uuid"),
-                        displayName = item.getString("displayName"),
-                    )
-                }
-            } ?: emptyList()
-        val scopes =
-            root.optJSONArray("scopes")?.let { array ->
-                List(array.length()) { index -> array.getString(index) }
-            } ?: listOf("book")
+        val displayRows = root.optJSONArray("displayRows")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                IdentifierDisplayRow(
+                    label = item.getString("label"),
+                    value = item.getString("value"),
+                    url = item.optionalString("url"),
+                    audiobookScoped = item.optBoolean("audiobookScoped"),
+                )
+            }
+        } ?: emptyList()
+        val rows = root.optJSONArray("rows")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                IdentifierRow(
+                    typeUuid = item.optionalString("typeUuid"),
+                    value = item.getString("value"),
+                    scope = item.optString("scope", "book"),
+                    formatUuid = item.optionalString("formatUuid"),
+                )
+            }
+        } ?: emptyList()
+        val types = root.optJSONArray("types")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                IdentifierType(
+                    uuid = item.getString("uuid"),
+                    displayName = item.getString("displayName"),
+                )
+            }
+        } ?: emptyList()
+        val scopes = root.optJSONArray("scopes")?.let { array ->
+            List(array.length()) { index -> array.getString(index) }
+        } ?: listOf("book")
         return IdentifierContext(
             editable = root.optBoolean("editable"),
             failureMessage = root.optionalString("failureMessage"),
@@ -1488,24 +1428,21 @@ class StorytellerBridgeClient(context: Context) {
     }
 
     suspend fun saveBookRating(book: Book, draft: RatingDraft): RatingSaveResult {
-        val body =
-            JSONObject()
-                .apply {
-                    put("starsEdited", draft.starsEdited)
-                    draft.stars?.let { put("stars", it) }
-                    put("sendDimensions", draft.sendDimensions)
-                    draft.dimensions?.let { dimensions ->
-                        put(
-                            "dimensions",
-                            JSONObject().apply {
-                                dimensions.forEach { (id, value) -> put(id, value) }
-                            },
-                        )
-                    }
-                    put("reviewChanged", draft.reviewChanged)
-                    put("review", draft.review)
-                }
-                .toString()
+        val body = JSONObject().apply {
+            put("starsEdited", draft.starsEdited)
+            draft.stars?.let { put("stars", it) }
+            put("sendDimensions", draft.sendDimensions)
+            draft.dimensions?.let { dimensions ->
+                put(
+                    "dimensions",
+                    JSONObject().apply {
+                        dimensions.forEach { (id, value) -> put(id, value) }
+                    },
+                )
+            }
+            put("reviewChanged", draft.reviewChanged)
+            put("review", draft.review)
+        }.toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.saveBookRating(
                 requestID,
@@ -1554,20 +1491,17 @@ class StorytellerBridgeClient(context: Context) {
         statusName: String? = null,
         preventReImport: Boolean? = null,
     ): Boolean {
-        val body =
-            JSONObject()
-                .apply {
-                    put("action", action)
-                    put("bookIDs", JSONArray(bookIDsJson(books)))
-                    sourceID?.let { put("sourceID", it) }
-                    names?.let { put("names", JSONArray(it)) }
-                    uuids?.let { put("uuids", JSONArray(it)) }
-                    role?.let { put("role", it) }
-                    statusUUID?.let { put("statusUUID", it) }
-                    statusName?.let { put("statusName", it) }
-                    preventReImport?.let { put("preventReImport", it) }
-                }
-                .toString()
+        val body = JSONObject().apply {
+            put("action", action)
+            put("bookIDs", JSONArray(bookIDsJson(books)))
+            sourceID?.let { put("sourceID", it) }
+            names?.let { put("names", JSONArray(it)) }
+            uuids?.let { put("uuids", JSONArray(it)) }
+            role?.let { put("role", it) }
+            statusUUID?.let { put("statusUUID", it) }
+            statusName?.let { put("statusName", it) }
+            preventReImport?.let { put("preventReImport", it) }
+        }.toString()
         val json = AndroidBridgeCallbacks.requestPayload { requestID ->
             StorytellerAndroidBridge.bulkBookAction(requestID, body)
         }
@@ -1576,14 +1510,13 @@ class StorytellerBridgeClient(context: Context) {
 
     private fun bookIDsJson(books: List<Book>): String =
         JSONArray(
-                books.map { book ->
-                    JSONObject().apply {
-                        put("uuid", book.id.uuid)
-                        put("sourceID", book.id.sourceID)
-                    }
+            books.map { book ->
+                JSONObject().apply {
+                    put("uuid", book.id.uuid)
+                    put("sourceID", book.id.sourceID)
                 }
-            )
-            .toString()
+            },
+        ).toString()
 
     private fun parseBulkOptions(json: String): BulkActionOptions {
         val root = JSONObject(json)
@@ -1604,29 +1537,27 @@ class StorytellerBridgeClient(context: Context) {
             collections = namedList(root.optJSONArray("collections")),
             removableCollections = namedList(root.optJSONArray("removableCollections")),
             removableTags = namedList(root.optJSONArray("removableTags")),
-            removableCreators =
-                root.optJSONObject("removableCreators")?.let { creators ->
-                    buildMap {
-                        creators.keys().forEach { key ->
-                            put(key, namedList(creators.optJSONArray(key)))
-                        }
+            removableCreators = root.optJSONObject("removableCreators")?.let { creators ->
+                buildMap {
+                    creators.keys().forEach { key ->
+                        put(key, namedList(creators.optJSONArray(key)))
                     }
-                } ?: emptyMap(),
+                }
+            } ?: emptyMap(),
         )
     }
 
     private fun parseRatingContext(json: String): RatingContext {
         val root = JSONObject(json)
-        val dimensions =
-            root.optJSONArray("dimensions")?.let { array ->
-                List(array.length()) { index ->
-                    val item = array.getJSONObject(index)
-                    RatingDimensionInfo(
-                        id = item.getString("id"),
-                        label = item.getString("label"),
-                    )
-                }
-            } ?: emptyList()
+        val dimensions = root.optJSONArray("dimensions")?.let { array ->
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                RatingDimensionInfo(
+                    id = item.getString("id"),
+                    label = item.getString("label"),
+                )
+            }
+        } ?: emptyList()
         return RatingContext(
             editable = root.optBoolean("editable"),
             record = root.optJSONObject("record")?.let(::parseUserRating),
@@ -1645,19 +1576,17 @@ class StorytellerBridgeClient(context: Context) {
     }
 
     private fun parseUserRating(obj: JSONObject): UserRating {
-        val dimensions =
-            obj.optJSONObject("dimensions")?.let { values ->
-                buildMap {
-                    values.keys().forEach { key -> put(key, values.getDouble(key)) }
-                }
+        val dimensions = obj.optJSONObject("dimensions")?.let { values ->
+            buildMap {
+                values.keys().forEach { key -> put(key, values.getDouble(key)) }
             }
+        }
         return UserRating(
-            rating =
-                if (obj.has("rating") && !obj.isNull("rating")) {
-                    obj.getDouble("rating")
-                } else {
-                    null
-                },
+            rating = if (obj.has("rating") && !obj.isNull("rating")) {
+                obj.getDouble("rating")
+            } else {
+                null
+            },
             review = obj.optionalString("review"),
             dimensions = dimensions,
         )
@@ -1672,12 +1601,11 @@ class StorytellerBridgeClient(context: Context) {
             username = root.optString("username"),
             connectionStatus = root.optString("connectionStatus", "notConfigured"),
             connectionMessage = root.optionalString("connectionMessage"),
-            connected =
-                if (root.has("connected") && !root.isNull("connected")) {
-                    root.getBoolean("connected")
-                } else {
-                    null
-                },
+            connected = if (root.has("connected") && !root.isNull("connected")) {
+                root.getBoolean("connected")
+            } else {
+                null
+            },
             usesBrowserLogin = root.optBoolean("usesBrowserLogin", false),
         )
     }
@@ -1685,122 +1613,110 @@ class StorytellerBridgeClient(context: Context) {
     private fun parseLibrary(json: String): LibrarySnapshot {
         val root = JSONObject(json)
         val items = root.getJSONArray("books")
-        val books =
-            List(items.length()) { index ->
-                val item = items.getJSONObject(index)
-                val mediaItems = item.getJSONArray("media")
-                Book(
-                    id =
-                        BookID(
-                            sourceID = item.getString("sourceID"),
-                            uuid = item.getString("id"),
-                        ),
-                    title = item.getString("title"),
-                    subtitle = item.optionalString("subtitle"),
-                    authors = item.optString("authors"),
-                    authorNames = item.stringList("authorNames"),
-                    narrators = item.stringList("narrators"),
-                    series =
-                        item.getJSONArray("series").let { series ->
-                            List(series.length()) { seriesIndex ->
-                                val value = series.getJSONObject(seriesIndex)
-                                dev.smoores.storyteller.model.BookSeries(
-                                    name = value.getString("name"),
-                                    position = value.optionalDouble("position"),
-                                    uuid = value.optionalString("uuid"),
-                                    featured = value.optBoolean("featured"),
-                                )
-                            }
-                        },
-                    tags = item.stringList("tags"),
-                    collections = item.stringList("collections"),
-                    description = item.optionalString("description"),
-                    language = item.optionalString("language"),
-                    publicationDateDisplay = item.optString("publicationDateDisplay"),
-                    createdAt = item.optionalString("createdAt"),
-                    createdAtDisplay = item.optString("createdAtDisplay"),
-                    updatedAtDisplay = item.optString("updatedAtDisplay"),
-                    rating = item.optionalDouble("rating"),
-                    communityRatings =
-                        item.optJSONArray("communityRatings")?.let { ratings ->
-                            List(ratings.length()) { index ->
-                                val entry = ratings.getJSONObject(index)
-                                dev.smoores.storyteller.model.CommunityRating(
-                                    entry.getString("sourceName"),
-                                    entry.getString("value"),
-                                    entry.optionalString("url"),
-                                )
-                            }
-                        } ?: emptyList(),
-                    progress = item.optDouble("progress", 0.0),
-                    pageCount = item.takeUnless { it.isNull("pageCount") }?.optInt("pageCount"),
-                    durationDisplay = item.optString("durationDisplay"),
-                    durationSeconds = item.optDouble("durationSeconds", 0.0),
-                    sortTitle = item.optString("sortTitle", item.getString("title")),
-                    sortAuthor = item.optString("sortAuthor"),
-                    sortNarrator = item.optString("sortNarrator"),
-                    sortSeriesName = item.optString("sortSeriesName"),
-                    sortSeriesPosition = item.optDouble("sortSeriesPosition", Double.MAX_VALUE),
-                    sortAdded = item.optString("sortAdded"),
-                    sortLastRead = item.optString("sortLastRead"),
-                    sortPublicationDate = item.optString("sortPublicationDate"),
-                    publicationYear = item.optString("publicationYear"),
-                    status = item.optionalString("status"),
-                    statusLabel = item.optionalString("statusLabel"),
-                    statusUUID = item.optionalString("statusUUID"),
-                    fileSizeBytes = item.optLong("fileSizeBytes", 0L),
-                    coverVersion = item.optString("coverVersion"),
-                    media =
-                        List(mediaItems.length()) { mediaIndex ->
-                            val media = mediaItems.getJSONObject(mediaIndex)
-                            BookMedia(
-                                category = media.getString("category"),
-                                format = media.optionalString("format"),
-                                pageCount =
-                                    media
-                                        .takeUnless { it.isNull("pageCount") }
-                                        ?.optInt("pageCount"),
-                                durationDisplay = media.optString("durationDisplay"),
-                                fileSizeDisplay = media.optString("fileSizeDisplay"),
-                                status = media.optionalString("status"),
-                                downloaded = media.getBoolean("downloaded"),
-                                removable = media.getBoolean("removable"),
-                                downloadState = media.optionalString("downloadState"),
-                                downloadProgress = media.optionalDouble("downloadProgress"),
-                            )
-                        },
-                    playbackOwner = item.optionalString("playbackOwner"),
-                    showOnItem =
-                        item.optJSONObject("showOnItem")?.let { values ->
-                            buildMap {
-                                values.keys().forEach { key -> put(key, values.getString(key)) }
-                            }
-                        } ?: emptyMap(),
-                    alignmentSummary =
-                        item.optJSONObject("alignmentSummary")?.let(::parseAlignmentSummary),
-                )
-            }
-        return LibrarySnapshot(
-            books = books,
-            homeSections =
-                root.getJSONArray("homeSections").let { sections ->
-                    List(sections.length()) { index ->
-                        val section = sections.getJSONObject(index)
-                        val bookIDs = section.getJSONArray("bookIDs")
-                        HomeSection(
-                            kind = section.getString("kind"),
-                            title = section.getString("title"),
-                            bookIDs =
-                                List(bookIDs.length()) { bookIndex ->
-                                    val bookID = bookIDs.getJSONObject(bookIndex)
-                                    BookID(
-                                        sourceID = bookID.getString("sourceID"),
-                                        uuid = bookID.getString("uuid"),
-                                    )
-                                },
+        val books = List(items.length()) { index ->
+            val item = items.getJSONObject(index)
+            val mediaItems = item.getJSONArray("media")
+            Book(
+                id = BookID(
+                    sourceID = item.getString("sourceID"),
+                    uuid = item.getString("id"),
+                ),
+                title = item.getString("title"),
+                subtitle = item.optionalString("subtitle"),
+                authors = item.optString("authors"),
+                authorNames = item.stringList("authorNames"),
+                narrators = item.stringList("narrators"),
+                series = item.getJSONArray("series").let { series ->
+                    List(series.length()) { seriesIndex ->
+                        val value = series.getJSONObject(seriesIndex)
+                        dev.smoores.storyteller.model.BookSeries(
+                            name = value.getString("name"),
+                            position = value.optionalDouble("position"),
+                            uuid = value.optionalString("uuid"),
+                            featured = value.optBoolean("featured"),
                         )
                     }
                 },
+                tags = item.stringList("tags"),
+                collections = item.stringList("collections"),
+                description = item.optionalString("description"),
+                language = item.optionalString("language"),
+                publicationDateDisplay = item.optString("publicationDateDisplay"),
+                createdAt = item.optionalString("createdAt"),
+                createdAtDisplay = item.optString("createdAtDisplay"),
+                updatedAtDisplay = item.optString("updatedAtDisplay"),
+                rating = item.optionalDouble("rating"),
+                communityRatings = item.optJSONArray("communityRatings")?.let { ratings ->
+                    List(ratings.length()) { index ->
+                        val entry = ratings.getJSONObject(index)
+                        dev.smoores.storyteller.model.CommunityRating(
+                            entry.getString("sourceName"), entry.getString("value"), entry.optionalString("url"),
+                        )
+                    }
+                } ?: emptyList(),
+                progress = item.optDouble("progress", 0.0),
+                pageCount = item.takeUnless { it.isNull("pageCount") }?.optInt("pageCount"),
+                durationDisplay = item.optString("durationDisplay"),
+                durationSeconds = item.optDouble("durationSeconds", 0.0),
+                sortTitle = item.optString("sortTitle", item.getString("title")),
+                sortAuthor = item.optString("sortAuthor"),
+                sortNarrator = item.optString("sortNarrator"),
+                sortSeriesName = item.optString("sortSeriesName"),
+                sortSeriesPosition = item.optDouble("sortSeriesPosition", Double.MAX_VALUE),
+                sortAdded = item.optString("sortAdded"),
+                sortLastRead = item.optString("sortLastRead"),
+                sortPublicationDate = item.optString("sortPublicationDate"),
+                publicationYear = item.optString("publicationYear"),
+                status = item.optionalString("status"),
+                statusLabel = item.optionalString("statusLabel"),
+                statusUUID = item.optionalString("statusUUID"),
+                fileSizeBytes = item.optLong("fileSizeBytes", 0L),
+                coverVersion = item.optString("coverVersion"),
+                media = List(mediaItems.length()) { mediaIndex ->
+                    val media = mediaItems.getJSONObject(mediaIndex)
+                    BookMedia(
+                        category = media.getString("category"),
+                        format = media.optionalString("format"),
+                        pageCount = media.takeUnless { it.isNull("pageCount") }
+                            ?.optInt("pageCount"),
+                        durationDisplay = media.optString("durationDisplay"),
+                        fileSizeDisplay = media.optString("fileSizeDisplay"),
+                        status = media.optionalString("status"),
+                        downloaded = media.getBoolean("downloaded"),
+                        removable = media.getBoolean("removable"),
+                        downloadState = media.optionalString("downloadState"),
+                        downloadProgress = media.optionalDouble("downloadProgress"),
+                    )
+                },
+                playbackOwner = item.optionalString("playbackOwner"),
+                showOnItem = item.optJSONObject("showOnItem")?.let { values ->
+                    buildMap {
+                        values.keys().forEach { key -> put(key, values.getString(key)) }
+                    }
+                } ?: emptyMap(),
+                alignmentSummary = item.optJSONObject("alignmentSummary")
+                    ?.let(::parseAlignmentSummary),
+            )
+        }
+        return LibrarySnapshot(
+            books = books,
+            homeSections = root.getJSONArray("homeSections").let { sections ->
+                List(sections.length()) { index ->
+                    val section = sections.getJSONObject(index)
+                    val bookIDs = section.getJSONArray("bookIDs")
+                    HomeSection(
+                        kind = section.getString("kind"),
+                        title = section.getString("title"),
+                        bookIDs = List(bookIDs.length()) { bookIndex ->
+                            val bookID = bookIDs.getJSONObject(bookIndex)
+                            BookID(
+                                sourceID = bookID.getString("sourceID"),
+                                uuid = bookID.getString("uuid"),
+                            )
+                        },
+                    )
+                }
+            },
             sourceStatus = root.optString("sourceStatus", "notConfigured"),
             sourceMessage = root.optionalString("sourceMessage"),
         )
@@ -1823,11 +1739,10 @@ internal fun parseAudiobookState(json: String): AudiobookPlayerState {
     val chapters = root.getJSONArray("chapters")
     val pending = root.optJSONObject("pendingServerPosition")
     return AudiobookPlayerState(
-        bookID =
-            BookID(
-                sourceID = root.getString("sourceID"),
-                uuid = root.getString("bookID"),
-            ),
+        bookID = BookID(
+            sourceID = root.getString("sourceID"),
+            uuid = root.getString("bookID"),
+        ),
         title = root.getString("title"),
         author = root.getString("author"),
         isPlaying = root.getBoolean("isPlaying"),
@@ -1841,24 +1756,22 @@ internal fun parseAudiobookState(json: String): AudiobookPlayerState {
         chapterProgress = root.getDouble("chapterProgress"),
         playbackRate = root.getDouble("playbackRate"),
         volume = root.getDouble("volume"),
-        chapters =
-            List(chapters.length()) { index ->
-                val chapter = chapters.getJSONObject(index)
-                AudiobookChapter(
-                    id = chapter.getString("id"),
-                    title = chapter.getString("title"),
-                    duration = chapter.getDouble("duration"),
-                )
-            },
+        chapters = List(chapters.length()) { index ->
+            val chapter = chapters.getJSONObject(index)
+            AudiobookChapter(
+                id = chapter.getString("id"),
+                title = chapter.getString("title"),
+                duration = chapter.getDouble("duration"),
+            )
+        },
         sleepTimerMode = root.optionalString("sleepTimerMode"),
         sleepTimerRemaining = root.optionalDouble("sleepTimerRemaining"),
-        pendingServerPosition =
-            pending?.let {
-                ServerPosition(
-                    title = it.optionalString("title"),
-                    totalProgression = it.optionalDouble("totalProgression"),
-                )
-            },
+        pendingServerPosition = pending?.let {
+            ServerPosition(
+                title = it.optionalString("title"),
+                totalProgression = it.optionalDouble("totalProgression"),
+            )
+        },
     )
 }
 
@@ -1867,15 +1780,13 @@ private fun parseDownloadUpdates(json: String): List<DownloadUpdate> {
     return List(updates.length()) { index ->
         val update = updates.getJSONObject(index)
         DownloadUpdate(
-            operation =
-                DownloadOperation(
-                    bookID =
-                        BookID(
-                            sourceID = update.getString("sourceID"),
-                            uuid = update.getString("bookID"),
-                        ),
-                    category = update.getString("category"),
+            operation = DownloadOperation(
+                bookID = BookID(
+                    sourceID = update.getString("sourceID"),
+                    uuid = update.getString("bookID"),
                 ),
+                category = update.getString("category"),
+            ),
             state = update.getString("state"),
             progress = update.optionalDouble("progress"),
         )
@@ -1906,11 +1817,7 @@ private fun JSONObject.optionalInt(name: String): Int? =
 private fun bitmapCacheSizeKilobytes(): Int =
     maxOf(1, (Runtime.getRuntime().maxMemory() / 8 / 1024).toInt())
 
-private fun decodeSampledBitmap(
-    bytes: ByteArray,
-    requestedWidth: Int,
-    requestedHeight: Int,
-): Bitmap? {
+private fun decodeSampledBitmap(bytes: ByteArray, requestedWidth: Int, requestedHeight: Int): Bitmap? {
     if (requestedWidth <= 0 || requestedHeight <= 0) return null
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1920,7 +1827,9 @@ private fun decodeSampledBitmap(
     var sampleSize = 1
     val halfWidth = bounds.outWidth / 2
     val halfHeight = bounds.outHeight / 2
-    while (halfWidth / sampleSize >= requestedWidth && halfHeight / sampleSize >= requestedHeight) {
+    while (halfWidth / sampleSize >= requestedWidth &&
+        halfHeight / sampleSize >= requestedHeight
+    ) {
         sampleSize *= 2
     }
 
@@ -1928,11 +1837,10 @@ private fun decodeSampledBitmap(
     val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
     if (decoded.width <= requestedWidth && decoded.height <= requestedHeight) return decoded
 
-    val scale =
-        minOf(
-            requestedWidth.toDouble() / decoded.width,
-            requestedHeight.toDouble() / decoded.height,
-        )
+    val scale = minOf(
+        requestedWidth.toDouble() / decoded.width,
+        requestedHeight.toDouble() / decoded.height,
+    )
     val scaledWidth = maxOf(1, (decoded.width * scale).toInt())
     val scaledHeight = maxOf(1, (decoded.height * scale).toInt())
     val scaled = Bitmap.createScaledBitmap(decoded, scaledWidth, scaledHeight, true)

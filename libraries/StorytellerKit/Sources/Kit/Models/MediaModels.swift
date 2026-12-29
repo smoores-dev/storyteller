@@ -1062,10 +1062,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
             return BookDisplayIdentifier(
                 identifier: entry.identifier,
                 url: entry.identifier.resolvedURL(
-                    audiobookScoped: entry.isAudiobook,
-                    hardcoverSlug: slug,
-                    bookTitle: title,
-                ),
+                    audiobookScoped: entry.isAudiobook, hardcoverSlug: slug, bookTitle: title),
                 audiobookScoped: entry.isAudiobook,
             )
         }
@@ -1102,9 +1099,7 @@ public struct BookMetadata: Codable, Sendable, Identifiable, Hashable {
     public var sortablePublicationDate: String { StorytellerDate.sortKey(publicationDateValue) }
 
     public static func publicationYear(from publicationDate: String?) -> String? {
-        let year = StorytellerDate.year(
-            StorytellerDate.parse(publicationDate, field: .publicationDate)
-        )
+        let year = StorytellerDate.year(StorytellerDate.parse(publicationDate, field: .publicationDate))
         return year.isEmpty ? nil : year
     }
 }

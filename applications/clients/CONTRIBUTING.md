@@ -94,19 +94,6 @@ has indexes for both.
 ## Coding Style & Naming Conventions
 
 Follow standard Swift design guidelines for naming and spacing. Keep SwiftUI
-view files small and favor breakout views when deep nesting occurs.
-
-Format before you commit, and obey the formatter's decisions (consistency is
-better than personal preference):
-
-- `scripts/format` formats every Swift and Kotlin file in the monorepo.
-- `scripts/format --check` changes nothing and fails if a file is not formatted.
-  CI runs this one.
-
-Add `swift` or `kotlin` to either command to cover only that language.
-
-Swift uses `swift format` from the toolchain pinned in `.swift-version`, with
-the `.swift-format` config at the monorepo root. Other Swift versions, including
-the one in your Xcode, can format differently, so install the pinned one from
-swift.org or with `mise install swift@6.3.1`. Kotlin uses ktfmt 0.64 with
-`--kotlinlang-style`. The script downloads it, and you need a JDK, 17 or later.
+view files small and favor breakout views when deep nesting occurs. Use
+`scripts/format` to format all files before commit, and obey its decisions
+(consistency is better than personal preference).

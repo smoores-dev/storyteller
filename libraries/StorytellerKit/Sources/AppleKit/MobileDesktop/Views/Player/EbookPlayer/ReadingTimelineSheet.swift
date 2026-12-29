@@ -461,11 +461,7 @@ struct ReadingTimelineSheet: View {
                     guard let sessionStart else { return false }
                     return visit.endDate >= sessionStart
                 case .week:
-                    return calendar.isDate(
-                        visit.startDate,
-                        equalTo: now,
-                        toGranularity: .weekOfYear,
-                    )
+                    return calendar.isDate(visit.startDate, equalTo: now, toGranularity: .weekOfYear)
                 case .month:
                     return calendar.isDate(visit.startDate, equalTo: now, toGranularity: .month)
                 case .year:
@@ -481,8 +477,7 @@ struct ReadingTimelineSheet: View {
         let grouped = Dictionary(grouping: listVisits) {
             calendar.startOfDay(for: $0.startDate)
         }
-        return
-            grouped
+        return grouped
             .map { DayGroup(day: $0.key, visits: $0.value.sorted { $0.startedAt > $1.startedAt }) }
             .sorted { $0.day > $1.day }
     }
@@ -532,10 +527,8 @@ struct ReadingTimelineSheet: View {
                     return bucket(label: symbol, interval: interval)
                 }
             case .all:
-                let years = Set(
-                    filteredVisits.map { calendar.component(.year, from: $0.startDate) }
-                )
-                .sorted()
+                let years = Set(filteredVisits.map { calendar.component(.year, from: $0.startDate) })
+                    .sorted()
                 guard let firstYear = years.first else { return [] }
                 let currentYear = calendar.component(.year, from: now)
                 let span = Array(firstYear...max(currentYear, firstYear))
@@ -553,8 +546,7 @@ struct ReadingTimelineSheet: View {
     }
 
     private func bucket(label: String, interval: DateInterval) -> ChartBucket {
-        let total =
-            filteredVisits
+        let total = filteredVisits
             .filter { interval.contains($0.startDate) }
             .reduce(0.0) { $0 + $1.durationSeconds / 60 }
         return ChartBucket(label: label, minutes: total, interval: interval)

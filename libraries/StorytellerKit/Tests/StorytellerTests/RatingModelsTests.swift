@@ -107,11 +107,9 @@ private func encodeToJSONObject(_ value: some Encodable) throws -> [String: Any]
 }
 
 @Test func defaultRatingDimensionsAreTheFivePs() {
-    #expect(
-        RatingDimension.defaultDimensions.map(\.id) == [
-            "plot", "personal", "pleasure", "purpose", "prose",
-        ]
-    )
+    #expect(RatingDimension.defaultDimensions.map(\.id) == [
+        "plot", "personal", "pleasure", "purpose", "prose",
+    ])
 }
 
 @Test func computeRatingAverageEdgeCases() {

@@ -46,8 +46,7 @@ public enum PlayerComplication: String, Codable, CaseIterable, Equatable, Sendab
                 return true
             case .none, .statPercent, .statPage, .statPagesLeft, .statChapterOf,
                 .statChapterPercent, .statSessionTime, .statClock, .statBattery,
-                .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline,
-                .imageGallery, .search, .textSettings,
+                .chapters, .bookmarks, .bookmarkToggle, .readerTheme, .keepAwake, .readingTimeline, .imageGallery, .search, .textSettings,
                 .titleBlock,
                 .mirror, .scrollMode, .orientationLock:
                 return false

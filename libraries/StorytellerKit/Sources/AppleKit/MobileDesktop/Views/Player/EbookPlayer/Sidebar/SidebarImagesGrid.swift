@@ -227,8 +227,8 @@ struct SidebarImagesGrid: View {
     }
 }
 
-extension BookImageItem {
-    fileprivate var sidebarDescription: String {
+private extension BookImageItem {
+    var sidebarDescription: String {
         let title = displayTitle
         guard let altText, !altText.isEmpty, altText != title else { return title }
         return "\(title)\n\(altText)"
@@ -302,10 +302,8 @@ private struct SidebarImageCell: View {
             Divider()
             Button("Open in Separate Window") { onPopOut() }
         }
-        .help(
-            pixelSize.map { "\(positionLabel) \(BookImageFormatting.dimensions($0))" }
-                ?? positionLabel
-        )
+        .help(pixelSize.map { "\(positionLabel) \(BookImageFormatting.dimensions($0))" }
+            ?? positionLabel)
         .task(id: item.id) {
             guard let provider else { return }
             pixelSize = await Task.detached(priority: .utility) {
@@ -462,13 +460,13 @@ struct SidebarImageThumbnail: View {
                 }
             }
             .clipped()
-            .task(id: item.id) {
-                guard image == nil, let provider else { return }
-                let loaded = await Task.detached(priority: .utility) {
-                    provider.thumbnail(for: item, maxPixelSize: 320)
-                }.value
-                image = loaded
-            }
+        .task(id: item.id) {
+            guard image == nil, let provider else { return }
+            let loaded = await Task.detached(priority: .utility) {
+                provider.thumbnail(for: item, maxPixelSize: 320)
+            }.value
+            image = loaded
+        }
     }
 }
 

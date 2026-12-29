@@ -18,16 +18,14 @@ class AudioCoverProvider : ContentProvider() {
         val ctx = context ?: return null
         val bookUuid = uri.lastPathSegment?.takeIf { it.isNotEmpty() } ?: return null
         val server = StorytellerDatabaseHelper(ctx).getServerInfoForBook(bookUuid) ?: return null
-        val url =
-            "${server.baseUrl.trimEnd('/')}/api/v2/books/$bookUuid/cover?audio=true&h=232&w=232"
+        val url = "${server.baseUrl.trimEnd('/')}/api/v2/books/$bookUuid/cover?audio=true&h=232&w=232"
         return try {
-            val file =
-                Glide.with(ctx.applicationContext)
-                    .asFile()
-                    .load(GlideUrl(url))
-                    .onlyRetrieveFromCache(true)
-                    .submit()
-                    .get()
+            val file = Glide.with(ctx.applicationContext)
+                .asFile()
+                .load(GlideUrl(url))
+                .onlyRetrieveFromCache(true)
+                .submit()
+                .get()
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         } catch (_: Exception) {
             null
@@ -44,11 +42,8 @@ class AudioCoverProvider : ContentProvider() {
     ): Cursor? = null
 
     override fun getType(uri: Uri): String = "image/jpeg"
-
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
-
     override fun update(
         uri: Uri,
         values: ContentValues?,

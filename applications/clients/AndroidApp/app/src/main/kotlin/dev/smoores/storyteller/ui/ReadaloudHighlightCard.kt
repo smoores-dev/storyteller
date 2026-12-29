@@ -51,9 +51,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.smoores.storyteller.model.ReaderTheme
+import kotlinx.coroutines.delay
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 // Port of Customize/ReadaloudHighlightCard.swift.
 @Composable
@@ -99,10 +99,10 @@ internal fun ReadaloudHighlightCard(
             )
 
             Column(
-                modifier =
-                    Modifier.verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 24.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 SettingsSectionHeader("Style")
@@ -117,7 +117,7 @@ internal fun ReadaloudHighlightCard(
                 }
                 CardFooterText(
                     "Highlight color, style, and thickness belong to the theme. " +
-                        "This opens \"${activeTheme.name}\" with the readaloud section."
+                        "This opens \"${activeTheme.name}\" with the readaloud section.",
                 )
 
                 HorizontalDivider()
@@ -144,12 +144,11 @@ internal fun ReadaloudHighlightCard(
                     SettingsSectionHeader("Position Highlight")
                     SegmentedRow(
                         caption = "Show Highlight",
-                        options =
-                            listOf(
-                                "paused" to "Paused",
-                                "always" to "Always",
-                                "playing" to "Playing",
-                            ),
+                        options = listOf(
+                            "paused" to "Paused",
+                            "always" to "Always",
+                            "playing" to "Playing",
+                        ),
                         selected = highlightVisibility,
                         description = { value ->
                             when (value) {
@@ -169,22 +168,24 @@ internal fun ReadaloudHighlightCard(
                 if (hasAudioNarration) {
                     SegmentedRow(
                         caption = "Play Audio on Double Tap",
-                        options =
-                            listOf(
-                                "never" to "Never",
-                                "headphones" to "Headphones",
-                                "always" to "Always",
-                            ),
+                        options = listOf(
+                            "never" to "Never",
+                            "headphones" to "Headphones",
+                            "always" to "Always",
+                        ),
                         selected = doubleTapPlay,
                         description = { value ->
                             when (value) {
                                 "always" -> "Double tap moves the playhead and starts audio."
-                                "never" -> "Double tap moves the playhead without starting audio."
-                                else -> "Double tap starts audio only with headphones connected."
+                                "never" ->
+                                    "Double tap moves the playhead without starting audio."
+                                else ->
+                                    "Double tap starts audio only with headphones connected."
                             }
                         },
                         onSelect = { onUpdateModes(highlightVisibility, it) },
                     )
+
                 }
                 SettingSlider(
                     label = "Readaloud Speed",
@@ -194,6 +195,7 @@ internal fun ReadaloudHighlightCard(
                     onPreview = { onUpdatePlaybackSpeed(roundTo(it, 2)) },
                     onCommit = { onUpdatePlaybackSpeed(roundTo(it, 2)) },
                 )
+
             }
         }
     }
@@ -242,13 +244,12 @@ private fun SegmentedRow(
     }
 }
 
-private val readaloudSampleSentences =
-    listOf(
-        "The Mole had been working very hard all the morning. ",
-        "Spring was moving in the air above and in the earth below. ",
-        "It was small wonder that he suddenly flung down his brush. ",
-        "Something up above was calling him imperiously. ",
-    )
+private val readaloudSampleSentences = listOf(
+    "The Mole had been working very hard all the morning. ",
+    "Spring was moving in the air above and in the earth below. ",
+    "It was small wonder that he suddenly flung down his brush. ",
+    "Something up above was calling him imperiously. ",
+)
 
 // Walks the highlight through the sample while the pane's own play button is on,
 // rendering the active theme's readaloud style the way the reader does.
@@ -278,7 +279,9 @@ private fun ReadaloudPreviewPane(
     val foreground = parseHexColor(theme.foregroundColor) ?: resolvedForeground ?: Color.Black
     val highlight = parseHexColor(theme.highlightColor) ?: resolvedHighlight ?: Color.Yellow
     val highlightVisible = isPlaying || highlightVisibility != "playing"
-    val dimmedForeground = foreground.copy(alpha = maxOf(0.05f, 1f - dimAmount.toFloat()))
+    val dimmedForeground = foreground.copy(
+        alpha = maxOf(0.05f, 1f - dimAmount.toFloat()),
+    )
 
     Surface(
         color = background,
@@ -298,17 +301,15 @@ private fun ReadaloudPreviewPane(
                         active = active,
                         theme = theme,
                         highlight = highlight,
-                        foreground =
-                            if (!active && isPlaying && dimOthers) {
-                                dimmedForeground
-                            } else {
-                                foreground
-                            },
-                        modifier =
-                            Modifier.clickable {
-                                activeIndex = index
-                                if (!isPlaying && doubleTapPlay != "never") isPlaying = true
-                            },
+                        foreground = if (!active && isPlaying && dimOthers) {
+                            dimmedForeground
+                        } else {
+                            foreground
+                        },
+                        modifier = Modifier.clickable {
+                            activeIndex = index
+                            if (!isPlaying && doubleTapPlay != "never") isPlaying = true
+                        },
                     )
                 }
             }
@@ -316,17 +317,16 @@ private fun ReadaloudPreviewPane(
                 "Tap a sentence to try it",
                 style = MaterialTheme.typography.labelSmall,
                 color = foreground.copy(alpha = 0.45f),
-                modifier =
-                    Modifier.align(Alignment.BottomStart)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
             )
             IconButton(
                 onClick = { isPlaying = !isPlaying },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
             ) {
                 Icon(
-                    if (isPlaying) Icons.Outlined.PauseCircleOutline
-                    else Icons.Outlined.PlayCircleOutline,
+                    if (isPlaying) Icons.Outlined.PauseCircleOutline else Icons.Outlined.PlayCircleOutline,
                     contentDescription = if (isPlaying) "Pause preview" else "Play preview",
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -349,37 +349,32 @@ private fun ReadaloudSampleSentence(
     val decorated = active && mode == "underline" && underlineStyle != "solid"
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    val span =
-        when {
-            !active -> SpanStyle(color = foreground)
-            mode == "text" ->
-                SpanStyle(
-                    color = highlight,
-                    fontStyle = if (theme.readaloudTextItalic) FontStyle.Italic else null,
-                    fontWeight = if (theme.readaloudTextBold) FontWeight.Bold else null,
-                )
-            mode == "underline" ->
-                SpanStyle(
-                    color = foreground,
-                    textDecoration =
-                        if (underlineStyle == "solid") TextDecoration.Underline else null,
-                )
-            else ->
-                SpanStyle(
-                    color = foreground,
-                    background =
-                        highlight.copy(
-                            alpha = (1.0 - theme.readaloudHighlightFade).toFloat().coerceIn(0f, 1f)
-                        ),
-                )
-        }
+    val span = when {
+        !active -> SpanStyle(color = foreground)
+        mode == "text" -> SpanStyle(
+            color = highlight,
+            fontStyle = if (theme.readaloudTextItalic) FontStyle.Italic else null,
+            fontWeight = if (theme.readaloudTextBold) FontWeight.Bold else null,
+        )
+        mode == "underline" -> SpanStyle(
+            color = foreground,
+            textDecoration = if (underlineStyle == "solid") TextDecoration.Underline else null,
+        )
+        else -> SpanStyle(
+            color = foreground,
+            background = highlight.copy(
+                alpha = (1.0 - theme.readaloudHighlightFade).toFloat().coerceIn(0f, 1f),
+            ),
+        )
+    }
 
     Text(
         buildAnnotatedString { withStyle(span) { append(sentence) } },
         style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif),
         onTextLayout = { layout = it },
-        modifier =
-            modifier.fillMaxWidth().drawBehind {
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
                 if (!decorated) return@drawBehind
                 layout?.let { drawUnderlineDecoration(it, highlight, underlineStyle) }
             },

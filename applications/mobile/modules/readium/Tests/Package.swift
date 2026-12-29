@@ -20,7 +20,7 @@ import PackageDescription
 let package = Package(
     name: "ReadiumModuleTests",
     platforms: [
-        .macOS(.v15)
+        .macOS(.v15),
     ],
     targets: [
         .target(name: "UIKit", path: "Sources/UIKit", swiftSettings: [.swiftLanguageMode(.v5)]),
@@ -28,24 +28,24 @@ let package = Package(
             name: "ExpoModulesCore",
             dependencies: ["UIKit"],
             path: "Sources/ExpoModulesCore",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
             name: "ReadiumShared",
             path: "Sources/ReadiumShared",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
             name: "ReadiumNavigator",
             dependencies: ["UIKit", "ReadiumShared"],
             path: "Sources/ReadiumNavigator",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
             name: "ReadiumAdapterGCDWebServer",
             dependencies: ["ReadiumShared"],
             path: "Sources/ReadiumAdapterGCDWebServer",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
             name: "Readium",
@@ -57,13 +57,13 @@ let package = Package(
                 "ReadiumAdapterGCDWebServer",
             ],
             path: "Sources/Readium",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
             name: "EPUBViewTests",
             dependencies: ["Readium", "ReadiumNavigator", "ReadiumShared", "UIKit"],
             path: "Tests/EPUBViewTests",
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-    ],
+    ]
 )

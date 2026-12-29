@@ -44,7 +44,7 @@ public final class BookService: HTTPServerAssetRetriever {
     func getLocatorFor(bookId: String, href: String, fragment: String) async throws -> Locator? {
         Locator(
             href: AnyURL(string: href),
-            locations: Locator.Locations(fragments: [fragment], progression: 0.5),
+            locations: Locator.Locations(fragments: [fragment], progression: 0.5)
         )
     }
 
@@ -61,7 +61,7 @@ public actor AudiobookPlayerActor {
     func scheduleClipEvent(
         fragmentId: String,
         fragmentProgress: Double,
-        handler: @escaping @Sendable () -> Void,
+        handler: @escaping @Sendable () -> Void
     ) {
         AudiobookPlayerActor.scheduledFragments.append(fragmentId)
     }

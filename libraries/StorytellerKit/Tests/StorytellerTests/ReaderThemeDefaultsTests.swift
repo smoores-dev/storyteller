@@ -15,8 +15,7 @@ func readerThemeTransparencyPreservesExplicitValues() throws {
     var legacy = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     legacy.removeValue(forKey: "readaloudHighlightFade")
     let restored = try JSONDecoder().decode(
-        ReaderTheme.self,
-        from: JSONSerialization.data(withJSONObject: legacy),
+        ReaderTheme.self, from: JSONSerialization.data(withJSONObject: legacy)
     )
     #expect(restored.readaloudHighlightFade == 0.75)
 }

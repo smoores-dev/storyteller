@@ -78,6 +78,7 @@ let geometryScript = """
     })();
     """
 
+
 /// Wraps `readium.scrollToId` (the same way `storyteller.notifyInitialLocatorReady`
 /// does in EPUBView.swift) to record what the saved fragment looked like at the
 /// instant Readium tried to scroll to it, and what its call returned. Readium's
@@ -115,8 +116,7 @@ let anchorTracer = """
                 }));
                 var result = original.apply(this, arguments);
                 record("scrollToId(" + id + ") returned " + result +
-                    " scrollLeftAfter=" + Math.round((document.scrollingElement || \
-    document.documentElement).scrollLeft));
+                    " scrollLeftAfter=" + Math.round((document.scrollingElement || document.documentElement).scrollLeft));
                 return result;
             };
             wrapped.__probeWrapped = true;
@@ -146,7 +146,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
 
     func application(
         _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
         let root = UIViewController()
@@ -193,7 +193,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         let retriever = AssetRetriever(
             formatSniffer: DefaultFormatSniffer(),
             resourceFactory: DefaultResourceFactory(httpClient: DefaultHTTPClient()),
-            archiveOpener: DefaultArchiveOpener(),
+            archiveOpener: DefaultArchiveOpener()
         )
         self.retriever = retriever
         guard let asset = await retriever.retrieve(container: container).getOrNil() else {
@@ -220,37 +220,35 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         let fragments: [String]
         let progression: Double?
         switch locatorMode {
-            case "fragment-real":
-                fragments = [realFragment]
-                progression = savedProgression
-            case "fragment-bogus":
-                fragments = [bogusFragment]
-                progression = savedProgression
-            case "fragment-only":
-                fragments = [bogusFragment]
-                progression = nil
-            default:
-                fragments = []
-                progression = savedProgression
+        case "fragment-real":
+            fragments = [realFragment]
+            progression = savedProgression
+        case "fragment-bogus":
+            fragments = [bogusFragment]
+            progression = savedProgression
+        case "fragment-only":
+            fragments = [bogusFragment]
+            progression = nil
+        default:
+            fragments = []
+            progression = savedProgression
         }
         let saved = Locator(
             href: linkURL,
             mediaType: link.mediaType ?? .xhtml,
             locations: Locator.Locations(
                 fragments: fragments,
-                progression: progression,
-            ),
+                progression: progression
+            )
         )
         self.saved = saved
-        probe(
-            "locator mode \(locatorMode): fragments=\(fragments) progression=\(progression.map(String.init(describing:)) ?? "nil")"
-        )
+        probe("locator mode \(locatorMode): fragments=\(fragments) progression=\(progression.map(String.init(describing:)) ?? "nil")")
 
         let navigator = try EPUBNavigatorViewController(
             publication: publication,
             initialLocation: saved,
             config: .init(),
-            httpServer: GCDHTTPServer(assetRetriever: retriever, logLevel: 0),
+            httpServer: GCDHTTPServer(assetRetriever: retriever, logLevel: 0)
         )
         self.navigator = navigator
         navigator.delegate = self
@@ -268,13 +266,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         var fraction = "n/a"
         if let spread = navigator {
             for _ in 0..<10 {
-                if case .success(let value as String) = await spread.evaluateJavaScript(
-                    geometryScript
-                ),
-                    let data = value.data(using: .utf8),
-                    let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                    let value = json["scrolledFraction"] as? Double
-                {
+                if case let .success(value as String) = await spread.evaluateJavaScript(geometryScript),
+                   let data = value.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                   let value = json["scrolledFraction"] as? Double {
                     fraction = String(format: "%.3f", value)
                     break
                 }
@@ -284,7 +279,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         var anchors = "n/a"
         if let spread = navigator {
             for _ in 0..<10 {
-                if case .success(let value as String) = await spread.evaluateJavaScript(
+                if case let .success(value as String) = await spread.evaluateJavaScript(
                     "sessionStorage.getItem('__probeAnchors') || '[]'"
                 ) {
                     anchors = value
@@ -294,13 +289,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
             }
         }
         let reported = navigator?.currentLocation?.locations.progression
-        let starts = seen.filter {
-            $0.contains("progression=0.0 ") || $0.contains("progression=0 ")
-        }
+        let starts = seen.filter { $0.contains("progression=0.0 ") || $0.contains("progression=0 ") }
         probe("scrollToId calls recorded in the web view: \(anchors)")
-        probe(
-            "--- \(seen.count) locationDidChange events, \(starts.count) at the start of the chapter"
-        )
+        probe("--- \(seen.count) locationDidChange events, \(starts.count) at the start of the chapter")
         for event in seen {
             probe("  \(event)")
         }
@@ -312,9 +303,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         } else {
             verdict = "restored"
         }
-        probe(
-            "RESULT mode=\(locatorMode) fixture=\(fixtureName) fragment=\(realFragment) endedUpAt=\(fraction) navigatorProgression=\(reported.map(String.init(describing:)) ?? "nil") verdict=\(verdict)"
-        )
+        probe("RESULT mode=\(locatorMode) fixture=\(fixtureName) fragment=\(realFragment) endedUpAt=\(fraction) navigatorProgression=\(reported.map(String.init(describing:)) ?? "nil") verdict=\(verdict)")
         exit(0)
     }
 
@@ -328,8 +317,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
 
     func navigator(_ navigator: any Navigator, locationDidChange locator: Locator) {
         let reported = locator.locations.progression
-        let entry =
-            "t=\(elapsed())ms [\(scenario)] href=\(locator.href.string) progression=\(reported.map { String($0) } ?? "nil")"
+        let entry = "t=\(elapsed())ms [\(scenario)] href=\(locator.href.string) progression=\(reported.map { String($0) } ?? "nil")"
         seen.append(entry)
         probe("locationDidChange \(entry)")
 
@@ -338,7 +326,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
         }
         let script = epubViewVisibilityScript(
             navigatorProgression: reported ?? 0,
-            savedProgression: savedProgression,
+            savedProgression: savedProgression
         )
         Task { [weak self] in
             guard let self = self else {
@@ -349,22 +337,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
             probe("      anchor \(realFragment): \(anchor)")
             let visible = await spread.evaluateJavaScript(script)
             probe("      web view: \(Self.describe(geometry))")
-            probe(
-                "      EPUBView's guard was told \"saved locator on screen? \(Self.describe(visible))\""
-            )
+            probe("      EPUBView's guard was told \"saved locator on screen? \(Self.describe(visible))\"")
         }
     }
 
-    func navigator(
-        _ navigator: EPUBNavigatorViewController,
-        setupUserScripts userContentController: WKUserContentController,
-    ) {
+    func navigator(_ navigator: EPUBNavigatorViewController, setupUserScripts userContentController: WKUserContentController) {
         userContentController.addUserScript(
-            WKUserScript(
-                source: anchorTracer,
-                injectionTime: .atDocumentEnd,
-                forMainFrameOnly: true,
-            )
+            WKUserScript(source: anchorTracer, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
         )
     }
 
@@ -373,17 +352,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
     }
 
     func navigator(_ navigator: any Navigator, didJumpTo locator: Locator) {
-        probe(
-            "didJumpTo t=\(elapsed())ms [\(scenario)] progression=\(locator.locations.progression.map { String($0) } ?? "nil")"
-        )
+        probe("didJumpTo t=\(elapsed())ms [\(scenario)] progression=\(locator.locations.progression.map { String($0) } ?? "nil")")
     }
 
     /// Is the saved fragment still in the document at that instant, and where is
     /// it sitting? This is what `readium.scrollToId` acts on: it scrolls to
     /// `getBoundingClientRect()`, and returns true whenever the element exists.
-    private static func describeAnchor(spread: EPUBNavigatorViewController, id: String) async
-        -> String
-    {
+    private static func describeAnchor(spread: EPUBNavigatorViewController, id: String) async -> String {
         let script = """
             (function() {
                 const element = document.getElementById("\(id)");
@@ -401,14 +376,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, EPUBNavigatorDelegate 
 
     private static func describe(_ result: Result<Any, Error>?) -> String {
         switch result {
-            case .success(let value as Bool):
-                return value ? "true" : "false"
-            case .success(let value):
-                return "\(value)"
-            case .failure(let error):
-                return "error(\(error))"
-            case nil:
-                return "none"
+        case let .success(value as Bool):
+            return value ? "true" : "false"
+        case let .success(value):
+            return "\(value)"
+        case let .failure(error):
+            return "error(\(error))"
+        case nil:
+            return "none"
         }
     }
 }
@@ -417,5 +392,5 @@ UIApplicationMain(
     CommandLine.argc,
     CommandLine.unsafeArgv,
     nil,
-    "ProbeAppDelegate",
+    "ProbeAppDelegate"
 )

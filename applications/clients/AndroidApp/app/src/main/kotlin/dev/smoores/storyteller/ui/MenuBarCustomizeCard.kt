@@ -3,11 +3,11 @@ package dev.smoores.storyteller.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -40,12 +40,7 @@ internal fun MenuBarCustomizeCard(
     onDone: () -> Unit,
 ) {
     val selectedSlot = remember { mutableStateOf<SlotRef?>(null) }
-    val display =
-        PlayerDisplayModel.sample.copy(
-            hasAudioNarration = hasAudioNarration,
-            sleepTimerRemaining = null,
-            sleepTimerEndOfChapter = false,
-        )
+    val display = PlayerDisplayModel.sample.copy(hasAudioNarration = hasAudioNarration, sleepTimerRemaining = null, sleepTimerEndOfChapter = false)
     val dimmed = foregroundColor.copy(alpha = 0.4f)
     val slots = menuBar.slots.filter { it != PlayerComplication.NONE }
 
@@ -54,15 +49,18 @@ internal fun MenuBarCustomizeCard(
             MenuBarPreviewFrame(
                 backgroundColor = backgroundColor,
                 foregroundColor = foregroundColor,
-                modifier = Modifier.fillMaxWidth().height(150.dp).padding(top = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .padding(top = 4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .background(backgroundColor)
-                            .padding(top = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .background(backgroundColor)
+                        .padding(top = 10.dp),
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,

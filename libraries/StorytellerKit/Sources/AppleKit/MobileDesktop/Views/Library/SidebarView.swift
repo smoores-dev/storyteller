@@ -81,19 +81,11 @@ struct SidebarView: View {
             let key = String(id.dropFirst("pin.serverCollection:".count))
             guard let name = mediaViewModel.collectionName(for: key) else { return nil }
             return SidebarItemDescription(
-                id: id,
-                name: name,
-                systemImage: "rectangle.stack",
-                badge: -1,
-                content: .mediaGrid(
-                    MediaGridConfiguration(
-                        title: name,
-                        mediaKind: .ebook,
-                        preferredTileWidth: 120,
-                        minimumTileWidth: 50,
-                        collectionFilter: key,
-                    )
-                ),
+                id: id, name: name, systemImage: "rectangle.stack", badge: -1,
+                content: .mediaGrid(MediaGridConfiguration(
+                    title: name, mediaKind: .ebook, preferredTileWidth: 120,
+                    minimumTileWidth: 50, collectionFilter: key,
+                )),
             )
         }
         return Self.resolveDynamicPin(id: id)

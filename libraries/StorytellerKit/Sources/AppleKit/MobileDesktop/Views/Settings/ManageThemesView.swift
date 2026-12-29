@@ -13,13 +13,13 @@ struct ManageThemesView: View {
     var body: some View {
         themeListContent
             #if os(iOS)
-        .fullScreenCover(item: $editingTheme) { theme in
-            ThemeEditorView(settingsVM: settingsVM, theme: theme)
-        }
+            .fullScreenCover(item: $editingTheme) { theme in
+                ThemeEditorView(settingsVM: settingsVM, theme: theme)
+            }
             #else
-        .sheet(item: $editingTheme) { theme in
-            ThemeEditorView(settingsVM: settingsVM, theme: theme)
-        }
+            .sheet(item: $editingTheme) { theme in
+                ThemeEditorView(settingsVM: settingsVM, theme: theme)
+            }
             #endif
     }
 
@@ -84,21 +84,21 @@ struct ManageThemesView: View {
                     ForEach(settingsVM.customThemes) { theme in
                         themeRow(theme)
                             #if os(iOS)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) {
-                                deleteTheme(id: theme.id)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    deleteTheme(id: theme.id)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
                             }
-                        }
                             #else
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                deleteConfirmThemeId = theme.id
-                            } label: {
-                                Label("Delete", systemImage: "trash")
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    deleteConfirmThemeId = theme.id
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
                             }
-                        }
                             #endif
                     }
                 }

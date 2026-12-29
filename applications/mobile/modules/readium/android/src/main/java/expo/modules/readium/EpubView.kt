@@ -5,6 +5,7 @@ package expo.modules.readium
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.text.Html
 import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
@@ -17,22 +18,17 @@ import androidx.lifecycle.lifecycleScope
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
-import java.io.File
-import kotlin.math.abs
-import kotlin.math.ceil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import org.json.JSONArray
-import org.json.JSONObject
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
-import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.HyperlinkNavigator
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.KeyEvent as ReadiumKeyEvent
 import org.readium.r2.navigator.input.TapEvent
@@ -42,9 +38,14 @@ import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.InternalReadiumApi
 import org.readium.r2.shared.extensions.toMap
-import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.AbsoluteUrl
+import org.json.JSONArray
+import org.json.JSONObject
+import org.readium.r2.shared.publication.Link
+import kotlin.math.abs
+import kotlin.math.ceil
+import java.io.File
 
 data class Highlight(val id: String, @ColorInt val color: Int, val locator: Locator)
 
@@ -68,8 +69,9 @@ data class Props(
     var textAlign: TextAlign?,
     var marginLeft: Int?,
     var marginRight: Int?,
-    var scrollMode: Boolean?,
+    var scrollMode: Boolean?
 )
+
 
 data class FinalizedProps(
     var bookUuid: String,
@@ -89,16 +91,14 @@ data class FinalizedProps(
     var textAlign: TextAlign,
     var marginLeft: Int,
     var marginRight: Int,
-    var scrollMode: Boolean,
+    var scrollMode: Boolean
 )
 
+
 @SuppressLint("ViewConstructor", "ResourceType")
-class EpubView(context: Context, appContext: AppContext) :
-    ExpoView(context, appContext),
-    EpubNavigatorFragment.Listener,
-    EpubNavigatorFragment.PaginationListener,
-    DecorableNavigator.Listener,
-    HyperlinkNavigator.Listener {
+class EpubView(context: Context, appContext: AppContext) : ExpoView(context, appContext),
+    EpubNavigatorFragment.Listener, EpubNavigatorFragment.PaginationListener,
+    DecorableNavigator.Listener, HyperlinkNavigator.Listener {
 
     companion object {
         var current: EpubView? = null
@@ -132,8 +132,7 @@ class EpubView(context: Context, appContext: AppContext) :
         if (event.action == KeyEvent.ACTION_DOWN) {
             val activity = appContext.currentActivity as FragmentActivity?
             when (event.keyCode) {
-                93,
-                117 -> {
+                93, 117 -> {
                     activity?.lifecycleScope?.launch { navigator?.goForward(animated = false) }
                     return true
                 }
@@ -150,7 +149,7 @@ class EpubView(context: Context, appContext: AppContext) :
         view.forceLayout()
         view.measure(
             MeasureSpec.makeMeasureSpec(view.width, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(view.height, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(view.height, MeasureSpec.EXACTLY)
         )
         view.layout(view.left, view.top, view.right, view.bottom)
         (view as? android.view.ViewGroup)?.let { vg ->
@@ -181,27 +180,26 @@ class EpubView(context: Context, appContext: AppContext) :
     private val activity: FragmentActivity?
         get() = appContext.currentActivity as FragmentActivity?
 
-    var pendingProps: Props =
-        Props(
-            bookUuid = null,
-            locator = null,
-            isPlaying = null,
-            highlights = null,
-            bookmarks = null,
-            readaloudColor = null,
-            readaloudDecoratorStyle = null,
-            customFonts = null,
-            foreground = null,
-            background = null,
-            fontFamily = null,
-            lineHeight = null,
-            paragraphSpacing = null,
-            fontSize = null,
-            textAlign = null,
-            marginLeft = null,
-            marginRight = null,
-            scrollMode = null,
-        )
+    var pendingProps: Props = Props(
+        bookUuid = null,
+        locator = null,
+        isPlaying = null,
+        highlights = null,
+        bookmarks = null,
+        readaloudColor = null,
+        readaloudDecoratorStyle = null,
+        customFonts = null,
+        foreground = null,
+        background = null,
+        fontFamily = null,
+        lineHeight = null,
+        paragraphSpacing = null,
+        fontSize = null,
+        textAlign = null,
+        marginLeft = null,
+        marginRight = null,
+        scrollMode = null
+    )
     var props: FinalizedProps? = null
 
     // @font-face rules for the fonts imported by the user, see injectCustomFonts()
@@ -221,29 +219,25 @@ class EpubView(context: Context, appContext: AppContext) :
     }
 
     private fun buildCustomFontsCss(customFonts: List<CustomFont>): String =
-        customFonts
-            .mapNotNull { font ->
-                val family =
-                    font.name
-                        .filterNot { it == '"' || it == '\\' || it.code < 0x20 || it.code == 0x7f }
-                        .trim()
-                if (family.isEmpty()) return@mapNotNull null
+        customFonts.mapNotNull { font ->
+            val family = font.name
+                .filterNot { it == '"' || it == '\\' || it.code < 0x20 || it.code == 0x7f }
+                .trim()
+            if (family.isEmpty()) return@mapNotNull null
 
-                val bytes =
-                    try {
-                        File(Uri.parse(font.uri).path ?: font.uri).readBytes()
-                    } catch (e: Exception) {
-                        Log.w("StorytellerFonts", "Could not read the custom font ${font.name}", e)
-                        null
-                    } ?: return@mapNotNull null
+            val bytes = try {
+                File(Uri.parse(font.uri).path ?: font.uri).readBytes()
+            } catch (e: Exception) {
+                Log.w("StorytellerFonts", "Could not read the custom font ${font.name}", e)
+                null
+            } ?: return@mapNotNull null
 
-                val type = if (font.type.equals("otf", ignoreCase = true)) "otf" else "ttf"
-                val source = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            val type = if (font.type.equals("otf", ignoreCase = true)) "otf" else "ttf"
+            val source = Base64.encodeToString(bytes, Base64.NO_WRAP)
 
-                "@font-face { font-family: \"$family\"; font-style: normal; font-weight: normal;" +
-                    " src: url(data:font/$type;base64,$source) }"
-            }
-            .joinToString("\n")
+            "@font-face { font-family: \"$family\"; font-style: normal; font-weight: normal;" +
+                " src: url(data:font/$type;base64,$source) }"
+        }.joinToString("\n")
 
     private fun injectCustomFonts() {
         val css = customFontsCss
@@ -310,53 +304,44 @@ class EpubView(context: Context, appContext: AppContext) :
         val supportsPagedClipScheduling: Boolean
 
         fun preferences(view: EpubView): EpubPreferences
-
         fun submitModePreferences(view: EpubView, change: LayoutChange)
-
         fun shouldNavigateToLocator(view: EpubView, change: LayoutChange): Boolean
-
         fun navigateToLocator(view: EpubView, locator: Locator)
-
         fun handleExternalLocatorChange(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         )
-
         fun handlePlayingFragmentChanged(
             view: EpubView,
             change: LayoutChange,
             newFragment: String?,
-            oldFragment: String?,
+            oldFragment: String?
         )
-
         fun keepPlayingLocatorVisible(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         )
-
         fun submitReadingPreferences(view: EpubView, change: LayoutChange)
-
         fun onTap(
             view: EpubView,
             event: TapEvent,
-            directionalNavigationAdapter: DirectionalNavigationAdapter,
+            directionalNavigationAdapter: DirectionalNavigationAdapter
         ): Boolean
-
         suspend fun isProgressionVisible(
             view: EpubView,
             currentLocator: Locator,
-            progression: Double,
+            progression: Double
         ): Boolean?
-
         suspend fun findOnPage(view: EpubView, locator: Locator)
     }
 
     private object PagedLayoutBehavior : EpubLayoutBehavior {
         override val supportsPagedClipScheduling = true
 
-        override fun preferences(view: EpubView): EpubPreferences = view.epubPreferences()
+        override fun preferences(view: EpubView): EpubPreferences =
+            view.epubPreferences()
 
         override fun submitModePreferences(view: EpubView, change: LayoutChange) {
             if (change.enteredPageLayout) {
@@ -380,21 +365,16 @@ class EpubView(context: Context, appContext: AppContext) :
         override fun handleExternalLocatorChange(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         ) = Unit
 
         override fun handlePlayingFragmentChanged(
             view: EpubView,
             change: LayoutChange,
             newFragment: String?,
-            oldFragment: String?,
+            oldFragment: String?
         ) {
-            if (
-                newFragment != null &&
-                    (newFragment != oldFragment ||
-                        change.enteredPageLayout ||
-                        change.playbackStarted)
-            ) {
+            if (newFragment != null && (newFragment != oldFragment || change.enteredPageLayout || change.playbackStarted)) {
                 view.player?.let { player ->
                     view.schedulePagedClipChanged(newFragment, player)
                 }
@@ -404,7 +384,7 @@ class EpubView(context: Context, appContext: AppContext) :
         override fun keepPlayingLocatorVisible(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         ) = Unit
 
         override fun submitReadingPreferences(view: EpubView, change: LayoutChange) {
@@ -414,13 +394,13 @@ class EpubView(context: Context, appContext: AppContext) :
         override fun onTap(
             view: EpubView,
             event: TapEvent,
-            directionalNavigationAdapter: DirectionalNavigationAdapter,
+            directionalNavigationAdapter: DirectionalNavigationAdapter
         ): Boolean = directionalNavigationAdapter.onTap(event)
 
         override suspend fun isProgressionVisible(
             view: EpubView,
             currentLocator: Locator,
-            progression: Double,
+            progression: Double
         ): Boolean? = view.isPagedProgressionVisible(currentLocator, progression)
 
         override suspend fun findOnPage(view: EpubView, locator: Locator) {
@@ -454,16 +434,11 @@ class EpubView(context: Context, appContext: AppContext) :
         override fun handleExternalLocatorChange(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         ) {
             val locator = change.finalProps.locator ?: return
-            if (
-                !didNavigateToLocator &&
-                    change.locatorChangedFromExternalUpdate &&
-                    !change.finalProps.isPlaying
-            ) {
-                // In active playback, same-resource updates are centered below; go() top-aligns
-                // first.
+            if (!didNavigateToLocator && change.locatorChangedFromExternalUpdate && !change.finalProps.isPlaying) {
+                // In active playback, same-resource updates are centered below; go() top-aligns first.
                 view.go(locator, scrollAfterNavigation = true)
             }
         }
@@ -472,13 +447,13 @@ class EpubView(context: Context, appContext: AppContext) :
             view: EpubView,
             change: LayoutChange,
             newFragment: String?,
-            oldFragment: String?,
+            oldFragment: String?
         ) = Unit
 
         override fun keepPlayingLocatorVisible(
             view: EpubView,
             change: LayoutChange,
-            didNavigateToLocator: Boolean,
+            didNavigateToLocator: Boolean
         ) {
             val locator = change.finalProps.locator ?: return
             if (didNavigateToLocator || !change.finalProps.isPlaying) return
@@ -493,7 +468,7 @@ class EpubView(context: Context, appContext: AppContext) :
         override fun onTap(
             view: EpubView,
             event: TapEvent,
-            directionalNavigationAdapter: DirectionalNavigationAdapter,
+            directionalNavigationAdapter: DirectionalNavigationAdapter
         ): Boolean {
             val width = view.navigator?.publicationView?.width?.toDouble() ?: return false
             val horizontalEdgeSize = maxOf(80.0, 0.3 * width)
@@ -515,7 +490,7 @@ class EpubView(context: Context, appContext: AppContext) :
         override suspend fun isProgressionVisible(
             view: EpubView,
             currentLocator: Locator,
-            progression: Double,
+            progression: Double
         ): Boolean? = view.isScrollProgressionVisible(progression)
 
         override suspend fun findOnPage(view: EpubView, locator: Locator) {
@@ -526,7 +501,8 @@ class EpubView(context: Context, appContext: AppContext) :
     private fun layoutBehavior(props: FinalizedProps? = this.props): EpubLayoutBehavior =
         if (props?.scrollMode == true) ScrollLayoutBehavior else PagedLayoutBehavior
 
-    fun layoutPreferences(): EpubPreferences = layoutBehavior(props!!).preferences(this)
+    fun layoutPreferences(): EpubPreferences =
+        layoutBehavior(props!!).preferences(this)
 
     fun epubPreferences(scroll: Boolean? = null): EpubPreferences {
         val props = props!!
@@ -564,27 +540,25 @@ class EpubView(context: Context, appContext: AppContext) :
                 isPlaying = pendingProps.isPlaying ?: oldProps?.isPlaying ?: false,
                 highlights = pendingProps.highlights ?: oldProps?.highlights ?: listOf(),
                 bookmarks = pendingProps.bookmarks ?: oldProps?.bookmarks ?: listOf(),
-                readaloudColor =
-                    pendingProps.readaloudColor ?: oldProps?.readaloudColor ?: 0xffffff00.toInt(),
-                readaloudDecoratorStyle =
-                    pendingProps.readaloudDecoratorStyle
-                        ?: oldProps?.readaloudDecoratorStyle
-                        ?: "highlight",
+                readaloudColor = pendingProps.readaloudColor
+                    ?: oldProps?.readaloudColor ?: 0xffffff00.toInt(),
+                readaloudDecoratorStyle = pendingProps.readaloudDecoratorStyle
+                    ?: oldProps?.readaloudDecoratorStyle ?: "highlight",
                 customFonts = pendingProps.customFonts ?: oldProps?.customFonts ?: listOf(),
-                foreground =
-                    pendingProps.foreground ?: oldProps?.foreground ?: "#111111".toColorInt(),
-                background =
-                    pendingProps.background ?: oldProps?.background ?: "#FFFFFF".toColorInt(),
-                fontFamily =
-                    pendingProps.fontFamily ?: oldProps?.fontFamily ?: FontFamily("Literata"),
+                foreground = pendingProps.foreground
+                    ?: oldProps?.foreground ?: "#111111".toColorInt(),
+                background = pendingProps.background
+                    ?: oldProps?.background ?: "#FFFFFF".toColorInt(),
+                fontFamily = pendingProps.fontFamily
+                    ?: oldProps?.fontFamily ?: FontFamily("Literata"),
                 lineHeight = pendingProps.lineHeight ?: oldProps?.lineHeight ?: 1.4,
-                paragraphSpacing =
-                    pendingProps.paragraphSpacing ?: oldProps?.paragraphSpacing ?: 0.5,
+                paragraphSpacing = pendingProps.paragraphSpacing
+                    ?: oldProps?.paragraphSpacing ?: 0.5,
                 fontSize = pendingProps.fontSize ?: oldProps?.fontSize ?: 1.0,
                 textAlign = pendingProps.textAlign ?: oldProps?.textAlign ?: TextAlign.JUSTIFY,
                 marginLeft = pendingProps.marginLeft ?: oldProps?.marginLeft ?: 0,
                 marginRight = pendingProps.marginRight ?: oldProps?.marginRight ?: 0,
-                scrollMode = pendingProps.scrollMode ?: oldProps?.scrollMode ?: false,
+                scrollMode = pendingProps.scrollMode ?: oldProps?.scrollMode ?: false
             )
 
         props = finalProps
@@ -592,22 +566,23 @@ class EpubView(context: Context, appContext: AppContext) :
         val customFontsChanged = finalProps.customFonts != oldProps?.customFonts
         val fontFamilyChanged = finalProps.fontFamily != oldProps?.fontFamily
         val enteredPageLayout = oldProps?.scrollMode == true && !finalProps.scrollMode
-        val locatorChangedFromExternalUpdate =
-            finalProps.locator != null &&
-                !isSameLocatorPosition(finalProps.locator, oldProps?.locator) &&
-                !isSameLocatorPosition(finalProps.locator, lastEmittedLocator)
+        val locatorChangedFromExternalUpdate = finalProps.locator != null &&
+            !isSameLocatorPosition(finalProps.locator, oldProps?.locator) &&
+            !isSameLocatorPosition(finalProps.locator, lastEmittedLocator)
         val playbackStarted = finalProps.isPlaying && oldProps?.isPlaying != true
-        val layoutChange =
-            LayoutChange(
-                finalProps = finalProps,
-                layoutModeChanged = scrollModeChanged,
-                enteredPageLayout = enteredPageLayout,
-                locatorChangedFromExternalUpdate = locatorChangedFromExternalUpdate,
-                playbackStarted = playbackStarted,
-            )
+        val layoutChange = LayoutChange(
+            finalProps = finalProps,
+            layoutModeChanged = scrollModeChanged,
+            enteredPageLayout = enteredPageLayout,
+            locatorChangedFromExternalUpdate = locatorChangedFromExternalUpdate,
+            playbackStarted = playbackStarted,
+        )
         val layoutBehavior = layoutBehavior(finalProps)
 
-        if (finalProps.bookUuid != oldProps?.bookUuid || customFontsChanged) {
+        if (
+            finalProps.bookUuid != oldProps?.bookUuid ||
+            customFontsChanged
+        ) {
             destroyNavigator()
             initializeNavigator()
         }
@@ -630,7 +605,7 @@ class EpubView(context: Context, appContext: AppContext) :
             layoutBehavior.handleExternalLocatorChange(
                 this,
                 layoutChange,
-                didNavigateToLocator = false,
+                didNavigateToLocator = false
             )
         }
 
@@ -652,7 +627,7 @@ class EpubView(context: Context, appContext: AppContext) :
                 this,
                 layoutChange,
                 newFragment,
-                oldFragment,
+                oldFragment
             )
         } else {
             clearReadaloudDecoration()
@@ -669,7 +644,7 @@ class EpubView(context: Context, appContext: AppContext) :
         layoutBehavior.keepPlayingLocatorVisible(
             this,
             layoutChange,
-            didNavigateToLocator = shouldNavigateToLocator,
+            didNavigateToLocator = shouldNavigateToLocator
         )
         layoutBehavior.submitReadingPreferences(this, layoutChange)
     }
@@ -683,11 +658,10 @@ class EpubView(context: Context, appContext: AppContext) :
         firstPageLoaded = CompletableDeferred()
 
         val listener = this
-        val epubFragment =
-            EpubFragment(
-                publication,
-                listener,
-            )
+        val epubFragment = EpubFragment(
+            publication,
+            listener
+        )
 
         activity?.supportFragmentManager?.commitNow {
             setReorderingAllowed(true)
@@ -702,46 +676,39 @@ class EpubView(context: Context, appContext: AppContext) :
 
         navigator?.addDecorationListener("highlights", this)
 
-        val directionalNavigationAdapter =
-            DirectionalNavigationAdapter(
-                navigator!!,
-                animatedTransition = true,
-            )
-
-        navigator?.addInputListener(
-            object : InputListener {
-                override fun onTap(event: TapEvent): Boolean {
-                    return layoutBehavior()
-                        .onTap(
-                            this@EpubView,
-                            event,
-                            directionalNavigationAdapter,
-                        )
-                }
-
-                override fun onKey(event: ReadiumKeyEvent): Boolean {
-                    return directionalNavigationAdapter.onKey(event)
-                }
-            }
+        val directionalNavigationAdapter = DirectionalNavigationAdapter(
+            navigator!!,
+            animatedTransition = true,
         )
 
-        navigator?.addInputListener(
-            object : InputListener {
-                override fun onTap(event: TapEvent): Boolean {
-                    onMiddleTouch(mapOf())
-                    return true
-                }
+        navigator?.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean {
+                return layoutBehavior().onTap(
+                    this@EpubView,
+                    event,
+                    directionalNavigationAdapter
+                )
             }
-        )
 
-        locationEmitter =
-            activity?.lifecycleScope?.launch {
-                firstPageLoaded.await()
-                navigator?.currentLocator?.collect {
-                    onLocatorChanged(it)
-                }
-                emitCurrentLocator()
+            override fun onKey(event: ReadiumKeyEvent): Boolean {
+                return directionalNavigationAdapter.onKey(event)
             }
+        })
+
+        navigator?.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean {
+                onMiddleTouch(mapOf())
+                return true
+            }
+        })
+
+        locationEmitter = activity?.lifecycleScope?.launch {
+            firstPageLoaded.await()
+            navigator?.currentLocator?.collect {
+                onLocatorChanged(it)
+            }
+            emitCurrentLocator()
+        }
 
         current = this
     }
@@ -782,25 +749,19 @@ class EpubView(context: Context, appContext: AppContext) :
         val currentLocator = navigator!!.currentLocator.value
         val propLocator = props?.locator
         val propCharOffset = charOffset(propLocator)
-        val isPropLocatorOnPage =
-            propCharOffset?.let { charOffset ->
-                val result =
-                    navigator?.evaluateJavascript(
-                        "globalThis.storyteller?.isCharOffsetOnPage($charOffset) ?? null"
-                    )
-                result?.let { Json.decodeFromString<Boolean?>(it) }
-            }
-                ?: propLocator?.locations?.fragments?.firstOrNull()?.let {
-                    val result =
-                        navigator?.evaluateJavascript(
-                            "globalThis.storyteller?.fragmentVisibility(${JSONObject.quote(it)}) ?? null"
-                        )
-                    result?.let { Json.decodeFromString<Boolean?>(it) } ?: false
-                }
-                ?: propLocator?.locations?.progression?.let {
-                    layoutBehavior().isProgressionVisible(this, currentLocator, it)
-                }
-                ?: false
+        val isPropLocatorOnPage = propCharOffset?.let { charOffset ->
+            val result = navigator?.evaluateJavascript(
+                "globalThis.storyteller?.isCharOffsetOnPage($charOffset) ?? null"
+            )
+            result?.let { Json.decodeFromString<Boolean?>(it) }
+        } ?: propLocator?.locations?.fragments?.firstOrNull()?.let {
+            val result = navigator?.evaluateJavascript(
+                "globalThis.storyteller?.fragmentVisibility(${JSONObject.quote(it)}) ?? null"
+            )
+            result?.let { Json.decodeFromString<Boolean?>(it) } ?: false
+        } ?: propLocator?.locations?.progression?.let {
+            layoutBehavior().isProgressionVisible(this, currentLocator, it)
+        } ?: false
 
         val found = navigator!!.firstVisibleElementLocator()
         if (found == null) {
@@ -811,20 +772,18 @@ class EpubView(context: Context, appContext: AppContext) :
             return
         }
 
-        val merged =
-            currentLocator.copy(
-                locations =
-                    currentLocator.locations.copy(
-                        fragments = found.locations.fragments,
-                        otherLocations = found.locations.otherLocations,
-                    )
-            )
+        val merged = currentLocator.copy(
+            locations = currentLocator.locations.copy(
+                fragments = found.locations.fragments,
+                otherLocations = found.locations.otherLocations,
+            ),
+        )
         // If the locator specified by the prop is still on the page,
         // we still need to emit if we're adding fragments that we didn't
         // have initially
         if (
             isPropLocatorOnPage &&
-                ((props?.locator?.locations?.fragments?.size ?: 0) > 0 || propCharOffset != null)
+            ((props?.locator?.locations?.fragments?.size ?: 0) > 0 || propCharOffset != null)
         ) {
             return
         }
@@ -862,10 +821,9 @@ class EpubView(context: Context, appContext: AppContext) :
     }
 
     private suspend fun isAtScrollBoundary(end: Boolean): Boolean {
-        val result =
-            navigator?.evaluateJavascript(
-                "globalThis.storyteller?.isAtScrollBoundary($end) ?? false"
-            ) ?: return false
+        val result = navigator?.evaluateJavascript(
+            "globalThis.storyteller?.isAtScrollBoundary($end) ?? false"
+        ) ?: return false
 
         return Json.decodeFromString<Boolean?>(result) ?: false
     }
@@ -887,32 +845,29 @@ class EpubView(context: Context, appContext: AppContext) :
 
     private suspend fun scrollCurrentResource(goForward: Boolean): Boolean {
         val direction = if (goForward) 1 else -1
-        val result =
-            navigator?.evaluateJavascript(
-                "globalThis.storyteller?.scrollByViewport($direction) ?? false"
-            ) ?: return false
+        val result = navigator?.evaluateJavascript(
+            "globalThis.storyteller?.scrollByViewport($direction) ?? false"
+        ) ?: return false
 
         return Json.decodeFromString<Boolean?>(result) ?: false
     }
 
     private suspend fun isScrollProgressionVisible(progression: Double): Boolean? {
-        val result =
-            navigator?.evaluateJavascript(
-                "globalThis.storyteller?.isScrollProgressionVisible($progression) ?? null"
-            ) ?: return null
+        val result = navigator?.evaluateJavascript(
+            "globalThis.storyteller?.isScrollProgressionVisible($progression) ?? null"
+        ) ?: return null
 
         return Json.decodeFromString<Boolean?>(result)
     }
 
     private suspend fun isPagedProgressionVisible(
         currentLocator: Locator,
-        progression: Double,
+        progression: Double
     ): Boolean? {
         val currentProgression = currentLocator.locations.progression?.toString() ?: "null"
-        val result =
-            navigator?.evaluateJavascript(
-                "globalThis.storyteller?.isPagedProgressionVisible($currentProgression, $progression) ?? null"
-            ) ?: return null
+        val result = navigator?.evaluateJavascript(
+            "globalThis.storyteller?.isPagedProgressionVisible($currentProgression, $progression) ?? null"
+        ) ?: return null
 
         return Json.decodeFromString<Boolean?>(result)
     }
@@ -920,16 +875,15 @@ class EpubView(context: Context, appContext: AppContext) :
     suspend fun getFragmentPageProportion(fragmentId: String): Map<String, Any>? {
         val nav = navigator ?: return null
 
-        val result =
-            nav.evaluateJavascript(
-                "globalThis.storyteller?.getFragmentPageProportion(${JSONObject.quote(fragmentId)}) ?? null"
-            ) ?: return null
+        val result = nav.evaluateJavascript(
+            "globalThis.storyteller?.getFragmentPageProportion(${JSONObject.quote(fragmentId)}) ?? null"
+        ) ?: return null
 
         return try {
             val json = JSONObject(result)
             mapOf(
                 "crossesPage" to json.getBoolean("crossesPage"),
-                "proportionOnCurrentPage" to json.getDouble("proportionOnCurrentPage"),
+                "proportionOnCurrentPage" to json.getDouble("proportionOnCurrentPage")
             )
         } catch (e: Exception) {
             null
@@ -937,19 +891,18 @@ class EpubView(context: Context, appContext: AppContext) :
     }
 
     fun handleClipChanged(fragmentId: String, player: AudiobookPlayer) {
-        layoutBehavior()
-            .handlePlayingFragmentChanged(
-                this,
-                LayoutChange(
-                    finalProps = props ?: return,
-                    layoutModeChanged = false,
-                    enteredPageLayout = false,
-                    locatorChangedFromExternalUpdate = false,
-                    playbackStarted = false,
-                ),
-                newFragment = fragmentId,
-                oldFragment = null,
-            )
+        layoutBehavior().handlePlayingFragmentChanged(
+            this,
+            LayoutChange(
+                finalProps = props ?: return,
+                layoutModeChanged = false,
+                enteredPageLayout = false,
+                locatorChangedFromExternalUpdate = false,
+                playbackStarted = false,
+            ),
+            newFragment = fragmentId,
+            oldFragment = null
+        )
     }
 
     private fun schedulePagedClipChanged(fragmentId: String, player: AudiobookPlayer) {
@@ -987,15 +940,14 @@ class EpubView(context: Context, appContext: AppContext) :
     }
 
     fun decorateHighlights() {
-        val decorations =
-            props!!.highlights.map {
-                val style = Decoration.Style.Highlight(it.color, isActive = true)
-                return@map Decoration(
-                    id = it.id,
-                    locator = it.locator,
-                    style = style,
-                )
-            }
+        val decorations = props!!.highlights.map {
+            val style = Decoration.Style.Highlight(it.color, isActive = true)
+            return@map Decoration(
+                id = it.id,
+                locator = it.locator,
+                style = style
+            )
+        }
 
         val activity: FragmentActivity? = appContext.currentActivity as FragmentActivity?
         activity?.lifecycleScope?.launch {
@@ -1034,29 +986,26 @@ class EpubView(context: Context, appContext: AppContext) :
     private suspend fun findOnPageInScrollLayout(locator: Locator) {
         val epubNav = navigator ?: return
 
-        val bookmarkCandidates =
-            props!!.bookmarks.mapIndexedNotNull { index, bookmark ->
-                if (bookmark.href != locator.href) return@mapIndexedNotNull null
+        val bookmarkCandidates = props!!.bookmarks.mapIndexedNotNull { index, bookmark ->
+            if (bookmark.href != locator.href) return@mapIndexedNotNull null
 
-                JSONObject().apply {
-                    put("index", index)
-                    bookmark.locations.fragments.firstOrNull()?.let { put("fragment", it) }
-                    bookmark.locations.progression?.let { put("progression", it) }
-                }
+            JSONObject().apply {
+                put("index", index)
+                bookmark.locations.fragments.firstOrNull()?.let { put("fragment", it) }
+                bookmark.locations.progression?.let { put("progression", it) }
             }
+        }
 
         val jsBookmarksArray = JSONArray(bookmarkCandidates).toString()
-        val result =
-            epubNav.evaluateJavascript(
-                "globalThis.storyteller?.findVisibleBookmarks($jsBookmarksArray) ?? []"
-            ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
+        val result = epubNav.evaluateJavascript(
+            "globalThis.storyteller?.findVisibleBookmarks($jsBookmarksArray) ?? []"
+        ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
 
-        val activeIndexes =
-            try {
-                Json.decodeFromString<List<Int>>(result).toSet()
-            } catch (e: Exception) {
-                emptySet()
-            }
+        val activeIndexes = try {
+            Json.decodeFromString<List<Int>>(result).toSet()
+        } catch (e: Exception) {
+            emptySet()
+        }
         val found = props!!.bookmarks.filterIndexed { index, _ -> activeIndexes.contains(index) }
 
         onBookmarksActivate(mapOf("activeBookmarks" to found.map { it.toJSON().toMap() }))
@@ -1067,24 +1016,20 @@ class EpubView(context: Context, appContext: AppContext) :
 
         val currentProgression = locator.locations.progression ?: return
 
-        val progressions =
-            props!!
-                .bookmarks
-                .filter { it.href == locator.href }
-                .mapNotNull { it.locations.progression }
+        val progressions = props!!.bookmarks
+            .filter { it.href == locator.href }
+            .mapNotNull { it.locations.progression }
         val jsProgressionsArray = JSONArray(progressions).toString()
 
-        val result =
-            epubNav.evaluateJavascript(
-                "globalThis.storyteller?.findBookmarksOnPage($currentProgression, $jsProgressionsArray) ?? []"
-            ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
+        val result = epubNav.evaluateJavascript(
+            "globalThis.storyteller?.findBookmarksOnPage($currentProgression, $jsProgressionsArray) ?? []"
+        ) ?: return onBookmarksActivate(mapOf("activeBookmarks" to listOf<Locator>()))
 
         val parsed = Json.decodeFromString<List<Double>>(result)
-        val found =
-            props!!.bookmarks.filter {
-                val progression = it.locations.progression ?: return@filter false
-                return@filter parsed.contains(progression)
-            }
+        val found = props!!.bookmarks.filter {
+            val progression = it.locations.progression ?: return@filter false
+            return@filter parsed.contains(progression)
+        }
 
         onBookmarksActivate(mapOf("activeBookmarks" to found.map { it.toJSON().toMap() }))
     }

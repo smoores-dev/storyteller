@@ -19,19 +19,18 @@ object AndroidNetworkMonitor {
         if (started) return
         started = true
 
-        val connectivity =
-            context.applicationContext.getSystemService(ConnectivityManager::class.java)
-        val callback =
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = publish(connectivity)
+        val connectivity = context.applicationContext
+            .getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = publish(connectivity)
 
-                override fun onLost(network: Network) = publish(connectivity)
+            override fun onLost(network: Network) = publish(connectivity)
 
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    capabilities: NetworkCapabilities,
-                ) = publish(connectivity)
-            }
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities,
+            ) = publish(connectivity)
+        }
         connectivity.registerNetworkCallback(
             NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -42,8 +41,8 @@ object AndroidNetworkMonitor {
     }
 
     fun isNetworkAvailable(context: Context): Boolean {
-        val connectivity =
-            context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        val connectivity = context.applicationContext
+            .getSystemService(ConnectivityManager::class.java)
         return isNetworkAvailable(connectivity)
     }
 
@@ -52,11 +51,10 @@ object AndroidNetworkMonitor {
         val available = isNetworkAvailable(connectivity)
         if (lastAvailability == available) return
         lastAvailability = available
-        StorytellerAndroidBridge.androidNetworkAvailabilityDidChange(available).whenComplete {
-            _,
-            error ->
-            if (error != null) Log.e(TAG, "Could not update network status", error)
-        }
+        StorytellerAndroidBridge.androidNetworkAvailabilityDidChange(available)
+            .whenComplete { _, error ->
+                if (error != null) Log.e(TAG, "Could not update network status", error)
+            }
     }
 
     private fun isNetworkAvailable(connectivity: ConnectivityManager): Boolean =

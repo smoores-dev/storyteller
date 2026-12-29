@@ -161,25 +161,25 @@ struct BookDetailCreatorSummary: View {
                 valueColor: nameColor,
             )
             .padding(.trailing, shouldShowDisclosure(for: names) ? 18 : 0)
-            .overlay(alignment: .topTrailing) {
-                if shouldShowDisclosure(for: names) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            isExpanded.wrappedValue.toggle()
+                .overlay(alignment: .topTrailing) {
+                    if shouldShowDisclosure(for: names) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                isExpanded.wrappedValue.toggle()
+                            }
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .rotationEffect(.degrees(isExpanded.wrappedValue ? 180 : 0))
+                                .frame(width: 16, height: 20)
                         }
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(isExpanded.wrappedValue ? 180 : 0))
-                            .frame(width: 16, height: 20)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(
+                            isExpanded.wrappedValue ? "Collapse \(role)" : "Expand \(role)"
+                        )
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(
-                        isExpanded.wrappedValue ? "Collapse \(role)" : "Expand \(role)"
-                    )
                 }
-            }
         }
     }
 
@@ -1005,7 +1005,7 @@ struct BookDetailMetadataRows: View {
                     case .staticShelves:
                         LabeledContent(row.id) { shelfLinks }
                             .foregroundStyle(.secondary)
-                            .padding(.vertical, 7)
+                        .padding(.vertical, 7)
                     case .published(let value):
                         publishedRow(value: value)
                 }
@@ -1047,18 +1047,14 @@ struct BookDetailMetadataRows: View {
         #if os(macOS)
         Button {
             openStaticShelf?(shelf, sourceID: item.sourceID)
-        } label: {
-            label
-        }
+        } label: { label }
         .buttonStyle(.plain)
         .help("Open \(shelf.name)")
         #else
         NavigationLink {
             StaticShelfPinnedView(sourceID: item.sourceID, uuid: shelf.uuid)
                 .navigationTitle(shelf.name)
-        } label: {
-            label
-        }
+        } label: { label }
         .buttonStyle(.plain)
         #endif
     }

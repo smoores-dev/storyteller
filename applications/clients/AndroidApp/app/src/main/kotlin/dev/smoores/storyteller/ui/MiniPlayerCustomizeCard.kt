@@ -78,7 +78,10 @@ internal fun MiniPlayerCustomizeCard(
         Column(Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
+                    .padding(top = 4.dp),
             ) {
                 SizeDetentSlider(
                     size = miniPlayer.size,
@@ -95,12 +98,13 @@ internal fun MiniPlayerCustomizeCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Box(
-                            Modifier.padding(top = MiniPlayerMetrics.grabberTopPadding)
+                            Modifier
+                                .padding(top = MiniPlayerMetrics.grabberTopPadding)
                                 .size(width = 36.dp, height = 5.dp)
                                 .background(
                                     foregroundColor.copy(alpha = 0.5f),
                                     RoundedCornerShape(2.5.dp),
-                                )
+                                ),
                         )
                         MiniPlayerCardContent(
                             config = miniPlayer,
@@ -125,11 +129,11 @@ internal fun MiniPlayerCustomizeCard(
             }
 
             Column(
-                modifier =
-                    Modifier.weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 12.dp, bottom = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -164,7 +168,7 @@ internal fun MiniPlayerCustomizeCard(
                                 progressIndicator = enabled,
                                 progressScope = scope,
                                 progressThickness = thickness,
-                            )
+                            ),
                         )
                     },
                 )
@@ -182,7 +186,7 @@ internal fun MiniPlayerCustomizeCard(
                 isOrientationLocked = isOrientationLocked,
                 onToggleCycleShowingSecond = {
                     onUpdateMiniPlayer(
-                        miniPlayer.copy(cycleShowingSecond = !miniPlayer.cycleShowingSecond)
+                        miniPlayer.copy(cycleShowingSecond = !miniPlayer.cycleShowingSecond),
                     )
                 },
                 onToggleMirror = {
@@ -205,12 +209,11 @@ internal fun MiniPlayerCustomizeCard(
             onSelect = { ref, complication ->
                 onUpdateMiniPlayer(miniPlayer.withSlot(ref, complication))
             },
-            onConfigureTitleBlock =
-                if (SlotLayout.isMiniRow(editingSlot.region)) {
-                    { showLeadingPicker = true }
-                } else {
-                    null
-                },
+            onConfigureTitleBlock = if (SlotLayout.isMiniRow(editingSlot.region)) {
+                { showLeadingPicker = true }
+            } else {
+                null
+            },
             onDismiss = { selectedSlot.value = null },
         )
     }
@@ -230,7 +233,7 @@ internal fun MiniPlayerCustomizeCard(
                         cycleFirst = cycleFirst,
                         cycleSecond = cycleSecond,
                         cycleShowingSecond = cycleShowingSecond,
-                    )
+                    ),
                 )
             },
             onDismiss = { showLeadingPicker = false },
@@ -249,7 +252,8 @@ private fun MiniPlayerCustomization.regionSlots(region: SlotRegion): List<Player
 
 internal fun MiniPlayerCustomization.slotComplication(ref: SlotRef): PlayerComplication {
     val slots = regionSlots(ref.region) ?: return PlayerComplication.NONE
-    return SlotLayout.padded(slots, ref.region).getOrElse(ref.index) { PlayerComplication.NONE }
+    return SlotLayout.padded(slots, ref.region)
+        .getOrElse(ref.index) { PlayerComplication.NONE }
 }
 
 internal fun MiniPlayerCustomization.withSlot(
@@ -269,19 +273,17 @@ internal fun MiniPlayerCustomization.withSlot(
     }
 }
 
-private val sizeDetentOrder =
-    listOf(
-        MiniPlayerSize.LARGE,
-        MiniPlayerSize.REGULAR,
-        MiniPlayerSize.COMPACT,
-    )
+private val sizeDetentOrder = listOf(
+    MiniPlayerSize.LARGE,
+    MiniPlayerSize.REGULAR,
+    MiniPlayerSize.COMPACT,
+)
 
-private fun sizeDetentLabel(size: MiniPlayerSize): String =
-    when (size) {
-        MiniPlayerSize.COMPACT -> "S"
-        MiniPlayerSize.REGULAR -> "M"
-        MiniPlayerSize.LARGE -> "L"
-    }
+private fun sizeDetentLabel(size: MiniPlayerSize): String = when (size) {
+    MiniPlayerSize.COMPACT -> "S"
+    MiniPlayerSize.REGULAR -> "M"
+    MiniPlayerSize.LARGE -> "L"
+}
 
 // Port of Customize/SizeDetentSlider.swift.
 @Composable
@@ -292,15 +294,14 @@ internal fun SizeDetentSlider(
 ) {
     val haptics = LocalHapticFeedback.current
     val currentSize by rememberUpdatedState(size)
-    val select by
-        rememberUpdatedState<(MiniPlayerSize) -> Unit>(
-            newValue = { detent ->
-                if (detent != currentSize) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onSelect(detent)
-                }
+    val select by rememberUpdatedState<(MiniPlayerSize) -> Unit>(
+        newValue = { detent ->
+            if (detent != currentSize) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelect(detent)
             }
-        )
+        },
+    )
     val trackInset = 12.dp
     val selectedIndex = sizeDetentOrder.indexOf(size).takeIf { it >= 0 } ?: 2
 
@@ -308,58 +309,57 @@ internal fun SizeDetentSlider(
         val span = (maxHeight - trackInset * 2).coerceAtLeast(1.dp)
         val step = span / (sizeDetentOrder.size - 1)
         val centerX = maxWidth / 2
-        val thumbOffset by
-            animateDpAsState(
-                targetValue = trackInset + step * selectedIndex - 11.dp,
-                animationSpec =
-                    spring(
-                        dampingRatio = 0.8f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                label = "sizeDetentThumb",
-            )
-
-        Box(
-            Modifier.fillMaxSize().pointerInput(Unit) {
-                awaitEachGesture {
-                    val insetPx = trackInset.toPx()
-                    val stepPx =
-                        (this.size.height - insetPx * 2).coerceAtLeast(1f) /
-                            (sizeDetentOrder.size - 1)
-                    fun selectAt(y: Float) {
-                        val index =
-                            ((y - insetPx) / stepPx)
-                                .roundToInt()
-                                .coerceIn(0, sizeDetentOrder.size - 1)
-                        select(sizeDetentOrder[index])
-                    }
-                    selectAt(awaitFirstDown().position.y)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { change ->
-                            if (change.pressed) selectAt(change.position.y)
-                        }
-                        if (event.changes.all { !it.pressed }) break
-                    }
-                }
-            }
+        val thumbOffset by animateDpAsState(
+            targetValue = trackInset + step * selectedIndex - 11.dp,
+            animationSpec = spring(
+                dampingRatio = 0.8f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+            label = "sizeDetentThumb",
         )
 
         Box(
-            Modifier.align(Alignment.TopCenter)
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val insetPx = trackInset.toPx()
+                        val stepPx = (this.size.height - insetPx * 2)
+                            .coerceAtLeast(1f) / (sizeDetentOrder.size - 1)
+                        fun selectAt(y: Float) {
+                            val index = ((y - insetPx) / stepPx).roundToInt()
+                                .coerceIn(0, sizeDetentOrder.size - 1)
+                            select(sizeDetentOrder[index])
+                        }
+                        selectAt(awaitFirstDown().position.y)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { change ->
+                                if (change.pressed) selectAt(change.position.y)
+                            }
+                            if (event.changes.all { !it.pressed }) break
+                        }
+                    }
+                },
+        )
+
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
                 .fillMaxHeight()
                 .padding(vertical = trackInset)
                 .width(4.dp)
                 .background(
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f),
                     CircleShape,
-                )
+                ),
         )
 
         Box(
-            Modifier.offset(x = centerX - 19.dp, y = thumbOffset)
+            Modifier
+                .offset(x = centerX - 19.dp, y = thumbOffset)
                 .size(22.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
         )
 
         sizeDetentOrder.forEachIndexed { index, detent ->
@@ -367,12 +367,13 @@ internal fun SizeDetentSlider(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier =
-                    Modifier.offset(x = centerX + 2.dp, y = trackInset + step * index - 9.dp)
-                        .clickable { select(detent) },
+                modifier = Modifier
+                    .offset(x = centerX + 2.dp, y = trackInset + step * index - 9.dp)
+                    .clickable { select(detent) },
             ) {
                 Box(
-                    Modifier.size(10.dp)
+                    Modifier
+                        .size(10.dp)
                         .background(
                             if (selected) {
                                 MaterialTheme.colorScheme.primary
@@ -380,18 +381,17 @@ internal fun SizeDetentSlider(
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                             },
                             CircleShape,
-                        )
+                        ),
                 )
                 Text(
                     sizeDetentLabel(detent),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color =
-                        if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         }

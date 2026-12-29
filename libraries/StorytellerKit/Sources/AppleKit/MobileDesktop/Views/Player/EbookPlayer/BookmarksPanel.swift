@@ -94,10 +94,7 @@ struct BookmarksPanel: View {
                                 .font(.subheadline)
                                 .fontWeight(selectedTab == tab ? .semibold : .regular)
 
-                            let count =
-                                tab == .all
-                                ? bookmarks.count + highlights.count
-                                : tab == .bookmarks ? bookmarks.count : highlights.count
+                            let count = tab == .all ? bookmarks.count + highlights.count : tab == .bookmarks ? bookmarks.count : highlights.count
                             if count > 0 {
                                 Text("\(count)")
                                     .font(.caption2)
@@ -205,8 +202,7 @@ struct BookmarksPanel: View {
     }
 
     private var visibleHighlights: [Highlight] {
-        selectedTab == .all
-            ? (bookmarks + highlights).sorted { $0.createdAt > $1.createdAt } : highlights
+        selectedTab == .all ? (bookmarks + highlights).sorted { $0.createdAt > $1.createdAt } : highlights
     }
 
     @ViewBuilder

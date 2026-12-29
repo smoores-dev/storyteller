@@ -143,10 +143,8 @@ struct WorkMetadataLayout: View {
                 if let book {
                     CommunityRatingLinks(book: book.originalMetadata)
                     ForEach(book.communityRatingImports, id: \.provider) { rating in
-                        Text(
-                            "Pending: \(rating.sourceName) \(UserBookRating.format(rating.rating))"
-                        )
-                        .font(.caption)
+                        Text("Pending: \(rating.sourceName) \(UserBookRating.format(rating.rating))")
+                            .font(.caption)
                     }
                 }
                 hardcoverSlugField()
@@ -2712,7 +2710,7 @@ struct SeriesExpandedEditor: View {
                     Toggle("", isOn: $series.featuredSeries(item.id, onChange: onChange))
                         .frame(width: 82, alignment: .leading)
                         #if os(macOS)
-                    .toggleStyle(.checkbox)
+                        .toggleStyle(.checkbox)
                         #endif
 
                     Button {
@@ -2872,13 +2870,11 @@ private struct ManageIdentifiersButton: View {
                         Button("Create") {
                             Task {
                                 let template = newTypeURLTemplate.trimmingCharacters(
-                                    in: .whitespacesAndNewlines
-                                )
+                                    in: .whitespacesAndNewlines)
                                 guard
                                     await createType(
                                         newTypeName.trimmingCharacters(
-                                            in: .whitespacesAndNewlines
-                                        ),
+                                            in: .whitespacesAndNewlines),
                                         template.isEmpty ? nil : template,
                                     )
                                 else { return }
