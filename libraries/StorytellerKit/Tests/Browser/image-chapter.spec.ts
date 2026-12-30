@@ -66,3 +66,41 @@ test("a full-page image loaded while scrolling fits once paginated", async ({
   await reader.page.evaluate(() => window.reader.scrollingMode(false))
   await expectOnePageThenNextChapter(reader)
 })
+
+for (const [selector, filename] of [
+  ["img", "plate.svg"],
+  // WebKit only reports range geometry for the enclosing SVG.
+  ["svg", "drawing.svg"],
+] as const) {
+  test(`gallery jumps to an ID-less ${selector} by filename after blob rewriting`, async ({
+    reader,
+  }) => {
+    await reader.open({
+      book: "/fixtures/gallery.epub",
+      href: "chapter-0.xhtml",
+    })
+    await reader.page.evaluate((value) => {
+      const { documentID } = window.reader.readingSnapshot()
+      window.reader.readingCommand({
+        documentID,
+        id: "gallery",
+        kind: "image",
+        sectionIndex: 1,
+        value,
+      })
+    }, filename)
+    await expect
+      .poll(() =>
+        reader.page.evaluate(() => window.reader.readingSnapshot().command),
+      )
+      .toMatchObject({ status: "completed", location: { sectionIndex: 1 } })
+
+    const ratio = await reader.page.evaluate((tag) => {
+      const doc = window.reader.document()
+      const range = doc.createRange()
+      range.selectNode(doc.querySelector(tag)!)
+      return window.reader.geometry(range).ratio
+    }, selector)
+    expect(ratio).toBeGreaterThan(0.99)
+  })
+}

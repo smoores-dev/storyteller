@@ -1035,6 +1035,7 @@ class FoliateManager {
       if (index !== sectionIndex || !doc) continue
       for (const img of doc.querySelectorAll("img, image")) {
         const src =
+          img.getAttribute("data-original-src") ||
           img.getAttribute("src") ||
           img.getAttribute("xlink:href") ||
           img.getAttribute("href") ||

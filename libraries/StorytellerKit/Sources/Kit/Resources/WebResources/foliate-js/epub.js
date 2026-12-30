@@ -1319,6 +1319,14 @@ class Loader {
           child = child.nextSibling
         }
       }
+      // storyteller hack. storyteller needs epub filename after urls get converted.
+      for (const image of doc.querySelectorAll("img, image")) {
+        const src =
+          image.getAttribute("src") ||
+          image.getAttributeNS(NS.XLINK, "href") ||
+          image.getAttribute("href")
+        if (src) image.setAttribute("data-original-src", src)
+      }
       // replace hrefs (excluding anchors)
       const replace = async (el, attr) =>
         el.setAttribute(
