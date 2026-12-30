@@ -47,6 +47,13 @@ if (mode !== "nightly" && mode !== "stable" && mode !== "prepare") {
 
 const environment = {
   ...process.env,
+  GIT_CONFIG_COUNT: "3",
+  GIT_CONFIG_KEY_0: "user.name",
+  GIT_CONFIG_VALUE_0: "Storyteller CI",
+  GIT_CONFIG_KEY_1: "user.email",
+  GIT_CONFIG_VALUE_1: "ci@storyteller.local",
+  GIT_CONFIG_KEY_2: "commit.gpgsign",
+  GIT_CONFIG_VALUE_2: "false",
   // Applying workspace versions can update the lockfile as well as manifests.
   YARN_ENABLE_IMMUTABLE_INSTALLS: "false",
 }
@@ -80,7 +87,10 @@ function run(
 }
 
 function getExitStatus(command: string, args: string[]): number {
-  const result = spawnSync(command, args, { stdio: "inherit" })
+  const result = spawnSync(command, args, {
+    env: environment,
+    stdio: "inherit",
+  })
   if (result.error) throw result.error
   if (result.status === null) {
     throw new Error(`${command} ${args.join(" ")} was terminated by a signal`)
@@ -459,6 +469,7 @@ function applyPackageReleases(releases: DeferredRelease[]): boolean {
   run("git", ["add", "-A"])
 
   const diff = spawnSync("git", ["diff", "--cached", "--quiet"], {
+    env: environment,
     stdio: "inherit",
   })
   if (diff.error) throw diff.error
@@ -472,17 +483,7 @@ function applyPackageReleases(releases: DeferredRelease[]): boolean {
     )
   }
 
-  run("git", [
-    "-c",
-    "user.name=Storyteller CI",
-    "-c",
-    "user.email=ci@storyteller.local",
-    "-c",
-    "commit.gpgsign=false",
-    "commit",
-    "-m",
-    "release\n\nScheduled-Release: true",
-  ])
+  run("git", ["commit", "-m", "release\n\nScheduled-Release: true"])
   console.log(
     "Committed the version bump; the umbrella finalizer will push main and create tags.",
   )
