@@ -1,4 +1,4 @@
-# BASE_TAG should match the GPU variant: main (cpu), cuda-11, cuda-12, cuda-13, vulkan
+# BASE_TAG should match the GPU variant: main (cpu), cuda-12, cuda-13, vulkan
 ARG BASE_TAG=main
 ARG BASE_IMAGE=registry.gitlab.com/storyteller-platform/storyteller/storyteller-base:${BASE_TAG}
 # WHISPER_VARIANT selects the default speech device (e.g., linux-x64-cuda-12.9.0)

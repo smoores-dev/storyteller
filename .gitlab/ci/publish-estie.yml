@@ -53,8 +53,6 @@ publish-estie-arm64:
       type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-arm64:latest,mode=max
       --tag $CI_REGISTRY_IMAGE/estie/arm64:$CI_COMMIT_SHORT_SHA .
 
-# ESTIE_CUDA is true only for providers supported by onnxruntime-node 1.30.
-# CUDA 11 uses the WebGPU path selected by its WHISPER_VARIANT instead.
 publish-estie-gpu:
   extends: .publish-estie-base
   tags: [saas-linux-large-amd64]
@@ -66,22 +64,21 @@ publish-estie-gpu:
       - VARIANT: cuda-12.9.0
         BASE_TAG: cuda-12.9
         ESTIE_CUDA: "true"
-      - VARIANT: cuda-11.8.0
-        BASE_TAG: cuda-11.8
-        ESTIE_CUDA: "false"
       - VARIANT: vulkan
         BASE_TAG: vulkan
         ESTIE_CUDA: "false"
   script:
     - . ./scripts/release-image-env.sh
+    - |
+      TAG_VARIANT=$(printf '%s\n' "$VARIANT" | sed -E 's/^cuda-([0-9]+).*/cuda-\1/')
     - docker buildx build --provenance=false --sbom=false --build-arg
       BASE_TAG=$BASE_TAG --build-arg BASE_IMAGE=$BASE_IMAGE --build-arg
       WHISPER_VARIANT=linux-x64-$VARIANT --build-arg ESTIE_CUDA=$ESTIE_CUDA
       --push -f applications/estie/Dockerfile --cache-from
-      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$VARIANT:latest
+      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$TAG_VARIANT:latest
       --cache-to
-      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$VARIANT:latest,mode=max
-      --tag $CI_REGISTRY_IMAGE/estie/amd64-$VARIANT:$CI_COMMIT_SHORT_SHA .
+      type=registry,ref=$CI_REGISTRY_IMAGE/estie/cache-amd64-$TAG_VARIANT:latest,mode=max
+      --tag $CI_REGISTRY_IMAGE/estie/amd64-$TAG_VARIANT:$CI_COMMIT_SHORT_SHA .
 
 # Create the CPU multi-arch manifest and the per-backend tags.
 publish-estie-multiarch:
@@ -150,22 +147,20 @@ publish-estie-multiarch:
       if echo "$CI_COMMIT_TAG" | grep -qE '\-(alpha|beta|rc|experimental|dev|test|preview|nightly)\.[0-9]+$'; then
         PRERELEASE_BASE=$(echo "$CI_COMMIT_TAG" | sed -E 's/\.[0-9]+$//')
       fi
-      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "cuda-11.8.0:cuda-11" "vulkan:"; do
+      for entry in "cuda-13.1.0:cuda-13" "cuda-12.9.0:cuda-12" "vulkan:"; do
         VARIANT="${entry%%:*}"
         MAJOR_ALIAS="${entry#*:}"
-        TAGS="--tag $ESTIE_IMAGE:$CI_COMMIT_TAG-$VARIANT"
+        TAG_VARIANT="${MAJOR_ALIAS:-$VARIANT}"
+        TAGS="--tag $ESTIE_IMAGE:$CI_COMMIT_TAG-$TAG_VARIANT"
         if [ "$IS_STABLE" = "true" ]; then
-          TAGS="$TAGS --tag $ESTIE_IMAGE:latest-$VARIANT"
-          if [ -n "$MAJOR_ALIAS" ]; then
-            TAGS="$TAGS --tag $ESTIE_IMAGE:latest-$MAJOR_ALIAS"
-          fi
+          TAGS="$TAGS --tag $ESTIE_IMAGE:latest-$TAG_VARIANT"
         fi
         if echo "$CI_COMMIT_TAG" | grep -qE '\-nightly\.[0-9]+$'; then
-          TAGS="$TAGS --tag $ESTIE_IMAGE:nightly-$VARIANT"
+          TAGS="$TAGS --tag $ESTIE_IMAGE:nightly-$TAG_VARIANT"
         fi
         if [ -n "$PRERELEASE_BASE" ]; then
-          TAGS="$TAGS --tag $ESTIE_IMAGE:$PRERELEASE_BASE-$VARIANT"
+          TAGS="$TAGS --tag $ESTIE_IMAGE:$PRERELEASE_BASE-$TAG_VARIANT"
         fi
         docker buildx imagetools create $TAGS \
-          "$ESTIE_IMAGE/amd64-$VARIANT:$CI_COMMIT_SHORT_SHA"
+          "$ESTIE_IMAGE/amd64-$TAG_VARIANT:$CI_COMMIT_SHORT_SHA"
       done

@@ -1,4 +1,4 @@
-# BASE_TAG should match the GPU variant: main (cpu), cuda-11, cuda-12,
+# BASE_TAG should match the GPU variant: main (cpu), cuda-12,
 # cuda-13, vulkan.
 # WHISPER_VARIANT selects the default speech device.
 ARG BASE_TAG=main

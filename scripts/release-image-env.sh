@@ -6,7 +6,11 @@ fi
 
 if [ "${RELEASE_PACKAGE:-}" != "base" ]; then
   BASE_TAG="${BASE_TAG:-main}"
-  BASE_IMAGE="$CI_REGISTRY_IMAGE/storyteller-base:$BASE_TAG"
+  BASE_IMAGE_VARIANT="$BASE_TAG"
+  if [ "$BASE_IMAGE_VARIANT" != "main" ]; then
+    BASE_IMAGE_VARIANT=$(printf '%s\n' "$BASE_IMAGE_VARIANT" | sed -E 's/^cuda-([0-9]+).*/cuda-\1/')
+  fi
+  BASE_IMAGE="$CI_REGISTRY_IMAGE/storyteller-base:$BASE_IMAGE_VARIANT"
 fi
 
 if [ -f release.env ]; then
@@ -45,11 +49,10 @@ if [ -f release.env ]; then
       RELEASE_BASE_REF_SHA="$CI_COMMIT_SHORT_SHA"
     fi
     if [ -n "${RELEASE_BASE_REF_SHA:-}" ]; then
-      BASE_VARIANT="$BASE_TAG"
-      if [ "$BASE_VARIANT" = "main" ]; then
-        BASE_VARIANT="cpu"
+      if [ "$BASE_IMAGE_VARIANT" = "main" ]; then
+        BASE_IMAGE_VARIANT="cpu"
       fi
-      BASE_IMAGE="$CI_REGISTRY_IMAGE/storyteller-base:$BASE_VARIANT-$RELEASE_BASE_REF_SHA"
+      BASE_IMAGE="$CI_REGISTRY_IMAGE/storyteller-base:$BASE_IMAGE_VARIANT-$RELEASE_BASE_REF_SHA"
     fi
   fi
 fi

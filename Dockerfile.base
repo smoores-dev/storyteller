@@ -1,14 +1,7 @@
-# GPU_VARIANT can be: cpu, cuda-11.8, cuda-12.9, cuda-13.1, vulkan
+# GPU_VARIANT can be: cpu, cuda-12.9, cuda-13.1, vulkan
 ARG GPU_VARIANT=cpu
 
-# cuda-11 needs ubuntu 22.04, everything else uses 24.04, so we are forced to do this silly thing if we dont also want to have the ubuntu version be an argument
-FROM ubuntu:22.04 AS base-cuda-11.8
-FROM ubuntu:24.04 AS base-cuda-12.9
-FROM ubuntu:24.04 AS base-cuda-13.1
-FROM ubuntu:24.04 AS base-vulkan
-FROM ubuntu:24.04 AS base-cpu
-
-FROM base-${GPU_VARIANT} AS base
+FROM ubuntu:24.04 AS base
 
 ARG GPU_VARIANT=cpu
 
@@ -38,9 +31,6 @@ COPY scripts/install-cuda.sh /tmp/install-cuda.sh
 
 # install cuda if variant starts with "cuda"
 RUN case "$GPU_VARIANT" in \
-      cuda-11.8) \
-        chmod +x /tmp/install-cuda.sh && \
-        /tmp/install-cuda.sh 11-8 2204 ;; \
       cuda-12.9) \
         chmod +x /tmp/install-cuda.sh && \
         /tmp/install-cuda.sh 12-9 2404 ;; \
