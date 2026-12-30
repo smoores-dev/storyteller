@@ -2439,7 +2439,6 @@ declare const messages: {
     "addToBookHintFolder": "An EPUB or a folder of audio file(s).",
     "unsupportedFiles": "Drop one EPUB or a set of audio files on the book",
     "unsupportedPaths": "Drop one EPUB or one folder of audio files on the book",
-    "importFailed": "Could not import the dropped files",
     "replaceFailed": "Could not add the dropped file to this book",
     "addConfirm": "Add",
     "replaceConfirm": "Replace"
@@ -2458,8 +2457,16 @@ declare const messages: {
     "insideAssetDirWarning": "The selected path is inside this book's asset folder. The replace would delete the source before reading it. Pick a path outside the library.",
     "errorPickFile": "Pick a file or directory",
     "errorGeneric": "Failed. Check server logs.",
-    "importBooksTitle": "Import books from server",
-    "importBooksDescription": "Pick EPUB or audio files on the server to import as new books."
+    "importBooksTitle": "Import a book from server",
+    "importBooksDescription": "Pick an ebook, its audio files, or both. Together they become one book.",
+    "importFailures": "The book was added, but not every file worked",
+    "epub2Title": "Convert to EPUB 3?",
+    "epub2Description": "{names} {count, plural, one {is} other {are}} in the older EPUB 2 format. Storyteller can only read EPUB 3. What should happen to your file?",
+    "epub2Strategy": {
+      "backup-and-convert": "Convert it, and keep the original under a new name",
+      "convert-alongside": "Leave it as it is, and save the converted ebook next to it",
+      "replace": "Convert it without keeping the original"
+    }
   },
   "AlignmentReport": {
     "title": "Alignment report (experimental)",

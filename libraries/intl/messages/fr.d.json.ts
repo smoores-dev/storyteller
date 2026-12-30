@@ -2439,7 +2439,6 @@ declare const messages: {
     "addToBookHintFolder": "Un EPUB ou un dossier de fichiers audio.",
     "unsupportedFiles": "Déposez un EPUB ou un ensemble de fichiers audio sur le livre",
     "unsupportedPaths": "Déposez un EPUB ou un dossier de fichiers audio sur le livre",
-    "importFailed": "Impossible d’importer les fichiers déposés",
     "replaceFailed": "Impossible d’ajouter le fichier déposé à ce livre",
     "addConfirm": "Ajouter",
     "replaceConfirm": "Remplacer"

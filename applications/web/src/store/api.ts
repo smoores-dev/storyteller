@@ -32,6 +32,7 @@ import {
   type User,
 } from "@/apiModels"
 import { type UpgradeResult } from "@/app/api/v2/books/[bookId]/upgrade-epub/route"
+import { type ImportedBook } from "@/app/api/v2/books/route"
 import { type BackupInfo } from "@/backups"
 import { type ApiTokenCreate } from "@/database/apiTokenTypes"
 import { type ApiTokenSummary } from "@/database/apiTokens"
@@ -963,7 +964,7 @@ export const api = createApi({
       ],
     }),
     createBook: build.mutation<
-      BookWithRelations | { epub2Detected: true; paths: string[] },
+      ImportedBook | { epub2Detected: true; paths: string[] },
       {
         collection: UUID | undefined
         paths: string[]

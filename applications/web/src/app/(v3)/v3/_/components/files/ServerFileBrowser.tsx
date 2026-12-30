@@ -28,7 +28,7 @@ function dirname(path: string) {
   return [...dirSegments, ""].join("/")
 }
 
-function basename(path: string) {
+export function basename(path: string) {
   const segments = path.split("/")
   return segments[segments.length - 1] ?? ""
 }
@@ -325,7 +325,7 @@ export function ServerFileBrowserWeb(props: ServerFileBrowserProps) {
 
       {props.multiple && props.value.length > 0 && (
         <>
-          <div className="flex max-h-20 flex-wrap gap-1 overflow-auto">
+          <div className="flex max-h-20 shrink-0 flex-wrap gap-1 overflow-auto">
             {props.value.map((entry) => (
               <Badge key={entry.path} variant="secondary" className="gap-1">
                 {entry.name}

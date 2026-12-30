@@ -1927,7 +1927,6 @@ declare const messages: {
     "addToBookHintFolder": "Een EPUB of een map met audiobestanden. Je kiest daarna het formaat.",
     "unsupportedFiles": "Sleep één EPUB of een set audiobestanden naar het boek",
     "unsupportedPaths": "Sleep één EPUB of één map met audiobestanden naar het boek",
-    "importFailed": "De gesleepte bestanden konden niet worden geïmporteerd",
     "replaceFailed": "Het gesleepte bestand kon niet aan dit boek worden toegevoegd",
     "addConfirm": "Toevoegen",
     "replaceConfirm": "Vervangen"

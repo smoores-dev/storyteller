@@ -4,10 +4,16 @@ import { useState } from "react"
 
 import { useCommon, useTranslation } from "@storyteller/intl"
 
+import {
+  ImportFailures,
+  useImportBook,
+} from "@v3/_/components/books/useImportBook"
 import { ImportFromServerDialog } from "@v3/_/components/files/ImportFromServerDialog"
+import { apiErrorMessage } from "@v3/_/lib/api-error"
 
+import { type DirectoryFileEntry } from "@/actions/listDirectoryAction"
+import { type FailedFile } from "@/assets/library/scanner/scanReport"
 import { type ImportMode } from "@/database/settingsTypes"
-import { useCreateBookMutation } from "@/store/api"
 import { type UUID } from "@/uuid"
 
 export function ImportBookDialog({
@@ -21,22 +27,35 @@ export function ImportBookDialog({
 }) {
   const t = useTranslation("ImportFromServerDialog")
   const c = useCommon()
-  const [createBook, { isLoading }] = useCreateBookMutation()
+  const { importBook, isImporting, epub2Dialog } = useImportBook()
+  const [selectedEntries, setSelectedEntries] = useState<DirectoryFileEntry[]>(
+    [],
+  )
+  const [failures, setFailures] = useState<FailedFile[]>([])
   const [error, setError] = useState<string | null>(null)
 
-  async function handleSubmit(paths: string[], importMode: ImportMode) {
+  function clearOutcome() {
+    setFailures([])
     setError(null)
+  }
+
+  async function handleSubmit(paths: string[], importMode: ImportMode) {
+    clearOutcome()
 
     try {
-      await createBook({
-        paths,
-        collection,
-        importMode,
-      }).unwrap()
+      const book = await importBook({ paths, collection, importMode })
+      if (!book) {
+        return
+      }
 
-      onOpenChange(false)
+      setSelectedEntries([])
+      setFailures(book.importFailures)
+
+      if (book.importFailures.length === 0) {
+        onOpenChange(false)
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("errorGeneric"))
+      setError(apiErrorMessage(e) ?? t.plain("errorGeneric"))
     }
   }
 
@@ -44,16 +63,35 @@ export function ImportBookDialog({
     <ImportFromServerDialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setError(null)
+        if (!next) {
+          clearOutcome()
+        }
+
         onOpenChange(next)
       }}
       title={t("importBooksTitle")}
       description={t("importBooksDescription")}
       multiple
+      selectedEntries={selectedEntries}
+      onSelectedEntriesChange={(entries) => {
+        clearOutcome()
+        setSelectedEntries(entries)
+      }}
       onSubmit={(paths, importMode) => void handleSubmit(paths, importMode)}
-      isSubmitting={isLoading}
+      isSubmitting={isImporting}
       submitLabel={c.plain("actions.import")}
       showMetadataMode={false}
+      warnings={
+        <>
+          {failures.length > 0 && (
+            <div className="text-destructive flex flex-col gap-1 text-xs">
+              <p>{t("importFailures")}</p>
+              <ImportFailures failures={failures} />
+            </div>
+          )}
+          {epub2Dialog}
+        </>
+      }
       error={error}
       labels={{
         importMode: t("importMode"),
@@ -66,7 +104,9 @@ export function ImportBookDialog({
         metadataSkip: c.plain("metadataBehavior.keep"),
         metadataOverwrite: c.plain("metadataBehavior.overwrite"),
         selected: t("selected"),
-        cancel: c.plain("actions.cancel"),
+        cancel: c.plain(
+          failures.length > 0 ? "actions.close" : "actions.cancel",
+        ),
       }}
     />
   )

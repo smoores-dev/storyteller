@@ -3,6 +3,7 @@
 import { type ButtonProps } from "@base-ui/react"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { useState } from "react"
+import { toast } from "sonner"
 
 import { useTranslation } from "@storyteller/intl"
 import {
@@ -13,41 +14,57 @@ import {
 } from "@storyteller/web-ui/filterable-menu"
 import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
+import { apiErrorMessage } from "@v3/_/lib/api-error"
+
 import { useBookInSidePanel } from "@/app/(v3)/v3/_/hooks/use-open-book"
 import * as icon from "@/icons"
 import { isTauriApp } from "@/isTauriApp"
-import { useCreateBookMutation } from "@/store/api"
 import { bookDialogExtensions } from "@/uploadFileTypes"
 import { type UUID } from "@/uuid"
 
 import { ImportBookDialog } from "./books/ImportBookDialog"
 import { useOpenBookUpload } from "./books/UploadBookProvider"
+import { ImportFailures, useImportBook } from "./books/useImportBook"
 import { openTauriFileDialog } from "./files/ServerFileBrowser"
 
 const BOOK_FILTERS = [{ name: "Books", extensions: bookDialogExtensions }]
 
 export function useImportBookPaths() {
   const { setSelectedBookUuid } = useBookInSidePanel()
-  const [createBook] = useCreateBookMutation()
+  const t = useTranslation("ImportFromServerDialog")
+  const { importBook, epub2Dialog } = useImportBook()
 
-  return async (paths: string[], collection?: UUID) => {
-    const response = await createBook({
-      paths,
-      collection,
-      importMode: "reference",
-    }).unwrap()
+  async function importBookPaths(paths: string[], collection?: UUID) {
+    try {
+      const book = await importBook({
+        paths,
+        collection,
+        importMode: "reference",
+      })
+      if (!book) {
+        return
+      }
 
-    if ("uuid" in response) {
-      void setSelectedBookUuid(response.uuid)
+      void setSelectedBookUuid(book.uuid)
+
+      if (book.importFailures.length > 0) {
+        toast.warning(t.plain("importFailures"), {
+          description: <ImportFailures failures={book.importFailures} />,
+        })
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error) ?? t.plain("errorGeneric"))
     }
   }
+
+  return { importBookPaths, epub2Dialog }
 }
 
 export function useAddBook() {
   const t = useTranslation("BooksPage")
 
   const openBookUpload = useOpenBookUpload()
-  const importBookPaths = useImportBookPaths()
+  const { importBookPaths, epub2Dialog } = useImportBookPaths()
   const [importOpen, setImportOpen] = useState(false)
 
   async function handleTauriImport() {
@@ -99,7 +116,10 @@ export function useAddBook() {
   )
 
   const dialogs = (
-    <ImportBookDialog open={importOpen} onOpenChange={setImportOpen} />
+    <>
+      <ImportBookDialog open={importOpen} onOpenChange={setImportOpen} />
+      {epub2Dialog}
+    </>
   )
 
   return { menuItems, dialogs }

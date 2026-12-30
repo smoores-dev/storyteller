@@ -6,6 +6,7 @@ import { useCommon, useTranslation } from "@storyteller/intl"
 import { MediaType } from "@storyteller/media-types"
 
 import { ImportFromServerDialog } from "@v3/_/components/files/ImportFromServerDialog"
+import { apiErrorMessage } from "@v3/_/lib/api-error"
 
 import { type BookWithRelations } from "@/database/books"
 import {
@@ -101,7 +102,7 @@ export function ReplaceFileDialog({
 
       onOpenChange(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("errorGeneric"))
+      setError(apiErrorMessage(e) ?? t.plain("errorGeneric"))
     }
   }
 

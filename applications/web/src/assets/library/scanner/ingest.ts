@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { rm } from "node:fs/promises"
 
 import { type Audiobook } from "@storyteller/audiobooks"
-import { type InMemoryEpubReader } from "@storyteller/epub"
+import { Epub, type InMemoryEpubReader, MemoryAdapter } from "@storyteller/epub"
 import { scratchPath } from "@storyteller/fs"
 
 import { reserveBookDirectory } from "@/assets/fs"
@@ -23,7 +23,7 @@ import { relocateIfNeeded } from "@/assets/library/scanner/relocate"
 import { type Candidate, type ScanFormat } from "@/assets/library/scanner/types"
 import { type BookWithRelations, updateBook } from "@/database/books"
 import { type ImportMode } from "@/database/settingsTypes"
-import { isReadaloudEpub } from "@/epub"
+import { isEpubVersionError, isReadaloudEpub } from "@/epub"
 import { buildTranscodeConfig } from "@/work/transcodeConfig"
 
 /**
@@ -125,6 +125,22 @@ function resolveEpubOpenOpts(importMode: ImportMode): OpenEpubOpts {
   return {}
 }
 
+function warnUnreadableEpub(
+  candidate: Candidate,
+  error: unknown,
+  ctx: PipelineCtx,
+) {
+  ctx.report.warn({
+    step: "open-epub",
+    msg: `Failed to open epub at ${candidate.filepath}; skipping`,
+    err: error,
+    failedFile: {
+      path: candidate.filepath,
+      reason: "Could not open this ebook",
+    },
+  })
+}
+
 async function ingestNewEbook(
   candidate: Candidate,
   ctx: PipelineCtx,
@@ -150,11 +166,7 @@ async function ingestNewEbook(
     openedEpub = ctx.scope.use(opened.reader)
     effectivePath = opened.effectivePath
   } catch (error) {
-    ctx.report.warn({
-      step: "open-epub",
-      msg: `Failed to open epub at ${candidate.filepath}; skipping`,
-      err: error,
-    })
+    warnUnreadableEpub(candidate, error, ctx)
     return null
   }
 
@@ -195,9 +207,7 @@ async function ingestNewEbook(
     format: epubFormat,
     isNew: true,
     hadBothFormats: false,
-    // unix rename/unlink keeps the fd valid against the original inode, so
-    // the handle still reads correctly after relocateIfNeeded.
-    preopenedEpub: openedEpub,
+    preopenedEpub: importMode === "move" ? null : openedEpub,
   }
 }
 
@@ -211,6 +221,23 @@ async function enqueueTranscodeIfNeeded(
   const { enqueueBookTranscode } = await import("@/work/distributor")
   await enqueueBookTranscode(book.uuid, transcode)
   return true
+}
+
+async function isReadableEpub(
+  candidate: Candidate,
+  ctx: PipelineCtx,
+): Promise<boolean> {
+  try {
+    using _epub = await Epub.using(MemoryAdapter).from(candidate.filepath)
+    return true
+  } catch (error) {
+    if (isEpubVersionError(error)) {
+      return true
+    }
+
+    warnUnreadableEpub(candidate, error, ctx)
+    return false
+  }
 }
 
 async function ingestNewAudiobook(
@@ -271,6 +298,17 @@ export async function ingestCandidate(
     const format = classifyExistingFormat(existing, candidate)
     const storedPath = pathForFormat(existing, format)
     const importMode = candidate.importMode ?? ctx.defaultImportMode
+
+    if (storedPath === null) {
+      const readable =
+        format === "audiobook"
+          ? await openAudiobookDir(candidate, ctx)
+          : await isReadableEpub(candidate, ctx)
+
+      if (!readable) {
+        return null
+      }
+    }
 
     if (storedPath !== candidate.filepath) {
       const placed = await placeForExistingBook(

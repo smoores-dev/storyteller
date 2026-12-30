@@ -203,6 +203,10 @@ export async function openAudiobookDir(
       step: "open-audiobook",
       msg: `Failed to read audiobook directory ${candidate.filepath}; skipping`,
       err: error,
+      failedFile: {
+        path: candidate.filepath,
+        reason: "Could not read this audiobook folder",
+      },
     })
     return null
   }
@@ -217,11 +221,40 @@ export async function openAudiobookDir(
       step: "open-audiobook",
       msg: `Failed to open audiobook at ${candidate.filepath}; skipping`,
       err: error,
+      failedFile: {
+        path: candidate.filepath,
+        reason: "Could not open this audiobook",
+      },
     })
     return null
   }
 
-  return { audiobook }
+  const entries = audiobook.getEntries()
+  let lastError: unknown
+  for (const entry of entries) {
+    try {
+      await entry.getInfo()
+      return { audiobook }
+    } catch (error) {
+      lastError = error
+    }
+  }
+
+  const [firstEntry] = entries
+  const unreadablePath =
+    firstEntry && entries.length === 1
+      ? firstEntry.filename
+      : candidate.filepath
+  ctx.report.warn({
+    step: "open-audiobook",
+    msg: `Failed to read any audio from ${unreadablePath}; skipping`,
+    err: lastError,
+    failedFile: {
+      path: unreadablePath,
+      reason: "This does not look like a working audio file",
+    },
+  })
+  return null
 }
 
 export async function createBookFromOpenedEpub(
@@ -264,6 +297,10 @@ export async function createBookFromOpenedEpub(
       step: "create-book",
       msg: `Failed to create book for ${candidate.filepath}`,
       err: error,
+      failedFile: {
+        path: candidate.filepath,
+        reason: "Could not create a book from this file",
+      },
     })
     return null
   }
@@ -304,6 +341,10 @@ export async function createBookFromOpenedAudiobook(
       step: "create-book",
       msg: `Failed to create book for ${candidate.filepath}`,
       err: error,
+      failedFile: {
+        path: candidate.filepath,
+        reason: "Could not create a book from this file",
+      },
     })
     return null
   }

@@ -395,19 +395,20 @@ async function runWorkers(
     `Scanning ${total} candidate(s) with concurrency ${concurrency}`,
   )
 
-  // group the candidates into a bucket by folder
-  // to ensure that candidates from the same folder are processed together
-  // by the same worker thread
-  // EVERYTHING NEEDS TO BE GROUPED BY FOLDER
+  // group the candidates into a bucket by target book when its uuid is known,
+  // otherwise by folder, to ensure that candidates for the same book are
+  // processed together by the same worker thread
+  // EVERYTHING FOR ONE BOOK NEEDS TO BE IN ONE BUCKET
   const queue: Candidate[][] = []
-  const folderBuckets = new Map<string, Candidate[]>()
+  const buckets = new Map<string, Candidate[]>()
   for (const candidate of candidates) {
-    const bucket = folderBuckets.get(candidate.folder)
+    const key = candidate.bookUuidHint ?? candidate.folder
+    const bucket = buckets.get(key)
     if (bucket) {
       bucket.push(candidate)
     } else {
       const fresh = [candidate]
-      folderBuckets.set(candidate.folder, fresh)
+      buckets.set(key, fresh)
       queue.push(fresh)
     }
   }
@@ -433,6 +434,21 @@ async function runWorkers(
         reportDelta(`${candidate.format} ${candidate.filepath}`, memBefore)
         return null
       }
+
+      if (
+        candidate.bookUuidHint &&
+        candidate.bookUuidHint !== ingested.book.uuid
+      ) {
+        ctx.report.warn({
+          step: "scan",
+          msg: `${candidate.filepath} is already in the library as part of "${ingested.book.title}"; not adding it to a new book`,
+          failedFile: {
+            path: candidate.filepath,
+            reason: `Already in your library as part of "${ingested.book.title}"`,
+          },
+        })
+      }
+
       const book =
         ingested.format === "audiobook"
           ? await scanAudiobook(ingested, pipelineCtx)
@@ -458,6 +474,10 @@ async function runWorkers(
         step: "scan",
         msg: `Unhandled error scanning ${candidate.filepath} (${candidate.format})`,
         err,
+        failedFile: {
+          path: candidate.filepath,
+          reason: "Something went wrong with this file",
+        },
       })
       return null
     }

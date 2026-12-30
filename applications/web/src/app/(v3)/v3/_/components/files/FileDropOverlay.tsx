@@ -57,7 +57,7 @@ export function FileDropOverlay() {
   const canUpdate = !!permissions?.bookUpdate
 
   const openBookUpload = useOpenBookUpload()
-  const importBookPaths = useImportBookPaths()
+  const { importBookPaths, epub2Dialog } = useImportBookPaths()
   const [replaceAsset] = useReplaceBookAssetMutation()
 
   const pathname = usePathname()
@@ -139,9 +139,7 @@ export function FileDropOverlay() {
 
   const onDropPaths = useEffectEvent((zone: DropZone, paths: string[]) => {
     if (zone === "new") {
-      importBookPaths(paths, collection).catch((error: unknown) => {
-        toast.error(apiErrorMessage(error) ?? t.plain("importFailed"))
-      })
+      void importBookPaths(paths, collection)
       return
     }
     if (!book) return
@@ -334,6 +332,8 @@ export function FileDropOverlay() {
           )}
         </div>
       )}
+
+      {epub2Dialog}
 
       {fileUpload && (
         <UploadFileDialog

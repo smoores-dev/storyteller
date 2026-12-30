@@ -70,6 +70,8 @@ type ImportFromServerDialogSingleProps = ImportFromServerDialogBaseProps & {
 
 type ImportFromServerDialogMultiProps = ImportFromServerDialogBaseProps & {
   multiple: true
+  selectedEntries: DirectoryFileEntry[]
+  onSelectedEntriesChange: (entries: DirectoryFileEntry[]) => void
   onSubmit: (
     paths: string[],
     importMode: ImportMode,
@@ -100,9 +102,6 @@ export function ImportFromServerDialog(props: ImportFromServerDialogProps) {
   } = props
 
   const [path, setPath] = useState(startPath ?? "")
-  const [selectedEntries, setSelectedEntries] = useState<DirectoryFileEntry[]>(
-    [],
-  )
 
   const [importMode, setImportMode] = useState<ImportMode>("reference")
   const [metadataMode, setMetadataMode] = useState<MetadataFieldMode>("merge")
@@ -126,23 +125,29 @@ export function ImportFromServerDialog(props: ImportFromServerDialogProps) {
   }
 
   const hasSelection = props.multiple
-    ? selectedEntries.length > 0
+    ? props.selectedEntries.length > 0
     : path.length > 0
 
   function handleSubmit() {
     if (props.multiple) {
-      const paths = selectedEntries.map((e) => e.path)
-      if (paths.length === 0) return
+      const paths = props.selectedEntries.map((e) => e.path)
+      if (paths.length === 0) {
+        return
+      }
+
       void props.onSubmit(paths, importMode, metadataMode)
     } else {
-      if (!path) return
+      if (!path) {
+        return
+      }
+
       void props.onSubmit(path, importMode, metadataMode)
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85svh] max-h-[85vh] translate-y-0 flex-col sm:top-10 sm:h-auto sm:max-w-2xl">
+      <DialogContent className="flex h-[85svh] max-h-[85vh] translate-y-0 flex-col overflow-y-auto sm:top-10 sm:h-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -153,9 +158,9 @@ export function ImportFromServerDialog(props: ImportFromServerDialogProps) {
             multiple
             startPath={startPath}
             fileFilter={fileFilter}
-            value={selectedEntries}
-            onChange={setSelectedEntries}
-            className="min-h-0 flex-1"
+            value={props.selectedEntries}
+            onChange={props.onSelectedEntriesChange}
+            className="min-h-68 flex-1 *:last:min-h-30"
           />
         ) : (
           <ServerFileBrowser
@@ -163,7 +168,7 @@ export function ImportFromServerDialog(props: ImportFromServerDialogProps) {
             fileFilter={fileFilter}
             onSelect={handlePathChange}
             selectLabel={selectLabel}
-            className="min-h-0 flex-1"
+            className="min-h-68 flex-1 *:last:min-h-30"
           />
         )}
 
@@ -229,7 +234,9 @@ export function ImportFromServerDialog(props: ImportFromServerDialogProps) {
 
         {warnings}
 
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {error && (
+          <p className="text-destructive text-xs break-words">{error}</p>
+        )}
 
         <DialogFooter>
           <Button

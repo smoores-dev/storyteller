@@ -20,7 +20,12 @@ export enum SkipReason {
 
 export type ReportEntry =
   | (BaseEntry & { kind: "info"; msg: string })
-  | (BaseEntry & { kind: "warn"; msg: string; err?: unknown })
+  | (BaseEntry & {
+      kind: "warn"
+      msg: string
+      err?: unknown
+      failedFile?: FailedFile
+    })
   | (BaseEntry & {
       kind: "skip"
       reason: string
@@ -70,6 +75,11 @@ export type ScanFailure = {
   bookTitle: string
   format: ScanFormat
   errMsg: string
+}
+
+export type FailedFile = {
+  path: string
+  reason: string
 }
 
 export type ScanBookEntry = {
@@ -205,6 +215,7 @@ export class ScanReport {
     book?: BookWithRelations
     format?: ScanFormat
     err?: unknown
+    failedFile?: FailedFile
   }) {
     this.baseLogger.warn({
       msg: formatBookMessage(input),
@@ -219,6 +230,7 @@ export class ScanReport {
       bookUuid: input.book?.uuid,
       format: input.format,
       err: input.err,
+      failedFile: input.failedFile,
     })
   }
 
@@ -357,6 +369,23 @@ export class ScanReport {
         errMsg: errorMessage(entry.err),
       })
     }
+    return out
+  }
+
+  failedFiles(): FailedFile[] {
+    const out: FailedFile[] = []
+    for (const entry of this.entries) {
+      if (entry.kind !== "warn" || !entry.failedFile) {
+        continue
+      }
+
+      const { path, reason } = entry.failedFile
+      const detail = entry.err
+        ? errorMessage(entry.err).trim().split("\n").at(-1)
+        : null
+      out.push({ path, reason: detail ? `${reason} (${detail})` : reason })
+    }
+
     return out
   }
 

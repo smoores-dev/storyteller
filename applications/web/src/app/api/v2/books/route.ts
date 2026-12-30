@@ -3,20 +3,25 @@ import { basename, dirname, extname, sep } from "node:path"
 
 import { NextResponse } from "next/server"
 
-import { Epub, MemoryAdapter } from "@storyteller/epub"
 import { isHiddenFile } from "@storyteller/fs"
 
 import { deleteAssets } from "@/assets/fs"
 import { filepathFolder } from "@/assets/library/paths"
+import { classifyEpubs } from "@/assets/library/scanner/folder"
+import { type FailedFile } from "@/assets/library/scanner/scanReport"
 import { type Candidate } from "@/assets/library/scanner/types"
 import { isAudioFile, isZipArchive } from "@/audio"
 import { withHasPermission } from "@/auth/auth"
-import { deleteBook, getBook, getBooks } from "@/database/books"
+import {
+  type BookWithRelations,
+  deleteBook,
+  getBook,
+  getBooks,
+} from "@/database/books"
 import {
   type Epub2ImportStrategy,
   type ImportMode,
 } from "@/database/settingsTypes"
-import { isEpubVersionError } from "@/epub"
 import { type UUID } from "@/uuid"
 
 import { parseGetBooksOptions } from "./parseBookQuery"
@@ -61,15 +66,7 @@ export const DELETE = withHasPermission("bookDelete")(async (request) => {
   return new Response(null, { status: 204 })
 })
 
-async function probeEpub2(filepath: string): Promise<boolean> {
-  try {
-    using _epub = await Epub.using(MemoryAdapter).from(filepath)
-    return false
-  } catch (error) {
-    if (isEpubVersionError(error)) return true
-    throw error
-  }
-}
+export type ImportedBook = BookWithRelations & { importFailures: FailedFile[] }
 
 /**
  * @summary Import a book from file paths on the server
@@ -82,6 +79,10 @@ async function probeEpub2(filepath: string): Promise<boolean> {
  *       When `epub2Strategy` is an explicit value ("replace", "skip",
  *       "backup-and-convert", "convert-alongside"), the import proceeds
  *       using that strategy.
+ *
+ *       One import makes one book, with at most one ebook, one aligned ebook
+ *       and one audiobook. Files that could not be imported are listed in
+ *       `importFailures`.
  */
 export const POST = withHasPermission("bookCreate")(async (request) => {
   const {
@@ -101,19 +102,29 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
     (path) => (isAudioFile(path) || isZipArchive(path)) && !isHiddenFile(path),
   )
 
+  const { regularEpubs, readaloudEpubs, epub2Paths } =
+    await classifyEpubs(epubs)
+
+  const duplicates = [regularEpubs, readaloudEpubs].find(
+    (paths) => paths.length > 1,
+  )
+  if (duplicates) {
+    return Response.json(
+      {
+        message: `You can import one book at a time, but you picked more than one ebook: ${duplicates.map((path) => basename(path)).join(", ")}`,
+      },
+      { status: 405 },
+    )
+  }
+
   // when strategy is "auto" and import mode could be affected by the user's
-  // choice, probe all epubs and ask if any are epub2.
-  if (epub2Strategy === "auto" && importMode !== "copy" && epubs.length > 0) {
-    const epub2Paths: string[] = []
-
-    for (const epubPath of epubs) {
-      const is2 = await probeEpub2(epubPath)
-      if (is2) epub2Paths.push(epubPath)
-    }
-
-    if (epub2Paths.length > 0) {
-      return Response.json({ epub2Detected: true, paths: epub2Paths })
-    }
+  // choice, ask what to do with any epub2.
+  if (
+    epub2Strategy === "auto" &&
+    importMode !== "copy" &&
+    epub2Paths.length > 0
+  ) {
+    return Response.json({ epub2Detected: true, paths: epub2Paths })
   }
 
   const newBookUuid = randomUUID()
@@ -121,11 +132,11 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
 
   const candidates: Candidate[] = []
 
-  for (const epubPath of epubs) {
+  for (const epubPath of [...regularEpubs, ...readaloudEpubs]) {
     candidates.push({
       folder: filepathFolder(epubPath),
       bookUuidHint: newBookUuid,
-      format: "ebook",
+      format: readaloudEpubs.includes(epubPath) ? "readaloud" : "ebook",
       filepath: epubPath,
       titleHint: basename(epubPath, extname(epubPath)),
       ...(collection && { collections: [collection] }),
@@ -168,7 +179,7 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
   }
 
   const { scan } = await import("@/assets/library/scanner/scan")
-  await scan({
+  const { report } = await scan({
     source: "api",
     request: { kind: "candidates", candidates },
     options: { force: true },
@@ -176,15 +187,21 @@ export const POST = withHasPermission("bookCreate")(async (request) => {
   })
 
   const reconciled = await getBook(newBookUuid)
+  const importFailures = report?.failedFiles() ?? []
 
   if (!reconciled) {
+    const [failure] = importFailures
     return Response.json(
-      { message: "Unable to create book from provided paths" },
+      {
+        message: failure
+          ? `${basename(failure.path)}: ${failure.reason}`
+          : "Unable to create book from provided paths",
+      },
       { status: 405 },
     )
   }
 
-  return Response.json(reconciled)
+  return Response.json({ ...reconciled, importFailures } satisfies ImportedBook)
 })
 
 function longestPrefix(paths: string[]) {

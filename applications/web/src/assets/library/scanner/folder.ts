@@ -42,6 +42,46 @@ type FolderClassification = {
   audiobookDir: string | null
 }
 
+export async function classifyEpubs(epubPaths: string[]): Promise<{
+  regularEpubs: string[]
+  readaloudEpubs: string[]
+  epub2Paths: string[]
+}> {
+  const regularEpubs: string[] = []
+  const readaloudEpubs: string[] = []
+  const epub2Paths: string[] = []
+
+  for (const epubPath of epubPaths) {
+    let aligned = false
+    try {
+      using epub = await Epub.using(MemoryAdapter).from(epubPath)
+      aligned = await isReadaloudEpub(epub)
+    } catch (error) {
+      if (isEpubVersionError(error)) {
+        epub2Paths.push(epubPath)
+        logger.warn({
+          msg: `Can't classify ${epubPath} as readaloud or regular ebook because it is an EPUB 2 file, treating as regular and continuing`,
+          epubPath,
+        })
+      } else {
+        logger.warn({
+          msg: `Failed to classify ${epubPath} as readaloud or regular ebook; treating as regular`,
+          epubPath,
+          err: error,
+        })
+      }
+    }
+
+    if (aligned) {
+      readaloudEpubs.push(epubPath)
+    } else {
+      regularEpubs.push(epubPath)
+    }
+  }
+
+  return { regularEpubs, readaloudEpubs, epub2Paths }
+}
+
 async function classifyFolder(
   folder: string,
   opts: { epub2BackupSuffix: string; ignorePaths: string[] },
@@ -91,30 +131,7 @@ async function classifyFolder(
     }
   }
 
-  const regularEpubs: string[] = []
-  const readaloudEpubs: string[] = []
-  for (const epubPath of epubPaths) {
-    let aligned = false
-    try {
-      using epub = await Epub.using(MemoryAdapter).from(epubPath)
-      aligned = await isReadaloudEpub(epub)
-    } catch (error) {
-      if (isEpubVersionError(error)) {
-        logger.warn({
-          msg: "Can't classify epub as readaloud or regular ebook because it is an EPUB 2 file, treating as regular and continuing",
-          epubPath,
-        })
-      } else {
-        logger.warn({
-          msg: "Failed to classify epub as readaloud or regular ebook during folder scan; treating as regular",
-          epubPath,
-          err: error,
-        })
-      }
-    }
-    if (aligned) readaloudEpubs.push(epubPath)
-    else regularEpubs.push(epubPath)
-  }
+  const { regularEpubs, readaloudEpubs } = await classifyEpubs(epubPaths)
 
   return {
     regularEpubs,
