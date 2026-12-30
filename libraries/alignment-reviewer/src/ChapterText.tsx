@@ -189,6 +189,7 @@ function prepare(
   xhtml: string,
   item: ViewSpineItem,
   spans: ReportSpan[],
+  imageLabel: (alt: string | undefined) => string,
 ): { html: string; marked: boolean; texts: Map<string, string> } {
   const parsed = new DOMParser().parseFromString(xhtml, "application/xhtml+xml")
 
@@ -197,6 +198,13 @@ function prepare(
     ? new DOMParser().parseFromString(xhtml, "text/html")
     : parsed
   const body = document.body
+  if (!body.textContent.trim()) {
+    for (const image of body.querySelectorAll("img, svg")) {
+      const label = document.createElement("p")
+      label.textContent = imageLabel(image.getAttribute("alt")?.trim())
+      image.replaceWith(label)
+    }
+  }
   for (const element of body.querySelectorAll(STRIP_SELECTOR)) {
     element.remove()
   }
@@ -358,8 +366,13 @@ export function ChapterText({
   const { fetchChapterAudio } = useReviewer()
 
   const prepared = useMemo(
-    () => (data === undefined ? null : prepare(data, item, spans)),
-    [data, item, spans],
+    () =>
+      data === undefined
+        ? null
+        : prepare(data, item, spans, (alt) =>
+            alt ? t("detail.imageAlt", { alt }) : t("detail.imageNoAlt"),
+          ),
+    [data, item, spans, t],
   )
 
   const sentences = useMemo(

@@ -2510,9 +2510,7 @@ declare const messages: {
       "sentencesSub": "{aligned, number} of {total, number}",
       "audio": "Audio placed",
       "audioSub": "{placed} of {total}",
-      "confidence": "Confidence",
-      "skipped": "skipped",
-      "toCheck": "to check"
+      "confidence": "Confidence"
     },
     "reel": {
       "title": "{count, plural, one {# track} other {# tracks}} · {duration}",
@@ -2582,6 +2580,8 @@ declare const messages: {
       "followAlong": "Scroll along with the narration",
       "loadingText": "Loading chapter text…",
       "textUnavailable": "The chapter text could not be loaded.",
+      "imageAlt": "Image with alt text: {alt}",
+      "imageNoAlt": "Image without alt text",
       "textHint": "Dimmed text was not matched to the narration. Struck text is not read in it.",
       "textUnmarkedHint": "The matched range could not be located in this text.",
       "interpolated": "{count, plural, one {# sentence} other {# sentences}} interpolated",
@@ -2643,7 +2643,6 @@ declare const messages: {
       "skippedPending": "Included, aligned on the next run",
       "excludedPending": "Excluded, skipped on the next run",
       "restoredPending": "Restored, aligned on the next run",
-      "listen": "Worth a listen",
       "signal": "{source}: {value}",
       "noText": "no text"
     },

@@ -2502,9 +2502,7 @@ declare const messages: {
       "sentencesSub": "{aligned, number} sur {total, number}",
       "audio": "Audio placé",
       "audioSub": "{placed} sur {total}",
-      "confidence": "Confiance",
-      "skipped": "ignoré(s)",
-      "toCheck": "à vérifier"
+      "confidence": "Confiance"
     },
     "reel": {
       "title": "{count, plural, one {# piste} other {# pistes}} · {duration}",
@@ -2574,6 +2572,8 @@ declare const messages: {
       "followAlong": "Faire défiler au rythme de la narration",
       "loadingText": "Chargement du texte du chapitre…",
       "textUnavailable": "Le texte du chapitre n’a pas pu être chargé.",
+      "imageAlt": "Image avec texte alternatif : {alt}",
+      "imageNoAlt": "Image sans texte alternatif",
       "textHint": "Le texte estompé n’a pas été associé à la narration. Le texte barré n’y est pas lu.",
       "textUnmarkedHint": "Le passage associé n’a pas pu être localisé dans ce texte.",
       "interpolated": "{count, plural, one {# phrase interpolée} other {# phrases interpolées}}",
@@ -2635,7 +2635,6 @@ declare const messages: {
       "skippedPending": "Inclus, sera aligné à la prochaine exécution",
       "excludedPending": "Exclu, sera ignoré à la prochaine exécution",
       "restoredPending": "Rétabli, sera aligné à la prochaine exécution",
-      "listen": "Mérite une écoute",
       "signal": "{source} : {value}",
       "noText": "sans texte"
     },

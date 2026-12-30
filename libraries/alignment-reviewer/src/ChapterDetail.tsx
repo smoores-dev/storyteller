@@ -6,7 +6,7 @@ import * as icon from "@storyteller/web-ui/icons"
 import { TooltipButton } from "@storyteller/web-ui/tooltip-button"
 
 import { ChapterText } from "./ChapterText.tsx"
-import { JudgmentBadge, ListenBadge, PendingBadge } from "./SpineList.tsx"
+import { JudgmentBadge, PendingBadge } from "./SpineList.tsx"
 import { PlayButton } from "./audio/PlayButton.tsx"
 import { formatClock } from "./audio/clip.ts"
 import { cn } from "./cn.ts"
@@ -20,7 +20,6 @@ import {
   confidenceTone,
   hrefStem,
   matchedPercent,
-  needsListen,
   percentTone,
   rangeExcluded,
   ruleSignal,
@@ -100,7 +99,6 @@ export function ChapterDetail({
               {hrefStem(item.href)}
             </span>
             <JudgmentBadge judgment={item.judgment} />
-            <ListenBadge item={item} />
             <PendingBadge item={item} />
           </div>
         </div>
@@ -219,8 +217,6 @@ function RuleLine({ item }: { item: ViewSpineItem }) {
             : null
   } else if (item.judgment === "excluded") {
     message = t("rule.excludedPending")
-  } else if (needsListen(item)) {
-    message = t("rule.listen")
   }
 
   if (!message) return null
@@ -518,7 +514,7 @@ function ChapterBody({
         </div>
       )}
 
-      {item.status !== "excluded" && (
+      {(item.readHref || item.status !== "excluded") && (
         <ChapterText
           item={item}
           spans={spans}

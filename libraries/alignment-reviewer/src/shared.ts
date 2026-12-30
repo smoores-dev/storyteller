@@ -148,14 +148,6 @@ export function skippedByRule(item: ViewSpineItem): boolean {
   )
 }
 
-export function needsListen(item: ViewSpineItem): boolean {
-  return (
-    item.judgment === null &&
-    item.status !== "excluded" &&
-    item.classification?.verdict === "review"
-  )
-}
-
 export function rangeExcluded(
   track: ViewTrack,
   start: number,

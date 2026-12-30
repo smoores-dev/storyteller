@@ -24,7 +24,6 @@ import {
   itemTone,
   judgmentTone,
   matchedPercent,
-  needsListen,
   ruleSignal,
   skippedByRule,
   trackClip,
@@ -72,28 +71,6 @@ export function StatusBadge({ item }: { item: ViewSpineItem }) {
       )}
     >
       {t(`reason.${item.status}`)}
-    </Badge>
-  )
-}
-
-export function ListenBadge({ item }: { item: ViewSpineItem }) {
-  const t = useTranslation("AlignmentReport")
-  if (!needsListen(item)) return null
-  const signal = ruleSignal(item)
-  return (
-    <Badge
-      title={
-        signal
-          ? t("rule.signal", {
-              source: t(`source.${signal.source}`),
-              value: signal.value,
-            })
-          : undefined
-      }
-      className={cn("h-4 gap-0.5 px-1.5 text-[10px]", TONE_BADGE.moderate)}
-    >
-      <icon.Headphones className="size-2.5" />
-      {t("rule.listen")}
     </Badge>
   )
 }
@@ -397,7 +374,6 @@ export function SpineList({
                       {item.label}
                     </span>
                     <JudgmentBadge judgment={item.judgment} />
-                    <ListenBadge item={item} />
                     <PendingBadge item={item} />
                   </span>
 

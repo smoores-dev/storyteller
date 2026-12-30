@@ -47,16 +47,6 @@ function Stat({
   )
 }
 
-function Count({ value, label }: { value: number; label: string }) {
-  if (value === 0) return null
-  return (
-    <span className="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="text-sm font-medium tabular-nums">{value}</span>
-      <span className="text-muted-foreground text-xs">{label}</span>
-    </span>
-  )
-}
-
 export function Masthead({
   view,
   narrow,
@@ -138,11 +128,6 @@ export function Masthead({
               {t("stats.confidence")}
             </span>
           </span>
-          <Count
-            value={summary.excluded + summary.excludedByRule}
-            label={t("stats.skipped")}
-          />
-          <Count value={summary.review} label={t("stats.toCheck")} />
         </div>
         {summary.pending > 0 && (
           <span className="text-primary text-[11px]">
