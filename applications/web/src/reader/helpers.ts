@@ -15,6 +15,7 @@ import { MediaType } from "@storyteller/media-types"
 import { getPublication } from "@/store/readerRegistry"
 import { type LayoutMode } from "@/store/slices/preferencesSlice"
 
+import { collectAllFragments } from "./BookService"
 import { withActiveFrame } from "./frameUtils"
 
 export function isVerticalPublication(publication = getPublication()) {
@@ -376,20 +377,16 @@ export function isSafari(wnd: Window): boolean {
 export function findFirstVisibleLocator(guide: GuidedNavigationDocument) {
   return withActiveFrame((activeFrame) => {
     let firstVisibleFragmentId = null
-    const guideFragments = guide.guided?.[0]?.children
-      ?.map((child) => child.fragmentId)
-      .filter((fragment) => fragment != null)
-
-    if (!guideFragments) return null
-
     const window = activeFrame.iframe.contentWindow
 
-    for (const fragmentId of guideFragments) {
-      const element = window.document.getElementById(fragmentId)
-      if (!element) continue
+    for (const { fragment } of collectAllFragments(guide)) {
+      const element = window.document.getElementById(fragment)
+      if (!element) {
+        continue
+      }
 
       if (isElementFullyVisible(window as ReadiumWindow, element)) {
-        firstVisibleFragmentId = fragmentId
+        firstVisibleFragmentId = fragment
         break
       }
     }

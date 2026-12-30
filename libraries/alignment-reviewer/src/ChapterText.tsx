@@ -1,13 +1,11 @@
 "use client"
 
-import { GuidedNavigationDocument } from "@readium/shared"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import {
   type SentenceAudit,
   auditChapterAudio,
 } from "@storyteller/alignment-reports/chapter-audio"
-import { trackNameFromHref } from "@storyteller/alignment-reports/view"
 import { useTranslation } from "@storyteller/intl"
 import * as icon from "@storyteller/web-ui/icons"
 import { sanitizeHtml } from "@storyteller/web-ui/sanitize-html"
@@ -27,6 +25,7 @@ import {
   type ReportSpan,
   type ViewSpineItem,
 } from "./schema/alignmentReport.ts"
+import { type Sentence, readingFragment, sentencesOf } from "./sentences.ts"
 import { useStoredState } from "./useStoredState.ts"
 
 const STRIP_SELECTOR = "script, style, link, img, svg, video, audio, iframe"
@@ -49,54 +48,6 @@ const MARKS: Record<Mode, { selector: string; attribute: string }> = {
   problems: { selector: PROBLEM_SELECTOR, attribute: STATE },
   pace: { selector: `[${PACE}]`, attribute: PACE },
   drift: { selector: `[${DRIFT}]`, attribute: DRIFT },
-}
-
-type Sentence = {
-  fragmentId: string
-  track: string
-  start: number
-  end: number
-  text: string
-}
-
-function sentencesOf(guidedNavigation: unknown): Sentence[] {
-  const document = GuidedNavigationDocument.deserialize(guidedNavigation)
-  const sentences: Sentence[] = []
-  for (const guided of document?.guided ?? []) {
-    for (const child of guided.children ?? []) {
-      const clip = child.clip
-      const fragmentId = child.fragmentId
-      if (!clip || !fragmentId) continue
-      const track = trackNameFromHref(clip.audioResource)
-      if (!track || clip.start === undefined || clip.end === undefined) continue
-      sentences.push({
-        fragmentId,
-        track,
-        start: clip.start,
-        end: clip.end,
-        text: child.plainText ?? "",
-      })
-    }
-  }
-  return sentences.toSorted(
-    (a, b) => a.track.localeCompare(b.track) || a.start - b.start,
-  )
-}
-
-function readingFragment(
-  sentences: Sentence[],
-  track: string,
-  time: number,
-): string | null {
-  let current: Sentence | null = null
-  for (const sentence of sentences) {
-    if (sentence.track !== track) continue
-    if (sentence.start > time) {
-      return current !== null ? current.fragmentId : null
-    }
-    current = sentence
-  }
-  return current !== null && time < current.end ? current.fragmentId : null
 }
 
 type Bounds = { first: number; last: number }

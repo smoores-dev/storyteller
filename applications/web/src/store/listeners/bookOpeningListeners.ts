@@ -13,6 +13,7 @@ import {
   type TocItem,
   getApiUrlFromResourceHref,
   getClip,
+  getGuideClips,
   getLocatorWithClosestPositionAsync,
   getTocItemsWithLocator,
   translateLocator,
@@ -50,7 +51,7 @@ import type { UUID } from "@/uuid"
 import { findNearestGuide, resolveHrefLocator } from "./helpers"
 import { startAppListening } from "./listenerMiddleware"
 
-async function registerMaps(
+export async function registerMaps(
   publication: Publication,
 ): Promise<{ textToAudioMap: TextAudioMap; audioToTextMap: AudioTextMap }> {
   const findAllGuides = await Promise.all(
@@ -72,16 +73,10 @@ async function registerMaps(
           }
         if (!guide.guided || guide.guided.length === 0) return null
 
-        const clips = guide.guided
-          .flatMap((guide) =>
-            guide.children?.map((child) => {
-              return {
-                ...child.clip,
-                type: item.type ?? MediaType.OCTET_STREAM.mime,
-              }
-            }),
-          )
-          .filter((clip) => clip !== undefined)
+        const clips = getGuideClips(guide).map((clip) => ({
+          ...clip,
+          type: item.type ?? MediaType.OCTET_STREAM.mime,
+        }))
 
         return {
           link,
@@ -121,8 +116,7 @@ async function registerMaps(
         if (!clip.audioResource) return
 
         let clipMap = textMap.clips.get(clip.audioResource)
-        const clipEnd = clip.end ?? 0
-        const clipStart = clip.start ?? 0
+        const { start: clipStart, end: clipEnd } = clip
         const clipDuration = clipEnd > clipStart ? clipEnd - clipStart : 0
         totalDuration += clipDuration
         if (!clipMap) {
@@ -174,9 +168,6 @@ async function registerMaps(
     for (const clip of guideData.clips) {
       if (!clip.audioResource) continue
 
-      const clipStart = clip.start ?? 0
-      const clipEnd = clip.end ?? 0
-
       const existingSegments = audioSegments.get(clip.audioResource)
       if (!existingSegments) {
         audioSegments.set(clip.audioResource, [])
@@ -185,8 +176,8 @@ async function registerMaps(
       const segments = audioSegments.get(clip.audioResource)
       if (segments) {
         segments.push({
-          startTime: clipStart,
-          endTime: clipEnd,
+          startTime: clip.start,
+          endTime: clip.end,
           textHref,
         })
       }
@@ -197,19 +188,18 @@ async function registerMaps(
     // sort segments by start time
     segments.sort((a, b) => a.startTime - b.startTime)
 
-    const duration = segments.reduce(
-      (sum, seg) => sum + (seg.endTime - seg.startTime),
+    const start = segments[0]?.startTime ?? 0
+    const end = segments.reduce(
+      (latest, segment) => Math.max(latest, segment.endTime),
       0,
     )
-    const start = Math.min(...segments.map((s) => s.startTime))
-    const end = Math.max(...segments.map((s) => s.endTime))
 
     const type =
       textToAudioMap.get(segments[0]?.textHref ?? "")?.clips.get(audioHref)
         ?.type ?? MediaType.OCTET_STREAM.mime
 
     audioToTextMap.set(audioHref, {
-      duration,
+      duration: end - start,
       start,
       end,
       segments,
@@ -639,9 +629,7 @@ startAppListening({
           const clip =
             nearest?.link.href === link.href
               ? getClip(guide, correctLocator)
-              : (guide.guided
-                  ?.flatMap((item) => item.children ?? [])
-                  .find((child) => child.clip?.audioResource)?.clip ?? null)
+              : getGuideClips(guide)[0]
 
           if (!clip) {
             console.error("No clip found, starting at beginning")
@@ -674,7 +662,7 @@ startAppListening({
           await initializeAudioPlayer({
             tracks,
             startTrackIndex: clipIndex,
-            startPosition: clip.start ?? 0,
+            startPosition: clip.start,
             playbackSpeed,
             volume,
           })

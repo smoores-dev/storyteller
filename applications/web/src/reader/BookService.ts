@@ -15,6 +15,7 @@ import {
   LocatorLocations,
   type Publication,
 } from "@readium/shared"
+import memoize from "memoize"
 
 import { MediaType } from "@storyteller/media-types"
 
@@ -34,12 +35,13 @@ export type TextFragment = {
   locator?: Locator | null
 }
 
-export type AudioClip = {
+export type GuideClip = {
+  href: string
+  fragment: string
+  sentence: string
   audioResource: string
-  fragmentId: string | undefined
   start: number
   end: number
-  duration: number
 }
 
 export type TocItem = {
@@ -156,6 +158,82 @@ export async function getGuideForAudioResource(
   return guide ?? null
 }
 
+const trackNames = new Intl.Collator(undefined, { numeric: true })
+
+function trackName({ audioResource }: GuideClip) {
+  return decodeURIComponent(audioResource).replace(/\.[^./]+$/, "")
+}
+
+function compareAudioPosition([a]: GuideClip[], [b]: GuideClip[]) {
+  if (!a || !b) {
+    return 0
+  }
+
+  if (a.audioResource === b.audioResource) {
+    return a.start - b.start
+  }
+
+  return trackNames.compare(trackName(a), trackName(b))
+}
+
+function collectClips(
+  nodes: GuidedNavigationObject[],
+  sentence: string | null = null,
+): GuideClip[] {
+  const groups = nodes
+    .map((node) => {
+      if (node.children) {
+        const isChapter = node.role?.has("section") || node.role?.has("chapter")
+        return collectClips(
+          node.children,
+          isChapter ? null : (node.fragmentId ?? sentence),
+        )
+      }
+
+      const { clip, textFile, fragmentId } = node
+      if (!clip || !textFile || !fragmentId) {
+        return []
+      }
+
+      return [
+        {
+          href: textFile,
+          fragment: fragmentId,
+          sentence: sentence ?? fragmentId,
+          audioResource: clip.audioResource,
+          start: clip.start ?? 0,
+          end: clip.end ?? 0,
+        },
+      ]
+    })
+    .filter((clips) => clips.length > 0)
+
+  const nestedCount = nodes.filter((node) => node.children).length
+  const readiumListedFlatClipsFirst =
+    nestedCount > 0 && nestedCount < nodes.length
+
+  return readiumListedFlatClipsFirst
+    ? groups.toSorted(compareAudioPosition).flat()
+    : groups.flat()
+}
+
+export const getGuideClips = memoize(
+  (guide: GuidedNavigationDocument) => collectClips(guide.guided ?? []),
+  { cache: new WeakMap() },
+)
+
+export function findClip(
+  guide: GuidedNavigationDocument,
+  href: string,
+  fragment: string | undefined,
+) {
+  return getGuideClips(guide).find(
+    (clip) =>
+      clip.href === href &&
+      (clip.fragment === fragment || clip.sentence === fragment),
+  )
+}
+
 /**
  * Get audio clip information for a text locator
  * Similar to iOS getClip method
@@ -163,46 +241,12 @@ export async function getGuideForAudioResource(
 export function getClip(
   guide: GuidedNavigationDocument,
   locator: Locator,
-): AudioClip | null {
-  const fragments =
-    locator.locations.fragments.length > 0
-      ? locator.locations.fragments[0]
-      : getFragments(guide, locator)[0]?.fragment
-  const fragment = fragments
-
-  if (!fragment) {
-    return null
-  }
-
-  const textRef = `${locator.href}#${fragment}`
-  let node = findNodeFromTextRef(textRef, guide.guided ?? [])
-
-  if (!node?.clip) {
-    // try again with the getFragments method
-    const fragmentsAgain = getFragments(guide, locator)[0]?.fragment
-
-    if (!fragmentsAgain) {
-      // the big guns
-
-      // assuming guide is correct
-
-      return null
-    }
-
-    const textRefAgain = `${locator.href}#${fragmentsAgain}`
-    node = findNodeFromTextRef(textRefAgain, guide.guided ?? [])
-    if (!node?.clip) {
-      return null
-    }
-  }
-
-  return {
-    audioResource: node.clip.audioResource,
-    fragmentId: node.fragmentId,
-    start: node.clip.start ?? 0,
-    end: node.clip.end ?? 0,
-    duration: node.clip.end ?? 0 - (node.clip.start ?? 0),
-  }
+): GuideClip | null {
+  return (
+    findClip(guide, locator.href, locator.locations.fragments[0]) ??
+    getGuideClips(guide).find((clip) => clip.href === locator.href) ??
+    null
+  )
 }
 
 /**
@@ -213,7 +257,7 @@ export function getFragments(
   guide: GuidedNavigationDocument,
   locator: Locator,
 ): TextFragment[] {
-  const allFragments = collectAllFragments(guide.guided ?? [])
+  const allFragments = collectAllFragments(guide)
   return allFragments.filter((fragment) => fragment.href === locator.href)
 }
 
@@ -230,7 +274,7 @@ export async function getFragmentBefore(
     return null
   }
 
-  const allFragments = collectAllFragments(guide.guided ?? [])
+  const allFragments = collectAllFragments(guide)
   const currentIndex = allFragments.findIndex(
     (fragment) =>
       fragment.href === locator.href && fragment.fragment === currentFragment,
@@ -269,7 +313,7 @@ export async function getFragmentAfter(
     return null
   }
 
-  const allFragments = collectAllFragments(guide.guided ?? [])
+  const allFragments = collectAllFragments(guide)
   const currentIndex = allFragments.findIndex(
     (fragment) =>
       fragment.href === locator.href && fragment.fragment === currentFragment,
@@ -305,9 +349,9 @@ export async function getFragmentForClip(
   position: number,
 ): Promise<TextFragment | null> {
   const relativeClipUrl = clipUrl.replace(/.*\/read\/(.*)$/, "$1")
-  const node = findNodeFromClip(relativeClipUrl, position, guide.guided ?? [])
+  const clip = findClipAt(guide, relativeClipUrl, position)
 
-  if (!node?.textref) {
+  if (!clip) {
     console.warn("No guide node references this audio clip", {
       clipUrl,
       position,
@@ -315,12 +359,7 @@ export async function getFragmentForClip(
     return null
   }
 
-  const [href, fragment] = node.textref.split("#")
-  if (!href || !fragment) {
-    console.warn("NO HREF OR FRAGMENT", node)
-    return null
-  }
-
+  const { href, fragment } = clip
   const locator = await getLocatorForFragment(href, fragment)
 
   return {
@@ -469,65 +508,30 @@ export async function getLocatorForFragment(
   }
 }
 
-/**
- * Find node from text reference
- */
-function findNodeFromTextRef(
-  textRef: string,
-  nodes: GuidedNavigationObject[],
-): GuidedNavigationObject | null {
-  for (const node of nodes) {
-    if (node.role?.has("section") || node.role?.has("chapter")) {
-      const found = findNodeFromTextRef(textRef, node.children ?? [])
-      if (found !== null) {
-        return found
-      }
-    }
-
-    if (node.textref === textRef) {
-      return node
-    }
-  }
-  return null
-}
-
-/**
- * Find node from audio clip URL and position
- */
-function findNodeFromClip(
-  clipUrl: string,
+function findClipAt(
+  guide: GuidedNavigationDocument,
+  audioResource: string,
   position: number,
-  nodes: GuidedNavigationObject[],
-): GuidedNavigationObject | null {
-  let preceding = null as GuidedNavigationObject | null
-  let precedingStart = -Infinity
-  let first = null as GuidedNavigationObject | null
-  let firstStart = Infinity
+): GuideClip | null {
+  let preceding: GuideClip | null = null
+  let first: GuideClip | null = null
 
-  const visit = (items: GuidedNavigationObject[]) => {
-    for (const node of items) {
-      if (node.role?.has("section") || node.role?.has("chapter")) {
-        visit(node.children ?? [])
-      }
+  for (const clip of getGuideClips(guide)) {
+    if (clip.audioResource !== audioResource) {
+      continue
+    }
 
-      const clip = node.clip
-      if (!clip || clip.audioResource !== clipUrl || clip.start === undefined) {
-        continue
-      }
+    if (!first || clip.start < first.start) {
+      first = clip
+    }
 
-      if (clip.start < firstStart) {
-        first = node
-        firstStart = clip.start
-      }
-
-      if (clip.start <= position && clip.start >= precedingStart) {
-        preceding = node
-        precedingStart = clip.start
-      }
+    if (
+      clip.start <= position &&
+      (!preceding || clip.start >= preceding.start)
+    ) {
+      preceding = clip
     }
   }
-
-  visit(nodes)
 
   return preceding ?? first
 }
@@ -536,22 +540,15 @@ function findNodeFromClip(
  * Collect all text fragments from guided navigation
  */
 export function collectAllFragments(
-  nodes: GuidedNavigationObject[],
+  guide: GuidedNavigationDocument,
 ): TextFragment[] {
-  const fragments: TextFragment[] = []
+  const fragments = new Map<string, TextFragment>()
 
-  for (const node of nodes) {
-    if (node.role?.has("section") || node.role?.has("chapter")) {
-      fragments.push(...collectAllFragments(node.children ?? []))
-    } else if (node.textref) {
-      const [href, fragment] = node.textref.split("#")
-      if (href && fragment) {
-        fragments.push({ href, fragment })
-      }
-    }
+  for (const { href, sentence } of getGuideClips(guide)) {
+    fragments.set(`${href}#${sentence}`, { href, fragment: sentence })
   }
 
-  return fragments
+  return Array.from(fragments.values())
 }
 
 /**
@@ -561,7 +558,7 @@ export function getFragmentNavigation(
   currentLocator: Locator | null,
   guide: GuidedNavigationDocument,
 ) {
-  const fragments = collectAllFragments(guide.guided ?? [])
+  const fragments = collectAllFragments(guide)
 
   if (!currentLocator || fragments.length === 0) {
     return { previousFragment: null, nextFragment: null, currentIndex: -1 }
@@ -572,8 +569,11 @@ export function getFragmentNavigation(
     return { previousFragment: null, nextFragment: null, currentIndex: -1 }
   }
 
+  const currentSentence =
+    findClip(guide, currentLocator.href, currentFragment)?.sentence ??
+    currentFragment
   const currentIndex = fragments.findIndex(
-    (fragment) => fragment.fragment === currentFragment,
+    (fragment) => fragment.fragment === currentSentence,
   )
 
   if (currentIndex === -1) {

@@ -1,7 +1,7 @@
 import { isAnyOf } from "@reduxjs/toolkit"
 
 import {
-  type AudioClip,
+  type GuideClip,
   getAudiobookLocator,
   getFragmentForClip,
 } from "@/reader/BookService"
@@ -51,7 +51,7 @@ startAppListening({
 
     if (bookUuid !== book?.uuid) return
 
-    let clip: AudioClip | null = null
+    let clip: GuideClip | null = null
 
     clip = (await getClipForLocatorMultipleAudioForOneHtml(locator)) ?? null
 

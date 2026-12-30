@@ -18,6 +18,7 @@ import {
 import { decodeEmissions } from "@storyteller/ghost-story/emission-encoding"
 
 const AUDIO_ONLY_TYPE = "storyteller:audio-only"
+const SENTENCE_TYPE = "text-range-small"
 
 type Par = Omit<ChapterAudioClip, "heard">
 
@@ -47,9 +48,27 @@ function parsOf(nodes: DomNode[]): Par[] {
     if (!isElement(node)) continue
     const children = Array.from(node.childNodes)
     if (node.nodeName !== "par") {
-      pars.push(...parsOf(children))
+      const inner = parsOf(children)
+      const types = node.getAttribute("epub:type")?.split(/\s+/)
+      const sentence = node.getAttribute("epub:textref")?.split("#")[1]
+      if (!sentence || !types?.includes(SENTENCE_TYPE)) {
+        pars.push(...inner)
+        continue
+      }
+
+      for (const [audio, words] of Map.groupBy(inner, (word) => word.audio)) {
+        pars.push({
+          fragment: sentence,
+          audio,
+          start: Math.min(...words.map((word) => word.start)),
+          end: Math.max(...words.map((word) => word.end)),
+          audioOnly: false,
+        })
+      }
+
       continue
     }
+
     const text = findXmlChildByName("text", node)
     const audio = findXmlChildByName("audio", node)
     const fragment = text?.getAttribute("src")?.split("#")[1]
