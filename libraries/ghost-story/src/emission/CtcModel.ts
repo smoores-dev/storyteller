@@ -68,6 +68,7 @@ export interface CtcRun {
   dtype: CtcDataType
   batchSize: number
   chunkSeconds: number
+  contextSeconds: number
   startOffsetSeconds: number
   endOffsetSeconds: number
 }
@@ -84,6 +85,7 @@ export function resolveCtcRun(options: CtcRunOptions): CtcRun {
     dtype,
   )
   const modelPackage = CTC_MODEL_PACKAGES[variant]
+  const contextSeconds = modelPackage.contextSeconds ?? info.contextSeconds
   return {
     family,
     architecture: info.architecture,
@@ -93,7 +95,8 @@ export function resolveCtcRun(options: CtcRunOptions): CtcRun {
     device,
     dtype,
     batchSize: resolveCtcBatchSize(device, options.batchSize),
-    chunkSeconds: info.chunkSeconds,
+    chunkSeconds: info.windowSeconds - 2 * contextSeconds,
+    contextSeconds,
     startOffsetSeconds:
       modelPackage.startOffsetSeconds ?? info.startOffsetSeconds,
     endOffsetSeconds: modelPackage.endOffsetSeconds ?? info.endOffsetSeconds,

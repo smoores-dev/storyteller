@@ -92,7 +92,8 @@ export interface CtcModelFamilyInfo {
   architecture: CtcArchitecture
   tokenizer: CtcTokenizer
   /** How much audio goes through the model per call. */
-  chunkSeconds: number
+  windowSeconds: number
+  contextSeconds: number
   /**
    * Seconds from a word's first character spike back to where the word
    * starts in the audio, and from its last character spike to where it ends.
@@ -109,42 +110,48 @@ export interface CtcModelFamilyInfo {
 /**
  * QuartzNet on MLX pads every depthwise convolution up to the next power of
  * two before its FFT, so throughput is a staircase in the chunk length: 20 to
- * 39 seconds all cost the same, and 38 seconds carries the most audio for it.
+ * 39 seconds all cost the same. It also misplaces letters near the edges of a
+ * window, so only the middle is kept and contextSeconds on both sides is not.
  */
 export const CTC_MODEL_FAMILY_INFO: Record<CtcModelFamily, CtcModelFamilyInfo> =
   {
     mms: {
       architecture: "wav2vec2",
       tokenizer: "characters",
-      chunkSeconds: 25,
+      windowSeconds: 25,
+      contextSeconds: 0,
       startOffsetSeconds: -0.04,
       endOffsetSeconds: 0.04,
     },
     quartznet15x5: {
       architecture: "quartznet",
       tokenizer: "characters",
-      chunkSeconds: 38,
+      windowSeconds: 39,
+      contextSeconds: 2,
       startOffsetSeconds: -0.28,
       endOffsetSeconds: -0.12,
     },
     citrinet256: {
       architecture: "citrinet",
       tokenizer: "sentencepiece",
-      chunkSeconds: 25,
+      windowSeconds: 25,
+      contextSeconds: 0,
       startOffsetSeconds: 0.03,
       endOffsetSeconds: 0.2,
     },
     citrinet512: {
       architecture: "citrinet",
       tokenizer: "sentencepiece",
-      chunkSeconds: 25,
+      windowSeconds: 25,
+      contextSeconds: 0,
       startOffsetSeconds: 0.03,
       endOffsetSeconds: 0.2,
     },
     citrinet1024: {
       architecture: "citrinet",
       tokenizer: "sentencepiece",
-      chunkSeconds: 25,
+      windowSeconds: 25,
+      contextSeconds: 0,
       startOffsetSeconds: 0.03,
       endOffsetSeconds: 0.2,
     },
@@ -314,6 +321,7 @@ export type CtcModelPackage = {
   /** file that has to exist for the package to count as installed */
   entryFile: string
   /** Spike to boundary offsets when this checkpoint differs from its family */
+  contextSeconds?: number
   startOffsetSeconds?: number
   endOffsetSeconds?: number
 }
@@ -475,6 +483,7 @@ export const CTC_MODEL_PACKAGES: Record<CtcModelVariant, CtcModelPackage> = {
     modelVersionId: 3023115,
     subdir: "quartznet15x5-zh",
     entryFile: "model.safetensors",
+    contextSeconds: 9,
     startOffsetSeconds: 0.34,
     endOffsetSeconds: 0.52,
   },
@@ -485,6 +494,7 @@ export const CTC_MODEL_PACKAGES: Record<CtcModelVariant, CtcModelPackage> = {
     modelVersionId: 3023444,
     subdir: "quartznet15x5-ja",
     entryFile: "model.safetensors",
+    contextSeconds: 5,
     startOffsetSeconds: -1.04,
     endOffsetSeconds: -0.88,
   },

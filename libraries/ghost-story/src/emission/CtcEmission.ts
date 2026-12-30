@@ -107,24 +107,93 @@ export async function emit(
   }
 }
 
+export interface Chunk {
+  samples: Float32Array
+  length: number
+}
+
+export function cutChunks(
+  samples: Float32Array,
+  model: LoadedCtcModel,
+  lead = 0,
+  length = samples.length,
+): Chunk[] {
+  const size = Math.round(model.run.chunkSeconds * SAMPLE_RATE)
+  const context = Math.round(model.run.contextSeconds * SAMPLE_RATE)
+  const audio = mirrorStart(samples, context - lead)
+  const end = Math.min(audio.length, context + length)
+
+  const chunks: Chunk[] = []
+  for (let start = context; end - start >= model.minSamples; start += size) {
+    chunks.push({
+      samples: audio.subarray(start - context, start + size + context),
+      length: Math.min(size, end - start),
+    })
+  }
+
+  return chunks
+}
+
+function mirrorStart(samples: Float32Array, missing: number): Float32Array {
+  if (missing === 0) {
+    return samples
+  }
+
+  const mirrored = new Float32Array(missing + samples.length)
+  const start = samples.slice(0, missing).reverse()
+  mirrored.set(start, missing - start.length)
+  mirrored.set(samples, missing)
+  return mirrored
+}
+
 export async function emitChunks(
   model: LoadedCtcModel,
-  chunks: Float32Array[],
+  chunks: Chunk[],
   signal: AbortSignal | null,
 ): Promise<Emissions[]> {
   const emissions: Emissions[] = []
-  for (let start = 0; start < chunks.length;) {
-    const batch = chunks.slice(start, start + model.run.batchSize)
-    const length = batch[0]?.length
-    const shorter = batch.findIndex((chunk) => chunk.length !== length)
-    if (shorter > 0) {
-      batch.length = shorter
-    }
-    emissions.push(...(await model.compute(batch)))
+  while (emissions.length < chunks.length) {
+    emissions.push(...(await emitBatch(model, chunks.slice(emissions.length))))
     signal?.throwIfAborted()
-    start += batch.length
   }
+
   return emissions
+}
+
+async function emitBatch(
+  model: LoadedCtcModel,
+  chunks: Chunk[],
+): Promise<Emissions[]> {
+  const batch = chunks.slice(0, model.run.batchSize)
+  const other = batch.findIndex(
+    (chunk) => chunk.samples.length !== batch[0]?.samples.length,
+  )
+  if (other > 0) {
+    batch.length = other
+  }
+
+  const results = await model.compute(batch.map((chunk) => chunk.samples))
+  return results.map((emissions, i) =>
+    withoutContext(emissions, batch[i] as Chunk, model),
+  )
+}
+
+function withoutContext(
+  { values, frames, classes }: Emissions,
+  { length }: Chunk,
+  { run, samplesPerFrame }: LoadedCtcModel,
+): Emissions {
+  if (run.contextSeconds === 0) {
+    return { values, frames, classes }
+  }
+
+  const first = (run.contextSeconds * SAMPLE_RATE) / samplesPerFrame
+  const last = Math.min(frames, first + Math.ceil(length / samplesPerFrame))
+  return {
+    values: values.subarray(first * classes, last * classes),
+    frames: last - first,
+    classes,
+  }
 }
 
 async function computeEmissions(
@@ -133,19 +202,7 @@ async function computeEmissions(
   options: CtcOptions,
   signal: AbortSignal | null | undefined,
 ): Promise<CtcResult> {
-  const chunkSamples = SAMPLE_RATE * model.run.chunkSeconds
-
-  const chunks: Float32Array[] = []
-  for (let i = 0; i < audio.length; i += chunkSamples) {
-    const chunk = audio.subarray(i, i + chunkSamples)
-
-    // Skip audio with too few samples to fill one frame, which causes
-    // a crash
-    if (chunk.length < model.minSamples) {
-      continue
-    }
-    chunks.push(chunk)
-  }
+  const chunks = cutChunks(audio, model)
 
   let values: Float32Array | null = null
   let classes = 0
@@ -155,18 +212,13 @@ async function computeEmissions(
   let secondsPerChunk: null | number = null
 
   for (let start = 0; start < chunks.length;) {
-    const batch = chunks.slice(start, start + model.run.batchSize)
-    const length = batch[0]?.length
-    const sameLength = batch.findIndex((chunk) => chunk.length !== length)
-    if (sameLength > 0) batch.length = sameLength
-
-    const results = await model.compute(batch)
+    const results = await emitBatch(model, chunks.slice(start))
 
     if (signal?.aborted) {
       throw signal.reason
     }
 
-    for (const [index, logits] of results.entries()) {
+    for (const logits of results) {
       if (values === null) {
         classes = logits.classes
         values = new Float32Array(chunks.length * logits.frames * classes)
@@ -177,10 +229,10 @@ async function computeEmissions(
       totalFrames += logits.frames
 
       framesPerChunk ??= logits.frames
-      secondsPerChunk ??= (batch[index] as Float32Array).length / SAMPLE_RATE
+      secondsPerChunk ??= (chunks[start] as Chunk).length / SAMPLE_RATE
     }
 
-    start += batch.length
+    start += results.length
 
     options.onCheckpoint?.({
       values: values?.subarray(0, written) ?? new Float32Array(0),

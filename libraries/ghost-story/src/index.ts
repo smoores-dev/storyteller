@@ -49,6 +49,8 @@ export {
 export {
   type CtcOptions,
   type CtcResult,
+  type Chunk,
+  cutChunks,
   emitChunks,
   readAudioAsFloat32,
 } from "./emission/CtcEmission.ts"

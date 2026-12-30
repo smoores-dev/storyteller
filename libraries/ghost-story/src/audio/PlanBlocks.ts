@@ -6,6 +6,7 @@ const SEEK_POST_ROLL = 640
 
 export interface Grid {
   chunkSamples: number
+  contextSamples: number
   chunksPerBlock: number
 }
 
@@ -29,6 +30,8 @@ export interface BlockRequest {
   decodeEnd: number | null
   keepStart: number
   keepEnd: number | null
+  lead: number
+  length: number | null
   last: boolean
 }
 
@@ -48,9 +51,11 @@ export function planBlocks(sources: SourceInfo[], grid: Grid): BlockRequest[] {
       : 1
 
     for (let k = 0; k < count; k++) {
-      const keepStart = first + k * size
+      const start = first + k * size
       const last = k === count - 1
-      const keepEnd = last ? end : keepStart + size
+      const stop = last ? end : start + size
+      const keepStart = Math.max(0, start - grid.contextSamples)
+      const keepEnd = stop === null ? null : stop + grid.contextSamples
       blocks.push({
         index: blocks.length,
         source,
@@ -59,6 +64,8 @@ export function planBlocks(sources: SourceInfo[], grid: Grid): BlockRequest[] {
         decodeEnd: keepEnd === null ? null : keepEnd + SEEK_POST_ROLL,
         keepStart,
         keepEnd,
+        lead: start - keepStart,
+        length: stop === null ? null : stop - start,
         last,
       })
     }

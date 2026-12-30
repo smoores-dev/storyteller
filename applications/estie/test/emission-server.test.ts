@@ -188,7 +188,7 @@ describe("emission server", () => {
     assert.strictEqual(run.variant, "quartznet15x5_en")
     assert.strictEqual(run.device, "cpu")
     assert.strictEqual(run.dtype, "fp32")
-    assert.strictEqual(run.chunkSeconds, 38)
+    assert.strictEqual(run.chunkSeconds, 35)
     assert.strictEqual(run.batchSize, 1)
   })
 
@@ -399,7 +399,7 @@ describe("emission server", () => {
         { model: "quartznet15x5", language: "en" },
         { range: { start: 100 } },
       ),
-      /400.*multiple of 38 s/,
+      /400.*multiple of 35 s/,
     )
   })
 

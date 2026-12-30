@@ -1067,7 +1067,7 @@
           "chunkSeconds": {
             "type": "number",
             "exclusiveMinimum": 0,
-            "description": "The length of a single chunk feeding into the model. Ranges start and end on multiples of it."
+            "description": "The seconds of audio each chunk contributes to the emissions. Ranges start and end on multiples of it."
           },
           "startOffsetSeconds": {
             "type": "number"

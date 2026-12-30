@@ -26,7 +26,7 @@ export const remoteCtcRunSchema = z
     }),
     chunkSeconds: z.number().positive().meta({
       description:
-        "The length of a single chunk feeding into the model. Ranges start and end on multiples of it.",
+        "The seconds of audio each chunk contributes to the emissions. Ranges start and end on multiples of it.",
     }),
     startOffsetSeconds: z.number(),
     endOffsetSeconds: z.number(),

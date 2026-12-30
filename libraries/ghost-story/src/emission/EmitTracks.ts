@@ -15,7 +15,7 @@ import {
   createTiming,
 } from "../utilities/Timing.ts"
 
-import { emitChunks } from "./CtcEmission.ts"
+import { type Chunk, cutChunks, emitChunks } from "./CtcEmission.ts"
 import { type CtcRun, type LoadedCtcModel } from "./CtcModel.ts"
 import { EmissionsWriter } from "./EmissionsWriter.ts"
 import { type EmissionsMeta } from "./encoding.ts"
@@ -45,10 +45,11 @@ type TrackProgress = {
 }
 
 export function blockGrid(
-  run: Pick<CtcRun, "chunkSeconds" | "batchSize">,
+  run: Pick<CtcRun, "chunkSeconds" | "contextSeconds" | "batchSize">,
 ): Grid {
   return {
     chunkSamples: Math.round(run.chunkSeconds * PCM_SAMPLE_RATE),
+    contextSamples: Math.round(run.contextSeconds * PCM_SAMPLE_RATE),
     chunksPerBlock: Math.max(
       run.batchSize,
       Math.ceil(BLOCK_SECONDS / run.chunkSeconds),
@@ -108,13 +109,12 @@ export async function* emitTracks(
     const track = progressFor(progress, block.source)
     const source = sources[block.source] as SourceInfo
 
-    const chunks: Float32Array[] = []
-    for (let i = 0; i < samples.length; i += grid.chunkSamples) {
-      const chunk = samples.subarray(i, i + grid.chunkSamples)
-      if (chunk.length >= loaded.minSamples) {
-        chunks.push(chunk)
-      }
-    }
+    const chunks = cutChunks(
+      samples,
+      loaded,
+      block.lead,
+      block.length ?? undefined,
+    )
 
     const emissions = await track.timing.timeAsync("transcription", () =>
       compute(() => emitChunks(loaded, chunks, signal)),
@@ -126,8 +126,7 @@ export async function* emitTracks(
       await track.writer.append(part)
       if (track.framesPerChunk === 0) {
         track.framesPerChunk = part.frames
-        track.secondsPerChunk =
-          (chunks[i] as Float32Array).length / PCM_SAMPLE_RATE
+        track.secondsPerChunk = (chunks[i] as Chunk).length / PCM_SAMPLE_RATE
       }
     }
 
