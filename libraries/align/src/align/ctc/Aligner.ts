@@ -931,14 +931,22 @@ export class Aligner {
         chapterFramesPerChar,
       )
       const startFrame = this.refineStartFrame(
-        runStartFrame + this.boundaryOffset.start,
+        this.shiftWithinFile(
+          runStartFrame,
+          this.boundaryOffset.start,
+          emissionsStart,
+        ),
         lastFoundSentenceEnd,
         padFrames,
         emissionsStart,
       )
       const endFrame = Math.max(
         startFrame,
-        runEndFrame + this.boundaryOffset.end,
+        this.shiftWithinFile(
+          runEndFrame,
+          this.boundaryOffset.end,
+          emissionsStart,
+        ),
       )
 
       firstFoundSentence ??= i
@@ -1031,7 +1039,11 @@ export class Aligner {
 
         const startFrame = this.refineStartFrame(
           clamp(
-            alignments[startOffset]!.startFrame + this.boundaryOffset.start,
+            this.shiftWithinFile(
+              alignments[startOffset]!.startFrame,
+              this.boundaryOffset.start,
+              emissionsStart,
+            ),
           ),
           lastFoundWordEnd,
           0,
@@ -1039,7 +1051,13 @@ export class Aligner {
         )
         const endFrame = Math.max(
           startFrame,
-          clamp(alignments[endOffset]!.endFrame + this.boundaryOffset.end),
+          clamp(
+            this.shiftWithinFile(
+              alignments[endOffset]!.endFrame,
+              this.boundaryOffset.end,
+              emissionsStart,
+            ),
+          ),
         )
 
         lastFoundWordEnd = endFrame
@@ -1109,7 +1127,12 @@ export class Aligner {
   private frameToAudioPosition(
     frame: number,
     emissionsStart: number,
-  ): { position: number; audiofile: string } {
+  ): {
+    position: number
+    audiofile: string
+    fileStart: number
+    fileEnd: number
+  } {
     const globalFrame = frame + emissionsStart
 
     for (const [audiofile, [fileStart, fileEnd]] of this.audiofileFrames) {
@@ -1121,11 +1144,29 @@ export class Aligner {
             this.audiofileEmissionTimings.get(audiofile)!,
           ),
           audiofile,
+          fileStart,
+          fileEnd,
         }
       }
     }
 
     throw new Error(`Frame ${globalFrame} is beyond the end of the emissions`)
+  }
+
+  private shiftWithinFile(
+    frame: number,
+    offset: number,
+    emissionsStart: number,
+  ) {
+    const { fileStart, fileEnd } = this.frameToAudioPosition(
+      frame,
+      emissionsStart,
+    )
+
+    return Math.min(
+      Math.max(frame + offset, fileStart - emissionsStart),
+      fileEnd - 1 - emissionsStart,
+    )
   }
 
   private refineStartFrame(
@@ -1134,12 +1175,17 @@ export class Aligner {
     padFrames: number,
     emissionsStart: number,
   ) {
-    const { audiofile } = this.frameToAudioPosition(startFrame, emissionsStart)
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const [start] = this.audiofileFrames.get(audiofile)!
-    const windowFloor = start - emissionsStart
+    const { fileStart, fileEnd } = this.frameToAudioPosition(
+      startFrame,
+      emissionsStart,
+    )
+    const windowFloor = fileStart - emissionsStart
+    const windowCeiling = fileEnd - 1 - emissionsStart
 
-    return Math.max(prevEndFrame + 1, startFrame - padFrames, windowFloor)
+    return Math.min(
+      Math.max(prevEndFrame + 1, startFrame - padFrames, windowFloor),
+      windowCeiling,
+    )
   }
 
   private async alignChapter(

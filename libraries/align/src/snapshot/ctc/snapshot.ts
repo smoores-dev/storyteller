@@ -16,9 +16,12 @@ import {
   parse,
 } from "@storyteller/epub"
 import { isHiddenFile } from "@storyteller/fs"
-import { type EmissionResult } from "@storyteller/ghost-story"
 import { transliterate as romanize } from "@storyteller/transliteration"
 
+import {
+  type EmissionTimings,
+  boundaryOffsetFrames,
+} from "../../align/ctc/emissions.ts"
 import { ctcGreedyDecode } from "../../align/ctc/greedyDecode.ts"
 import { EmissionsReader } from "../../emit/fs.ts"
 import { parseDom } from "../../markup/parseDom.ts"
@@ -52,11 +55,6 @@ export async function snapshotCtcAlignment(
 
   await writeFile(outputPath, snapshot, { encoding: "utf-8" })
 }
-
-type EmissionTimings = Pick<
-  EmissionResult,
-  "secondsPerChunk" | "secondsPerFrame" | "framesPerChunk"
->
 
 interface DecodedEmissions extends EmissionTimings {
   text: string
@@ -227,8 +225,9 @@ export async function createAlignmentSnapshot(
 
       const decoded = await getDecodedEmissions(emissionFilepath)
 
-      const startFrame = secondsToFrame(audioStartTime, decoded)
-      const endFrame = secondsToFrame(audioEndTime, decoded)
+      const offset = boundaryOffsetFrames(decoded).end
+      const startFrame = secondsToFrame(audioStartTime, decoded) - offset
+      const endFrame = secondsToFrame(audioEndTime, decoded) - offset
 
       let decodedSentence = ""
       for (let i = 0; i < decoded.frames.length; i++) {

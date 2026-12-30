@@ -475,9 +475,8 @@ export const CTC_MODEL_PACKAGES: Record<CtcModelVariant, CtcModelPackage> = {
     modelVersionId: 3023115,
     subdir: "quartznet15x5-zh",
     entryFile: "model.safetensors",
-    // TODO: requires additional finetuning
-    startOffsetSeconds: 0,
-    endOffsetSeconds: 0,
+    startOffsetSeconds: 0.34,
+    endOffsetSeconds: 0.52,
   },
   quartznet15x5_ja: {
     name: "quartznet15x5-ja",
@@ -486,9 +485,8 @@ export const CTC_MODEL_PACKAGES: Record<CtcModelVariant, CtcModelPackage> = {
     modelVersionId: 3023444,
     subdir: "quartznet15x5-ja",
     entryFile: "model.safetensors",
-    // TODO: requires additional finetuning
-    startOffsetSeconds: 0,
-    endOffsetSeconds: 0,
+    startOffsetSeconds: -1.04,
+    endOffsetSeconds: -0.88,
   },
   citrinet1024_en: {
     name: "citrinet1024-en",
