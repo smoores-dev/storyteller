@@ -1,6 +1,7 @@
 import assert from "node:assert"
 import { cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises"
 import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 
 import { describe, it } from "vitest"
 
@@ -14,7 +15,7 @@ import { createImportRule } from "@/database/importRules"
 import { ASSETS_DIR } from "@/directories"
 
 const FIXTURES_DIR = join(
-  dirname(dirname(new URL(import.meta.url).pathname)),
+  dirname(dirname(fileURLToPath(import.meta.url))),
   "..",
   "..",
   "__fixtures__",
