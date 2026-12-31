@@ -17,6 +17,7 @@ export const bookLocatorChanged = createAction(
     locator: Locator
     timestamp: number
     resumePlayback?: boolean
+    findNearest?: boolean
   }) => ({
     payload,
   }),
@@ -35,6 +36,8 @@ export const serverPositionUpdated = createAction(
     payload,
   }),
 )
+
+export const pagePositionChanged = createAction("pagePositionChanged")
 
 export const navItemPressed = createAction(
   "navitemPressed",
@@ -136,7 +139,7 @@ export const progressBarMarkPressed = createAction(
 
 export const userRequestedTextNavigation = createAction(
   "userRequestedTextNavigation",
-  (payload: { locator: Locator; resumePlayback?: boolean }) => ({
+  (payload: { locator: Locator }) => ({
     payload,
   }),
 )

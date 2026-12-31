@@ -1,6 +1,8 @@
 /* eslint-disable no-console */
 
 import type { TocItem } from "@/reader/BookService"
+import { type AudioChapter, findAudioChapter } from "@/reader/audioChapters"
+import type { UUID } from "@/uuid"
 
 export type RepeatMode = "track" | "playlist" | "none"
 
@@ -17,6 +19,7 @@ export type AudioTrack = {
   album?: string
   artwork?: string | MediaImage[]
   tocItem?: TocItem | undefined
+  chapters?: AudioChapter[] | undefined
   start?: number
   end?: number
 } & Record<string, unknown>
@@ -40,6 +43,10 @@ export type AudioState = {
   retryCount: number
   stalled: boolean
   updateInterval: number
+}
+
+export function isTrackOfBook(track: AudioTrack, bookUuid: UUID) {
+  return track.url.includes(`/books/${bookUuid}/`)
 }
 
 type AudioStateListener = (state: AudioState) => void
@@ -79,6 +86,7 @@ export class AudioPlayer {
   private listeners: Set<AudioStateListener> = new Set()
   private isSafari = false
   private startMargin = 5
+  private announcedChapter: AudioChapter | null = null
 
   constructor(id: string) {
     // detect safari
@@ -109,6 +117,13 @@ export class AudioPlayer {
   private updateState(update: Partial<AudioState>) {
     this.state = { ...this.state, ...update }
     this.notifyListeners()
+
+    const chapter = this.getActiveChapter()
+    if (chapter !== this.announcedChapter) {
+      this.announcedChapter = chapter
+      this.updateMediaSessionMetadata()
+      this.updateMediaSessionPositionState()
+    }
   }
   private lastTimeUpdate = 0
 
@@ -290,11 +305,11 @@ export class AudioPlayer {
     })
 
     navigator.mediaSession.setActionHandler("previoustrack", async () => {
-      await this.skipToPrevious()
+      await this.skipToPreviousChapter()
     })
 
     navigator.mediaSession.setActionHandler("nexttrack", async () => {
-      await this.skipToNext()
+      await this.skipToNextChapter()
     })
 
     navigator.mediaSession.setActionHandler("seekbackward", (details) => {
@@ -309,13 +324,12 @@ export class AudioPlayer {
 
     navigator.mediaSession.setActionHandler("seekto", (details) => {
       if (details.seekTime !== undefined) {
-        this.seekTo(details.seekTime)
+        this.seekTo(details.seekTime + (this.getActiveChapter()?.start ?? 0))
       }
     })
 
     navigator.mediaSession.setActionHandler("stop", () => {
       this.pause()
-      this.seekTo(0)
     })
   }
 
@@ -336,7 +350,7 @@ export class AudioPlayer {
       : []
 
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title || "Unknown Title",
+      title: this.getActiveChapter()?.title || track.title || "Unknown Title",
       artist: track.artist || "Unknown Artist",
       album: track.album || "Unknown Album",
       artwork,
@@ -348,8 +362,10 @@ export class AudioPlayer {
       return
     if (!this.audioElement) return
 
-    const duration = this.state.duration
-    const position = this.state.currentTime
+    const chapter = this.getActiveChapter()
+    const start = chapter?.start ?? 0
+    const duration = (chapter?.end ?? this.state.duration) - start
+    const position = Math.max(this.state.currentTime - start, 0)
     const playbackRate = this.state.playbackRate
 
     // only update if we have valid duration
@@ -479,7 +495,11 @@ export class AudioPlayer {
         this.audioElement.load()
       }
 
-      this.updateState({ trackIndex, start: startTime })
+      this.updateState({
+        trackIndex,
+        start: startTime,
+        currentTime: startTime,
+      })
       this.updateMediaSessionMetadata()
       this.updateMediaSessionPositionState()
     }
@@ -507,17 +527,44 @@ export class AudioPlayer {
     await this.skip(nextIndex, startTime)
   }
 
-  async skipToPrevious(startTime?: number) {
-    if (this.audioElement && this.audioElement.currentTime > this.startMargin) {
-      this.seekTo(0)
+  async skipToNextChapter() {
+    const chapter = this.getActiveChapter()
+    const chapters = this.getActiveTrack()?.chapters ?? []
+    const next = chapter && chapters[chapters.indexOf(chapter) + 1]
+    if (next) {
+      this.seekTo(next.start)
       return
     }
 
-    const prevIndex =
-      this.state.trackIndex === 0
-        ? this.playlist.length - 1
-        : this.state.trackIndex - 1
-    await this.skip(prevIndex, startTime)
+    if (this.state.trackIndex < this.playlist.length - 1) {
+      await this.skipToNext()
+    }
+  }
+
+  async skipToPreviousChapter() {
+    const track = this.getActiveTrack()
+    const chapter = this.getActiveChapter()
+    const start = chapter?.start ?? track?.start ?? 0
+    if (this.state.currentTime - start > this.startMargin) {
+      this.seekTo(start)
+      return
+    }
+
+    const chapters = track?.chapters ?? []
+    const previous = chapter && chapters[chapters.indexOf(chapter) - 1]
+    if (previous) {
+      this.seekTo(previous.start)
+      return
+    }
+
+    const trackIndex = this.state.trackIndex - 1
+    const previousTrack = this.playlist[trackIndex]
+    if (previousTrack) {
+      await this.skip(trackIndex, previousTrack.chapters?.at(-1)?.start)
+      return
+    }
+
+    this.seekTo(start)
   }
 
   async replacePlaylist(
@@ -548,6 +595,13 @@ export class AudioPlayer {
 
   getActiveTrack() {
     return this.playlist[this.state.trackIndex] || null
+  }
+
+  private getActiveChapter() {
+    return findAudioChapter(
+      this.getActiveTrack()?.chapters,
+      this.state.currentTime,
+    )
   }
 
   getProgress() {

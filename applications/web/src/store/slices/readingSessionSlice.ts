@@ -38,7 +38,6 @@ type ReadingSessionState = {
 
   lastPositionUpdate: number | null
   currentlyHighlightedFragment: string | null
-  currentSyncTimeout: number | null
   activeFrameUrl: string | null
 
   doubleClickTimeout: number | null
@@ -57,7 +56,6 @@ const initialState: ReadingSessionState = {
   syncing: false,
   lastPositionUpdate: null,
   currentlyHighlightedFragment: null,
-  currentSyncTimeout: null,
   activeFrameUrl: null,
   doubleClickTimeout: null,
   sleepTimer: null,
@@ -79,20 +77,17 @@ export const readingSessionSlice = createSlice({
       }>,
     ) => {
       state.currentbook = action.payload.book
+      state.currentLocator = null
+      state.lastPositionUpdate = null
       state.startLocator = null
       state.isLoadingPublication = true
       state.error = null
       state.errorMessage = null
 
-      const availableModes = getAvailableMode(action.payload.book)
-
-      if (!action.payload.requestedMode) {
-        state.mode = availableModes[0] as ReadingMode
-      } else if (!availableModes.includes(action.payload.requestedMode)) {
-        state.mode = availableModes[0] as ReadingMode
-      } else {
-        state.mode = action.payload.requestedMode
-      }
+      state.mode = resolveReadingMode(
+        action.payload.book,
+        action.payload.requestedMode,
+      )
 
       state.syncing = state.mode === "readaloud"
     },
@@ -150,10 +145,6 @@ export const readingSessionSlice = createSlice({
 
       state.currentLocator = action.payload.locator
       state.lastPositionUpdate = action.payload.timestamp ?? Date.now()
-    },
-
-    setCurrentSyncTimeout: (state, action: PayloadAction<number | null>) => {
-      state.currentSyncTimeout = action.payload
     },
 
     // update currently highlighted fragment
@@ -218,9 +209,6 @@ export const selectDoubleClickTimeout = (state: RootState) =>
 export const selectIsLoadingPublication = (state: RootState) =>
   state.readingSession.isLoadingPublication
 
-export const selectCurrentSyncTimeout = (state: RootState) =>
-  state.readingSession.currentSyncTimeout ?? null
-
 export const selectActiveFrameUrl = (state: RootState) =>
   state.readingSession.activeFrameUrl ?? null
 
@@ -234,12 +222,6 @@ export const selectCurrentToCLocator = createSelector(
     const publication = getPublication()
     const currentBaseHref =
       currentLocator.href.split("#")[0] ?? currentLocator.href
-
-    // first try exact href match
-    const exactMatch = tocItems.find(
-      (item) => item.locator?.href === currentLocator.href,
-    )
-    if (exactMatch) return exactMatch
 
     // check for toc items in same file
     const candidatesWithSameFile = tocItems.filter(({ href }) => {
@@ -306,6 +288,16 @@ function getAvailableMode(book: BookWithRelations) {
     ...(book.audiobook ? ["audiobook"] : []),
     ...(book.ebook ? ["epub"] : []),
   ]
+}
+
+export function resolveReadingMode(
+  book: BookWithRelations,
+  requestedMode: ReadingMode | undefined,
+) {
+  const availableModes = getAvailableMode(book)
+  return requestedMode && availableModes.includes(requestedMode)
+    ? requestedMode
+    : (availableModes[0] as ReadingMode)
 }
 
 export const selectSleepTimer = (state: RootState) =>

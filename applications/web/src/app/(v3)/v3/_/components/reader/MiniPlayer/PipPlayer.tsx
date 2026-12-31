@@ -4,15 +4,12 @@ import { useTranslation } from "@storyteller/intl"
 import { Button } from "@storyteller/web-ui/button"
 
 import { Cover } from "@v3/_/components/books/Cover"
+import { useAudioProgress } from "@v3/_/components/reader/hooks/useAudioProgress"
 
 import { type BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"
 import { useAppSelector } from "@/store/appState"
-import {
-  selectCurrentTime,
-  selectCurrentTrack,
-  selectDuration,
-} from "@/store/slices/audioPlayerSlice"
+import { selectCurrentAudioTitle } from "@/store/slices/audioPlayerSlice"
 
 import { PlayerControls } from "./PlayerControls"
 import { SpeedMenu } from "./SpeedMenu"
@@ -24,9 +21,8 @@ export function PipPlayer({
   book: BookWithRelations
   pipWindow: PictureInPictureWindow
 }) {
-  const track = useAppSelector(selectCurrentTrack)
-  const currentTime = useAppSelector(selectCurrentTime)
-  const duration = useAppSelector(selectDuration)
+  const title = useAppSelector(selectCurrentAudioTitle)
+  const { fraction } = useAudioProgress()
   const t = useTranslation("Reader.miniPlayer")
 
   return (
@@ -40,9 +36,7 @@ export function PipPlayer({
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{book.title}</p>
-          <p className="text-muted-foreground truncate text-xs">
-            {track?.title}
-          </p>
+          <p className="text-muted-foreground truncate text-xs">{title}</p>
         </div>
         <div className="flex items-center">
           <PlayerControls tooltips={false} />
@@ -63,9 +57,7 @@ export function PipPlayer({
       <div className="bg-muted h-1 w-full">
         <div
           className="bg-primary h-full"
-          style={{
-            width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%`,
-          }}
+          style={{ width: `${fraction * 100}%` }}
         />
       </div>
     </div>

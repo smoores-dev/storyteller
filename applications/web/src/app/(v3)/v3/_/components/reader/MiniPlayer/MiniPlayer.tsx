@@ -29,6 +29,7 @@ import {
   MINI_PLAYER_HEIGHT,
   MINI_PLAYER_WIDTH,
 } from "@v3/_/components/reader/constants"
+import { useAudioProgress } from "@v3/_/components/reader/hooks/useAudioProgress"
 import { V3Link } from "@v3/_/components/v3-link"
 import { cn } from "@v3/_/lib/utils"
 
@@ -40,6 +41,7 @@ import { closeMiniPlayer, playerPositionSeeked } from "@/store/actions"
 import { useGetBookQuery } from "@/store/api"
 import { useAppDispatch, useAppSelector } from "@/store/appState"
 import {
+  selectCurrentAudioTitle,
   selectCurrentTime,
   selectCurrentTrack,
   selectDuration,
@@ -136,8 +138,7 @@ function FloatingMiniPlayer({ book }: { book: BookWithRelations }) {
   const collapsed = useAppSelector((state) =>
     selectPreference(state, "minimizedMiniPlayer"),
   )
-  const currentTime = useAppSelector(selectCurrentTime)
-  const duration = useAppSelector(selectDuration)
+  const { fraction } = useAudioProgress()
   const playing = useAppSelector(selectIsPlaying)
 
   const setCollapsed = (value: boolean) =>
@@ -172,7 +173,7 @@ function FloatingMiniPlayer({ book }: { book: BookWithRelations }) {
             onClick={() => setCollapsed(false)}
           >
             <ProgressRing
-              value={duration > 0 ? currentTime / duration : 0}
+              value={fraction}
               size={CIRCLE_SIZE}
               thickness={RING_THICKNESS}
             >
@@ -205,7 +206,7 @@ function ExpandedCard({
   onCollapse: () => void
 }) {
   const dispatch = useAppDispatch()
-  const track = useAppSelector(selectCurrentTrack)
+  const title = useAppSelector(selectCurrentAudioTitle)
   const mode = useAppSelector(selectReadingMode)
   const t = useTranslation("Reader.miniPlayer")
 
@@ -221,7 +222,7 @@ function ExpandedCard({
           <icon.ChevronDown />
         </TooltipButton>
         <FloatingCardTitle>
-          <span className="truncate">{track?.title}</span>
+          <span className="truncate">{title}</span>
         </FloatingCardTitle>
         <SpeedMenu book={book} />
         <TooltipButton
@@ -269,9 +270,10 @@ function SeekBar() {
   const dispatch = useAppDispatch()
   const t = useTranslation("Reader.miniPlayer")
   const currentTime = useAppSelector(selectCurrentTime)
-  const duration = useAppSelector(selectDuration)
+  const trackDuration = useAppSelector(selectDuration)
+  const { start, duration, elapsed } = useAudioProgress()
   const [scrub, setScrub] = useState<number | null>(null)
-  const shown = scrub ?? currentTime
+  const shown = scrub ?? elapsed
   const fraction = duration > 0 ? Math.min(Math.max(shown / duration, 0), 1) : 0
 
   const timeAt = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -303,7 +305,7 @@ function SeekBar() {
           setScrub(timeAt(event))
         }}
         onPointerUp={(event) => {
-          dispatch(playerPositionSeeked({ progress: timeAt(event) }))
+          dispatch(playerPositionSeeked({ progress: start + timeAt(event) }))
           setScrub(null)
         }}
         onPointerCancel={() => {
@@ -320,7 +322,10 @@ function SeekBar() {
           event.preventDefault()
           dispatch(
             playerPositionSeeked({
-              progress: Math.min(Math.max(currentTime + delta, 0), duration),
+              progress: Math.min(
+                Math.max(currentTime + delta, 0),
+                trackDuration,
+              ),
             }),
           )
         }}

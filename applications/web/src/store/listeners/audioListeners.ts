@@ -1,13 +1,9 @@
 import { isAnyOf } from "@reduxjs/toolkit"
 
-import {
-  type GuideClip,
-  getAudiobookLocator,
-  getFragmentForClip,
-} from "@/reader/BookService"
+import { getAudiobookLocator, getFragmentForClip } from "@/reader/BookService"
 import { withActiveFrame } from "@/reader/frameUtils"
-import { isSameLocator } from "@/reader/locators"
-import { readerPlayer } from "@/services/AudioPlayerService"
+import { isSameChapter, isSameLocator } from "@/reader/locators"
+import { isTrackOfBook, readerPlayer } from "@/services/AudioPlayerService"
 import {
   bookLocatorChanged,
   pauseButtonPressed,
@@ -34,7 +30,8 @@ import {
 
 import {
   clearHighlight,
-  getClipForLocatorMultipleAudioForOneHtml,
+  getClipForLocator,
+  getClipNearLocator,
   getGuideForTrack,
 } from "./helpers"
 import { startAppListening } from "./listenerMiddleware"
@@ -51,9 +48,12 @@ startAppListening({
 
     if (bookUuid !== book?.uuid) return
 
-    let clip: GuideClip | null = null
+    listenerApi.cancelActiveListeners()
 
-    clip = (await getClipForLocatorMultipleAudioForOneHtml(locator)) ?? null
+    const clip = action.payload.findNearest
+      ? await getClipNearLocator(locator)
+      : await getClipForLocator(locator)
+    listenerApi.throwIfCancelled()
 
     if (!clip) return
 
@@ -65,7 +65,8 @@ startAppListening({
     if (trackIndex !== -1) {
       const wasPlaying = readerPlayer().getState().playing
       await readerPlayer().skip(trackIndex, clip.start)
-      if (wasPlaying || action.payload.resumePlayback) {
+      const isReadHere = isSameChapter(clip.href, locator.href)
+      if (isReadHere && (wasPlaying || action.payload.resumePlayback)) {
         await readerPlayer().play()
       }
     }
@@ -111,8 +112,8 @@ startAppListening({
         break
       }
       case playerTrackChanged.type: {
-        const { index } = action.payload
-        await readerPlayer().skip(index)
+        const { index, start } = action.payload
+        await readerPlayer().skip(index, start)
         break
       }
     }
@@ -121,6 +122,25 @@ startAppListening({
     listenerApi.dispatch(playerPositionUpdated())
   },
 })
+
+async function getLocatorAtPlayer(position: number) {
+  const publication = getPublication()
+  const track = readerPlayer().getActiveTrack()
+  if (!publication || !track) {
+    return null
+  }
+
+  const [guide] =
+    (await getGuideForTrack(publication, track.relativeUrl, position)) ?? []
+  const fragment =
+    guide && (await getFragmentForClip(guide, track.relativeUrl, position))
+  if (!fragment) {
+    console.warn("No text for audio position", track.relativeUrl, position)
+    return null
+  }
+
+  return fragment.locator ?? null
+}
 
 const matchPlayerUpdatedOrPaused = isAnyOf(playerPositionUpdated)
 
@@ -150,14 +170,17 @@ startAppListening({
       if (!currentTrack) return
 
       const currentBook = selectCurrentBook(listenerApi.getState())
-      if (!currentBook) return
+      if (!currentBook) {
+        return
+      }
+
+      if (!isTrackOfBook(currentTrack, currentBook.uuid)) {
+        return
+      }
 
       const { position: rawPosition } = readerPlayer().getProgress()
       const offset = selectPreference(listenerApi.getState(), "syncOffset")
       const position = rawPosition + offset
-
-      const publication = getPublication()
-      if (!publication) return
 
       if (mode === "audiobook") {
         const locator = getAudiobookLocator(
@@ -165,51 +188,33 @@ startAppListening({
           readerPlayer().getState().trackIndex,
           readerPlayer().getQueue(),
         )
-        if (!locator) return
+        if (!locator) {
+          return
+        }
+
         listenerApi.dispatch(
           syncPosition({
             bookUuid: currentBook.uuid,
-            locator: locator,
+            locator,
             timestamp: Date.now(),
           }),
         )
         return
       }
 
-      const guides = await getGuideForTrack(
-        publication,
-        currentTrack.relativeUrl,
-        position,
-      )
-      if (!guides || guides.length === 0) return
+      const locator = await getLocatorAtPlayer(position)
+      if (!locator) {
+        return
+      }
 
       listenerApi.throwIfCancelled()
 
-      const fragments = (
-        await Promise.all(
-          guides.map(async (guide) => {
-            return getFragmentForClip(guide, currentTrack.relativeUrl, position)
-          }),
-        )
-      ).filter((fragment) => fragment != null)
-
-      const fragment = fragments[0]
-      if (!fragment) {
-        console.warn(
-          "No guide fragment for audio position",
-          currentTrack.relativeUrl,
-          position,
-        )
-        return
-      }
-      if (!fragment.locator) return
-
       const isSyncing = selectIsSyncing(listenerApi.getState())
 
-      if (isSyncing && fragment.locator.locations.fragments[0]) {
+      if (isSyncing && locator.locations.fragments[0]) {
         listenerApi.dispatch(
           requestHighlightUpdate({
-            locator: fragment.locator,
+            locator,
           }),
         )
       }
@@ -220,23 +225,23 @@ startAppListening({
       listenerApi.dispatch(
         syncPosition({
           bookUuid: currentBook.uuid,
-          locator: fragment.locator,
+          locator,
           timestamp: Date.now(),
         }),
       )
 
-      if (!isSyncing) return
+      if (!isSyncing) {
+        return
+      }
 
       // don't navigate if already at same location
-      if (currentLocator && isSameLocator(currentLocator, fragment.locator)) {
+      if (currentLocator && isSameLocator(currentLocator, locator)) {
         return
       }
 
       // navigate text to match audio using textNavigatedFromAudio
       // this action does NOT trigger audio update (no bookLocatorChanged dispatch)
-      listenerApi.dispatch(
-        textNavigatedFromAudio({ locator: fragment.locator }),
-      )
+      listenerApi.dispatch(textNavigatedFromAudio({ locator }))
     } finally {
       listenerApi.subscribe()
       if (queued) {
@@ -246,17 +251,37 @@ startAppListening({
   },
 })
 
-const matchSyncingDisabled = isAnyOf(readingSessionSlice.actions.setSyncing)
-
-// clear highlight when syncing is disabled
 startAppListening({
-  matcher: matchSyncingDisabled,
-  effect: (action) => {
-    if (!action["payload"]) {
+  actionCreator: readingSessionSlice.actions.setSyncing,
+  effect: async (action, listenerApi) => {
+    if (!action.payload) {
       withActiveFrame((frame) => {
         clearHighlight(frame)
       })
+      listenerApi.dispatch(
+        readingSessionSlice.actions.updateCurrentlyHighlightedFragment(null),
+      )
+      return
     }
+
+    if (selectIsSyncing(listenerApi.getOriginalState())) {
+      return
+    }
+
+    const offset = selectPreference(listenerApi.getState(), "syncOffset")
+    const locator = await getLocatorAtPlayer(
+      readerPlayer().getProgress().position + offset,
+    )
+    const book = selectCurrentBook(listenerApi.getState())
+    if (!locator || !book) {
+      return
+    }
+
+    listenerApi.dispatch(requestHighlightUpdate({ locator }))
+    listenerApi.dispatch(
+      syncPosition({ bookUuid: book.uuid, locator, timestamp: Date.now() }),
+    )
+    listenerApi.dispatch(textNavigatedFromAudio({ locator }))
   },
 })
 

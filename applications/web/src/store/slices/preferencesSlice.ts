@@ -620,25 +620,15 @@ export const removeReaderTheme = (
   target.getElementById("reader-styles")?.remove()
 }
 
-const fontFaces = (preferences: ReadingPreferences) => {
-  if (preferences.fontFamily === "Literata") {
-    return [
-      `@font-face { font-family: "Literata"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("/fonts/Literata.woff2") format("woff2"); }`,
-      `@font-face { font-family: "Literata"; font-style: italic; font-weight: 200 900; font-display: swap; src: url("/fonts/Literata-Italic.woff2") format("woff2"); }`,
-    ]
-  }
-
-  if (preferences.fontFamily === "OpenDyslexic") {
-    return [
-      `@font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/OpenDyslexic-Regular.woff2") format("woff2"); }`,
-      `@font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/OpenDyslexic-Bold.woff2") format("woff2"); }`,
-      `@font-face { font-family: "OpenDyslexic"; font-style: italic; font-weight: 400; font-display: swap; src: url("/fonts/OpenDyslexic-Italic.woff2") format("woff2"); }`,
-      `@font-face { font-family: "OpenDyslexic"; font-style: italic; font-weight: 700; font-display: swap; src: url("/fonts/OpenDyslexic-Bold-Italic.woff2") format("woff2"); }`,
-    ]
-  }
-
-  return []
-}
+export const readerFontFaces = (origin: string) =>
+  [
+    `@font-face { font-family: "Literata"; font-style: normal; font-weight: 200 900; font-display: swap; src: url("${origin}/fonts/Literata.woff2") format("woff2"); }`,
+    `@font-face { font-family: "Literata"; font-style: italic; font-weight: 200 900; font-display: swap; src: url("${origin}/fonts/Literata-Italic.woff2") format("woff2"); }`,
+    `@font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 400; font-display: swap; src: url("${origin}/fonts/OpenDyslexic-Regular.woff2") format("woff2"); }`,
+    `@font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 700; font-display: swap; src: url("${origin}/fonts/OpenDyslexic-Bold.woff2") format("woff2"); }`,
+    `@font-face { font-family: "OpenDyslexic"; font-style: italic; font-weight: 400; font-display: swap; src: url("${origin}/fonts/OpenDyslexic-Italic.woff2") format("woff2"); }`,
+    `@font-face { font-family: "OpenDyslexic"; font-style: italic; font-weight: 700; font-display: swap; src: url("${origin}/fonts/OpenDyslexic-Bold-Italic.woff2") format("woff2"); }`,
+  ].join("\n")
 
 const ensureLink = (
   target: Document,
@@ -703,7 +693,6 @@ export const applyFrameTheme = (
     `::selection { background-color: ${tokens.selectionBg}; color: ${tokens.selectionText}; }`,
     `body { background-color: ${tokens.bg}; }`,
     `:root[${FRAME_DIM_ATTRIBUTE}][${FRAME_DIM_ATTRIBUTE}] { color: color-mix(in oklab, ${tokens.text} 40%, ${tokens.bg}) !important; }`,
-    ...fontFaces(preferences),
   ].join("\n")
 
   const existing = frameDocument.getElementById(

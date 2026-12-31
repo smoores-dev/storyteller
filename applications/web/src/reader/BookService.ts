@@ -376,10 +376,10 @@ export async function getFragmentForClip(
 export async function getLocatorForFragment(
   href: string,
   fragment: string,
+  resource = getResource(),
 ): Promise<Locator | null> {
   const publication = getPublication()
   let positions = getPositions()
-  const resource = getResource()
 
   if (!publication) {
     return null
@@ -412,10 +412,12 @@ export async function getLocatorForFragment(
     }
 
     // can likely be faster by using an actual DOM parser
-    const fragmentRegex = new RegExp(`id="${fragment}"`)
-    const match = htmlContent.content.match(fragmentRegex)
+    const content = htmlContent.content
+    const doubleQuoted = content.indexOf(`id="${fragment}"`)
+    const index =
+      doubleQuoted === -1 ? content.indexOf(`id='${fragment}'`) : doubleQuoted
 
-    if (!match?.index) {
+    if (index === -1) {
       console.error("NO MATCH", fragment, htmlContent)
       return new Locator({
         href,
@@ -423,7 +425,7 @@ export async function getLocatorForFragment(
       })
     }
 
-    const progression = match.index / htmlContent.content.length
+    const progression = index / content.length
     if (!positions) {
       positions = await publication.positionsFromManifest()
       // TODO: update position
@@ -677,8 +679,7 @@ export async function getLocatorWithClosestPositionAsync<
 
   // if locator has a fragment but no progression, calculate it
   const fragment = locator.locations.fragments[0]
-  const hasNoProgression =
-    !locator.locations.progression && !locator.locations.totalProgression
+  const hasNoProgression = !locator.locations.progression
 
   if (fragment && hasNoProgression) {
     const baseHref = locator.href.split("#")[0] ?? locator.href

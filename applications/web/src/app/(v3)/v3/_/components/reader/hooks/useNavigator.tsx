@@ -12,9 +12,16 @@ import {
   translateLocator,
 } from "@/reader/BookService"
 import { isScrollingLayout, isVerticalPublication } from "@/reader/helpers"
-import { syncPosition } from "@/store/actions"
+import { isSameLocator } from "@/reader/locators"
+import { readerPlayer } from "@/services/AudioPlayerService"
+import {
+  bookLocatorChanged,
+  navItemPressed,
+  pagePositionChanged,
+  syncPosition,
+} from "@/store/actions"
 import { useGetPositionQuery } from "@/store/api"
-import { useAppDispatch, useAppSelector } from "@/store/appState"
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/appState"
 import {
   getPositions,
   getPublication,
@@ -23,13 +30,16 @@ import {
 import {
   applyFrameTheme,
   readReaderTokens,
+  readerFontFaces,
   readiumIfyPreferences,
   selectBookPreferences,
 } from "@/store/slices/preferencesSlice"
 import {
   readingSessionSlice,
+  selectCurrentLocator,
   selectIsLoadingPublication,
   selectIsSyncing,
+  selectLastPositionUpdate,
   selectReadingMode,
   selectStartLocator,
 } from "@/store/slices/readingSessionSlice"
@@ -70,8 +80,18 @@ export const useNavigator = ({
   // track content timestamp to detect changes
   const lastContentTimestampRef = useRef<string | null>(null)
 
-  const { data: initialPosition, isLoading: initialPositionLoading } =
-    useGetPositionQuery({ uuid: book.uuid })
+  const [openedAt] = useState(() => Date.now())
+  const {
+    data: initialPosition,
+    isFetching,
+    isError,
+    fulfilledTimeStamp = 0,
+  } = useGetPositionQuery(
+    { uuid: book.uuid },
+    { refetchOnMountOrArgChange: true },
+  )
+  const initialPositionLoading =
+    isFetching || (!isError && fulfilledTimeStamp < openedAt)
 
   const preferences = useAppSelector((state) =>
     selectBookPreferences(state, book.uuid),
@@ -88,6 +108,7 @@ export const useNavigator = ({
   )
 
   const dispatch = useAppDispatch()
+  const store = useAppStore()
   const mode = useAppSelector(selectReadingMode)
 
   const loadNavigator = useCallback(
@@ -137,7 +158,7 @@ export const useNavigator = ({
         void navigatorRef.current?.destroy()
 
         const host = document.createElement("div")
-        host.className = "relative h-full w-full"
+        host.className = "relative mx-auto h-full w-full"
         containerRef.current.replaceChildren(host)
 
         // shutup
@@ -200,6 +221,8 @@ export const useNavigator = ({
                   }),
                 )
               }
+
+              dispatch(pagePositionChanged())
             },
             tap() {
               return true
@@ -247,7 +270,21 @@ export const useNavigator = ({
             defaults: epubPreferences(),
             preferences: epubPreferences(),
             injectables: {
-              rules: [],
+              rules: [
+                {
+                  resources: [/.*/],
+                  append: [
+                    {
+                      as: "link",
+                      rel: "stylesheet",
+                      blob: new Blob(
+                        [readerFontFaces(window.location.origin)],
+                        { type: "text/css" },
+                      ),
+                    },
+                  ],
+                },
+              ],
               allowedDomains: [
                 window.location.origin,
                 "https://fonts.googleapis.com",
@@ -287,6 +324,21 @@ export const useNavigator = ({
         lastContentTimestampRef.current = currentTimestamp
         registerNavigator(navigator)
 
+        if (
+          mode === "epub" &&
+          initialLocator &&
+          !selectCurrentLocator(store.getState())
+        ) {
+          dispatch(
+            syncPosition({
+              locator: initialLocator,
+              timestamp: Date.now(),
+              bookUuid: book.uuid,
+              noServer: true,
+            }),
+          )
+        }
+
         setIsLoading(false)
       } catch (error) {
         if (isStale()) return
@@ -322,25 +374,58 @@ export const useNavigator = ({
       mode,
       navigatorRef,
       publicationLoading,
+      store,
     ],
   )
 
   useEffect(() => {
-    if (mode === "audiobook") {
-      return
-    }
+    const session = store.getState()
+    const localLocator = selectCurrentLocator(session)
+    const isAtStartLocator =
+      localLocator && startLocator && isSameLocator(localLocator, startLocator)
+    const isServerNewer =
+      !isAtStartLocator &&
+      (initialPosition?.timestamp ?? 0) >
+        (selectLastPositionUpdate(session) ?? 0)
+    const serverLocator = initialPosition?.locator
+      ? (Locator.deserialize(initialPosition.locator) ?? null)
+      : null
 
     const initialLocator =
-      startLocator ??
-      (initialPosition?.locator
-        ? (Locator.deserialize(initialPosition.locator) ?? null)
-        : null)
+      localLocator && !isServerNewer
+        ? localLocator
+        : ((localLocator ? null : startLocator) ?? serverLocator)
 
     const translatedLocator = initialLocator
       ? translateLocator(initialLocator, mode)
       : null
 
-    if (!isLoadingRef.current) return
+    if (!isLoadingRef.current) {
+      return
+    }
+
+    const isAudioBehind =
+      localLocator && isServerNewer && !initialPositionLoading
+    if (
+      isAudioBehind &&
+      translatedLocator &&
+      !readerPlayer().getState().playing
+    ) {
+      dispatch(
+        mode === "audiobook"
+          ? navItemPressed({ locator: translatedLocator })
+          : bookLocatorChanged({
+              bookUuid: book.uuid,
+              locator: translatedLocator,
+              timestamp: Date.now(),
+              findNearest: true,
+            }),
+      )
+    }
+
+    if (mode === "audiobook") {
+      return
+    }
 
     // failsafe
     if (document.visibilityState === "visible") {
@@ -368,6 +453,8 @@ export const useNavigator = ({
     containerRef,
     syncing,
     initialPosition?.locator,
+    initialPosition?.timestamp,
+    store,
     startLocator,
     navigatorRef,
     publicationLoading,

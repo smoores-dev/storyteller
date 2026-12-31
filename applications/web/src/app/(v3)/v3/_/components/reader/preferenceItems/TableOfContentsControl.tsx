@@ -19,7 +19,7 @@ import { selectCurrentToCLocator } from "@/store/slices/readingSessionSlice"
 
 import { type ToolProps, ToolbarIcon } from "./ToolbarIcon"
 
-const TocList = () => {
+const TocList = ({ onSelect }: { onSelect?: () => void }) => {
   const tocItems = getTocItems()
   const currentChapterLocator = useAppSelector(selectCurrentToCLocator)
   const dispatch = useAppDispatch()
@@ -53,6 +53,7 @@ const TocList = () => {
             onSelect={() => {
               if (!item.locator) return
               dispatch(navItemPressed({ locator: item.locator }))
+              onSelect?.()
             }}
           >
             <span

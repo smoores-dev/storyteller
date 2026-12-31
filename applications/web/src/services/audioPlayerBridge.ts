@@ -10,7 +10,6 @@ import { type AudioState, readerPlayer } from "./AudioPlayerService"
 let store: AppStore | null = null
 let unsubscribe: (() => void) | null = null
 let previousServiceState: AudioState | null = null
-let previousQueueLength = 0
 
 let throttleTimer: ReturnType<typeof setTimeout> | null = null
 let pendingChanges: Partial<ReturnType<typeof selectAudioPlayerState>> = {}
@@ -42,7 +41,6 @@ function flushPendingChanges() {
 export function initializeAudioPlayerBridge(appStore: AppStore) {
   store = appStore
   previousServiceState = null
-  previousQueueLength = 0
   pendingChanges = {}
   lastPositionUpdateTime = 0
 
@@ -106,14 +104,10 @@ export function initializeAudioPlayerBridge(appStore: AppStore) {
       immediateChanges.shuffle = audioState.shuffle
     }
 
-    const queue = readerPlayer().getQueue()
-    if (
-      queue.length !== previousQueueLength ||
-      hasChanged(reduxState.trackIndex, audioState.trackIndex)
-    ) {
-      immediateChanges.playlist = queue
-      immediateChanges.currentTrack = queue[audioState.trackIndex] || null
-      previousQueueLength = queue.length
+    const currentTrack = readerPlayer().getActiveTrack()
+    if (hasChanged(reduxState.currentTrack, currentTrack)) {
+      immediateChanges.playlist = readerPlayer().getQueue()
+      immediateChanges.currentTrack = currentTrack
     }
 
     if (Object.keys(immediateChanges).length > 0) {
@@ -159,7 +153,6 @@ export function destroyAudioPlayerBridge() {
 
   store = null
   previousServiceState = null
-  previousQueueLength = 0
   pendingChanges = {}
   lastPositionUpdateTime = 0
 }

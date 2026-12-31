@@ -124,7 +124,11 @@ export const ResponsiveSettingsControls = ({
                 <PlaybackSpeedControl.DrawerContent />
               )}
               {drawerContent?.content.type === "table-of-contents" && (
-                <TableOfContentsControl.DrawerContent />
+                <TableOfContentsControl.DrawerContent
+                  onSelect={() => {
+                    setDrawerContent(null)
+                  }}
+                />
               )}
               {drawerContent?.content.type === "volume" && (
                 <VolumeControl.DrawerContent />

@@ -28,7 +28,8 @@ export const HoldButton = ({
   React.ButtonHTMLAttributes<HTMLButtonElement>,
   "onClick" | "disabled" | "className"
 >) => {
-  const { isHolding, progress, startHold, endHold } = useHoldButton(onHold)
+  const { isHolding, progress, startHold, endHold, consumeHold } =
+    useHoldButton(onHold)
 
   const tooltipContent = isHolding ? holdTooltip : tooltip
   return (
@@ -41,12 +42,17 @@ export const HoldButton = ({
       {...buttonProps}
       className={cn("relative overflow-hidden", className)}
       disabled={disabled}
-      onClick={onClick}
-      onMouseDown={startHold}
-      onMouseUp={endHold}
-      onMouseLeave={endHold}
-      onTouchStart={startHold}
-      onTouchEnd={endHold}
+      onClick={() => {
+        if (consumeHold()) {
+          return
+        }
+
+        onClick()
+      }}
+      onPointerDown={startHold}
+      onPointerUp={endHold}
+      onPointerLeave={endHold}
+      onPointerCancel={endHold}
     >
       {children}
 
@@ -70,8 +76,10 @@ const useHoldButton = (
   const progressIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const startDelayRef = useRef<NodeJS.Timeout | null>(null)
   const startTimeRef = useRef<number>(0)
+  const heldRef = useRef(false)
 
   const startHold = useCallback(() => {
+    heldRef.current = false
     startDelayRef.current = setTimeout(() => {
       setIsHolding(true)
       setProgress(0)
@@ -83,6 +91,7 @@ const useHoldButton = (
       }, 50)
 
       holdTimeoutRef.current = setTimeout(() => {
+        heldRef.current = true
         onHold()
         setIsHolding(false)
         setProgress(0)
@@ -121,5 +130,11 @@ const useHoldButton = (
     }
   }, [])
 
-  return { isHolding, progress, startHold, endHold }
+  const consumeHold = useCallback(() => {
+    const held = heldRef.current
+    heldRef.current = false
+    return held
+  }, [])
+
+  return { isHolding, progress, startHold, endHold, consumeHold }
 }

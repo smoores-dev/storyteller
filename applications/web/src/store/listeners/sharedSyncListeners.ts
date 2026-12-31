@@ -8,6 +8,7 @@ import { readerPlayer } from "@/services/AudioPlayerService"
 import {
   type SkipPartButtonPayload,
   navItemPressed,
+  playerPositionUpdated,
   skipPartButtonHeld,
   skipPartButtonPressed,
   userRequestedTextNavigation,
@@ -48,10 +49,10 @@ startAppListening({
       const time = action.payload.locator.locations.fragments[0]?.split("=")[1]
       const position = time ? parseFloat(time) : 0
       await readerPlayer().skip(currentTrackIndex, position)
+      listenerApi.dispatch(playerPositionUpdated())
       return
     }
 
-    readerPlayer().pause()
     listenerApi.dispatch(
       userRequestedTextNavigation({ locator: action.payload.locator }),
     )
@@ -77,15 +78,18 @@ startAppListening({
       if (isPressed) {
         const seekAmount = direction === "next" ? 15 : -15
         readerPlayer().seekBy(seekAmount)
+        listenerApi.dispatch(playerPositionUpdated())
         return
       }
 
       if (isHeld) {
         if (direction === "next") {
-          await readerPlayer().skipToNext()
+          await readerPlayer().skipToNextChapter()
         } else {
-          await readerPlayer().skipToPrevious()
+          await readerPlayer().skipToPreviousChapter()
         }
+
+        listenerApi.dispatch(playerPositionUpdated())
         return
       }
     }

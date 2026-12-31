@@ -12,14 +12,16 @@ import { cn } from "@v3/_/lib/utils"
 
 import { type BookWithRelations } from "@/database/books"
 import { formatTime } from "@/formatTime"
-import { readerPlayer } from "@/services/AudioPlayerService"
 import {
   playerPositionSeeked,
   playerTrackChanged,
   userRequestedTextNavigation,
 } from "@/store/actions"
 import { useAppDispatch, useAppSelector } from "@/store/appState"
-import { selectPlaybackRate } from "@/store/slices/audioPlayerSlice"
+import {
+  selectCurrentAudioChapter,
+  selectPlaybackRate,
+} from "@/store/slices/audioPlayerSlice"
 import { type ReadingPreferences } from "@/store/slices/preferencesSlice"
 
 import {
@@ -169,6 +171,7 @@ export const ProgressBar = ({
 }) => {
   const { total, marks, progress, ready } = useFormattedProgress({ book })
   const playbackSpeed = useAppSelector(selectPlaybackRate)
+  const audioChapter = useAppSelector(selectCurrentAudioChapter)
   const dispatch = useAppDispatch()
   const t = useTranslation("Reader.progress")
 
@@ -197,13 +200,15 @@ export const ProgressBar = ({
         onSelect={(mark) => {
           if (detailView.mode === "text") {
             if (!mark.locator) return
-            readerPlayer().pause()
             dispatch(userRequestedTextNavigation({ locator: mark.locator }))
             return
           }
-          const index = marks?.indexOf(mark) ?? -1
-          if (index < 0) return
-          dispatch(playerTrackChanged({ index, start: 0 }))
+
+          if (!mark.track) {
+            return
+          }
+
+          dispatch(playerTrackChanged(mark.track))
         }}
       />
     )
@@ -214,7 +219,11 @@ export const ProgressBar = ({
       value={progress}
       max={total}
       onCommit={(value) => {
-        dispatch(playerPositionSeeked({ progress: value * playbackSpeed }))
+        dispatch(
+          playerPositionSeeked({
+            progress: (audioChapter?.start ?? 0) + value * playbackSpeed,
+          }),
+        )
       }}
     />
   )

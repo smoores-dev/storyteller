@@ -16,6 +16,7 @@ import { cn } from "@v3/_/lib/utils"
 
 import type { BookWithRelations } from "@/database/books"
 import * as icon from "@/icons"
+import { getIframeRect } from "@/reader/frameUtils"
 import { isRtlPublication, isVerticalPublication } from "@/reader/helpers"
 import { readerPlayer } from "@/services/AudioPlayerService"
 import { nextPagePressed, previousPagePressed } from "@/store/actions"
@@ -30,6 +31,7 @@ import {
 import {
   type ReadingMode,
   readingSessionSlice,
+  resolveReadingMode,
   selectActiveFrameUrl,
   selectCurrentBook,
   selectCurrentLocator,
@@ -104,7 +106,11 @@ const ReaderComponent = ({
         ? requestedHref
         : undefined
 
-    if (currentReadingBook?.uuid === book.uuid && !pendingStartHref) {
+    if (
+      currentReadingBook?.uuid === book.uuid &&
+      actualMode === resolveReadingMode(book, mode ?? "epub") &&
+      !pendingStartHref
+    ) {
       dispatch(
         readingSessionSlice.actions.setSyncing(actualMode === "readaloud"),
       )
@@ -258,8 +264,12 @@ const ReaderComponent = ({
 
   const [hideUi, setHideUi] = useState(false)
   const toggleUI = useCallback((event: MouseEvent | TouchEvent) => {
-    const [middleX, middleY] = getClientXY(event)
-    if (middleX === undefined || middleY === undefined) return
+    const [frameX, middleY] = getClientXY(event)
+    if (frameX === undefined || middleY === undefined) {
+      return
+    }
+
+    const middleX = frameX + (getIframeRect()?.left ?? 0)
 
     if (
       middleX > window.innerWidth / 3 &&

@@ -1,5 +1,6 @@
 import { type PayloadAction, createSlice } from "@reduxjs/toolkit"
 
+import { findAudioChapter } from "@/reader/audioChapters"
 // There is obviously no "empty line within import group" here, as there's only
 // one line. Seems like a bug.
 // eslint-disable-next-line import/order
@@ -123,6 +124,15 @@ export const selectDuration = (state: RootState) => state.audioPlayer.duration
 
 export const selectCurrentTrack = (state: RootState) =>
   state.audioPlayer.currentTrack ?? null
+
+export const selectCurrentAudioChapter = (state: RootState) =>
+  findAudioChapter(
+    state.audioPlayer.currentTrack?.chapters,
+    state.audioPlayer.currentTime,
+  )
+
+export const selectCurrentAudioTitle = (state: RootState) =>
+  selectCurrentAudioChapter(state)?.title ?? selectCurrentTrack(state)?.title
 
 export const selectPlaylist = (state: RootState) => state.audioPlayer.playlist
 

@@ -14,6 +14,7 @@ import {
   getTocItems,
 } from "@/store/readerRegistry"
 import {
+  selectCurrentAudioChapter,
   selectCurrentTime,
   selectCurrentTrack,
   selectPlaylist,
@@ -32,6 +33,7 @@ export type ProgressMark = {
   position: number
   href: string
   locator: Locator | null
+  track?: { index: number; start?: number }
 }
 
 export type FormattedProgress = {
@@ -62,6 +64,7 @@ export const useFormattedProgress = ({
   const tocItems = getTocItems()
   const currentTextLocator = useAppSelector(selectCurrentLocator)
   const currentTrack = useAppSelector(selectCurrentTrack)
+  const audioChapter = useAppSelector(selectCurrentAudioChapter)
   const currentTime = useAppSelector(selectCurrentTime)
   const playlist = useAppSelector(selectPlaylist)
 
@@ -76,20 +79,31 @@ export const useFormattedProgress = ({
 
     let runningTotal = 0
     return playlist
-      .map((track, idx) => {
-        const mark = {
+      .flatMap((track, idx) => {
+        const trackStart = runningTotal
+        runningTotal += (track.duration ?? 0) / playbackSpeed
+
+        const mark: ProgressMark = {
           title:
             track.title ||
             t.plain("trackOfTotal", {
               index: idx + 1,
               total: playlist.length,
             }),
-          position: runningTotal,
+          position: trackStart,
           href: track.url,
           locator: track.tocItem?.locator ?? null,
+          track: { index: idx },
         }
-        runningTotal += (track.duration ?? 0) / playbackSpeed
-        return mark
+
+        return (
+          track.chapters?.map((chapter) => ({
+            ...mark,
+            title: chapter.title ?? mark.title,
+            position: trackStart + chapter.start / playbackSpeed,
+            track: { index: idx, start: chapter.start },
+          })) ?? [mark]
+        )
       })
       .sort((a, b) => a.position - b.position)
   }, [playlist, playbackSpeed, detailView.mode, detailView.scope, t])
@@ -198,8 +212,11 @@ export const useFormattedProgress = ({
       }
     }
 
-    const total = (currentTrack?.duration ?? 0) / playbackSpeed
-    const progress = currentTime / playbackSpeed
+    const start = audioChapter?.start ?? 0
+    const length = (audioChapter?.end ?? currentTrack?.duration ?? 0) - start
+    const total = length / playbackSpeed
+    const progress =
+      Math.min(Math.max(currentTime - start, 0), length) / playbackSpeed
     const fallbackTitle =
       playlist.length > 0 && trackIndex >= 0
         ? t.plain("trackOfTotal", {
@@ -210,7 +227,7 @@ export const useFormattedProgress = ({
 
     return {
       ready: currentTrack !== null && total > 0,
-      title: currentTrack?.title ?? fallbackTitle,
+      title: audioChapter?.title ?? currentTrack?.title ?? fallbackTitle,
       detail:
         total > 0
           ? t.plain("timeLeft", { time: formatDuration(total - progress) })

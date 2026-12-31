@@ -10,24 +10,29 @@ import { MediaType } from "@storyteller/media-types"
 
 import type { BookWithRelations } from "@/database/books"
 import {
+  type GuideClip,
   type TocItem,
   getApiUrlFromResourceHref,
   getClip,
   getGuideClips,
+  getLocatorForFragment,
   getLocatorWithClosestPositionAsync,
   getTocItemsWithLocator,
   translateLocator,
   traverseToc,
 } from "@/reader/BookService"
-import { type AudioTrack, readerPlayer } from "@/services/AudioPlayerService"
+import { getAudioChapters } from "@/reader/audioChapters"
+import {
+  type AudioTrack,
+  isTrackOfBook,
+  readerPlayer,
+} from "@/services/AudioPlayerService"
 import { syncPosition } from "@/store/actions"
 import { api } from "@/store/api"
 import {
   type AudioTextMap,
   type TextAudioMap,
   clearRegistry,
-  getAudioToTextMap,
-  getTextToAudioMap,
   registerAudioToTextMap,
   registerGuide,
   registerPositions,
@@ -42,18 +47,32 @@ import {
 } from "@/store/slices/preferencesSlice"
 import {
   readingSessionSlice,
+  selectCurrentBook,
+  selectCurrentLocator,
   selectReadingMode,
 } from "@/store/slices/readingSessionSlice"
 import { getCoverUrl } from "@/store/urls"
 import { createCacheBustingFetch } from "@/utils/cacheBustingFetch"
 import type { UUID } from "@/uuid"
 
-import { findNearestGuide, resolveHrefLocator } from "./helpers"
+import {
+  findNearestGuide,
+  getClipNearLocator,
+  locateClips,
+  readText,
+  resolveHrefLocator,
+} from "./helpers"
 import { startAppListening } from "./listenerMiddleware"
+
+type NarrationMaps = {
+  textToAudioMap: TextAudioMap
+  audioToTextMap: AudioTextMap
+  clipsByText: Map<string, GuideClip[]>
+}
 
 export async function registerMaps(
   publication: Publication,
-): Promise<{ textToAudioMap: TextAudioMap; audioToTextMap: AudioTextMap }> {
+): Promise<NarrationMaps> {
   const findAllGuides = await Promise.all(
     publication.readingOrder.items.map(async (item) => {
       const link = publication.linkWithHref(item.href)
@@ -209,7 +228,11 @@ export async function registerMaps(
 
   registerTextToAudioMap(textToAudioMap)
   registerAudioToTextMap(audioToTextMap)
-  return { textToAudioMap, audioToTextMap }
+
+  const clipsByText = new Map(
+    findAllGuides.map((guide) => [guide?.link?.href ?? "", guide?.clips ?? []]),
+  )
+  return { textToAudioMap, audioToTextMap, clipsByText }
 }
 
 export class PublicationLoadError extends Error {
@@ -332,23 +355,93 @@ function generateTracksForAudiobook(
   })
 }
 
-async function generateTracksForReadaloud(
+function getSharedTocItems(tocItems: TocItem[]) {
+  const textHrefs = tocItems.map(({ href }) => href.split("#")[0])
+  return tocItems.filter(
+    (_, index) =>
+      textHrefs.indexOf(textHrefs[index]) !==
+      textHrefs.lastIndexOf(textHrefs[index]),
+  )
+}
+
+async function readSharedTexts(publication: Publication, tocItems: TocItem[]) {
+  const hrefs = new Set(
+    getSharedTocItems(tocItems).map(({ href }) => href.split("#")[0] ?? href),
+  )
+  const texts = await Promise.all(
+    Array.from(
+      hrefs,
+      async (href) => [href, await readText(publication, href)] as const,
+    ),
+  )
+  return new Map(texts)
+}
+
+async function locateSharedTocItems(
+  tocItems: TocItem[],
+  texts: ReadonlyMap<string, string | null>,
+) {
+  const locators = new Map<string, Locator>()
+  for (const { id, href } of getSharedTocItems(tocItems)) {
+    const [textHref = href, fragment] = href.split("#")
+    const content = texts.get(textHref)
+    if (!content || !fragment) {
+      continue
+    }
+
+    const locator = await getLocatorForFragment(textHref, fragment, {
+      href: textHref,
+      content,
+    })
+    if (locator?.locations.fragments[0]) {
+      locators.set(id, locator)
+    }
+  }
+
+  return tocItems.map((item) => ({
+    ...item,
+    locator: locators.get(item.id) ?? item.locator,
+  }))
+}
+
+function getHeadingClips(
+  tocItems: TocItem[],
+  texts: ReadonlyMap<string, string | null>,
+  clipsByText: ReadonlyMap<string, GuideClip[]>,
+) {
+  const headingClips = new Map<string, GuideClip>()
+  for (const [textHref, content] of texts) {
+    const { offsetOf, firstClipFrom } = locateClips(
+      content ?? "",
+      clipsByText.get(textHref) ?? [],
+    )
+    for (const { href } of tocItems) {
+      const [itemHref, fragment] = href.split("#")
+      if (itemHref !== textHref) {
+        continue
+      }
+
+      const offset = fragment ? offsetOf(fragment) : 0
+      const clip = offset === undefined ? null : firstClipFrom(offset)
+      if (clip) {
+        headingClips.set(href, clip)
+      }
+    }
+  }
+
+  return headingClips
+}
+
+function generateTracksForReadaloud(
   publication: Publication,
   bookUuid: UUID,
   bookTitle: string,
   authors: string,
   updatedAt: Date,
-): Promise<AudioTrack[]> {
-  const registeredTextToAudioMap = getTextToAudioMap()
-  const registeredAudioToTextMap = getAudioToTextMap()
-  const { textToAudioMap, audioToTextMap } =
-    registeredTextToAudioMap && registeredAudioToTextMap
-      ? {
-          textToAudioMap: registeredTextToAudioMap,
-          audioToTextMap: registeredAudioToTextMap,
-        }
-      : await registerMaps(publication)
-
+  { textToAudioMap, audioToTextMap, clipsByText }: NarrationMaps,
+  tocItems: TocItem[],
+  texts: ReadonlyMap<string, string | null>,
+): AudioTrack[] {
   const audioHrefToChapterTitle = new Map<
     string,
     { title: string; tocItem: TocItem }
@@ -397,6 +490,13 @@ async function generateTracksForReadaloud(
     }
   })
 
+  const audioChapters = getAudioChapters(
+    publication.readingOrder.items.map((item) => item.href),
+    tocItems,
+    textToAudioMap,
+    getHeadingClips(tocItems, texts, clipsByText),
+  )
+
   // map over audioToTextMap bc it's more likely to be in the correct order
   // it's at the very least in readaloud order, which the resources are not guaranteed to be
   const tracks = Array.from(audioToTextMap.entries()).map(
@@ -404,6 +504,8 @@ async function generateTracksForReadaloud(
       const toc = audioHrefToChapterTitle.get(track)
       // const metadataForClip = metadata[track.href]
       const clipUrl = getApiUrlFromResourceHref(bookUuid, track)
+      const title = toc?.title ?? toc?.tocItem.title ?? `Track ${idx + 1}`
+      const chapters = audioChapters.get(track)
 
       return {
         id: track,
@@ -424,7 +526,11 @@ async function generateTracksForReadaloud(
         audioResource: track,
         relativeUrl: track,
         artist: authors || "Unknown Artist",
-        title: toc?.title ?? toc?.tocItem.title ?? `Track ${idx + 1}`,
+        title,
+        chapters: chapters?.map((chapter) => ({
+          ...chapter,
+          title: chapter.title ?? (chapters.length > 1 ? bookTitle : title),
+        })),
         duration: additionalInfo.duration,
         type: additionalInfo.type,
       } satisfies AudioTrack
@@ -444,12 +550,30 @@ startAppListening({
 
     const { book } = action.payload
     const mode = selectReadingMode(listenerApi.getState())
+    const isReplaced = () => {
+      const state = listenerApi.getState()
+      return (
+        selectCurrentBook(state)?.uuid !== book.uuid ||
+        selectReadingMode(state) !== mode
+      )
+    }
+
+    const playingTrack = readerPlayer().getActiveTrack()
+    if (
+      playingTrack &&
+      (mode === "epub" || !isTrackOfBook(playingTrack, book.uuid))
+    ) {
+      readerPlayer().pause()
+    }
 
     try {
       const { publication, positions, tocItems } = await loadPublication(
         book,
         mode,
       )
+      if (isReplaced()) {
+        return
+      }
 
       const preferences = loadPerBookPreferencesFromStorage(book.uuid) ?? {}
       listenerApi.dispatch(
@@ -461,14 +585,21 @@ startAppListening({
 
       registerPublication(publication)
       registerPositions(positions)
-      registerTocItems(tocItems)
 
-      if (action.payload.startHref && mode === "readaloud") {
-        await registerMaps(publication)
-      }
+      const sharedTexts = await readSharedTexts(publication, tocItems)
+      registerTocItems(await locateSharedTocItems(tocItems, sharedTexts))
+
+      const startMaps =
+        action.payload.startHref && mode === "readaloud"
+          ? await registerMaps(publication)
+          : null
       const startLocator = action.payload.startHref
         ? await resolveHrefLocator(action.payload.startHref, mode, positions)
         : null
+      if (isReplaced()) {
+        return
+      }
+
       listenerApi.dispatch(
         readingSessionSlice.actions.setStartLocator(startLocator),
       )
@@ -498,13 +629,19 @@ startAppListening({
                 authors,
                 new Date(book.updatedAt),
               )
-            : await generateTracksForReadaloud(
+            : generateTracksForReadaloud(
                 publication,
                 book.uuid,
                 book.title,
                 authors,
                 new Date(book.updatedAt),
+                startMaps ?? (await registerMaps(publication)),
+                tocItems,
+                sharedTexts,
               )
+        if (isReplaced()) {
+          return
+        }
 
         if (tracks.length === 0) {
           console.error("No audio tracks found")
@@ -514,12 +651,23 @@ startAppListening({
         const savedPosition = startLocator
           ? null
           : await listenerApi
-              .dispatch(api.endpoints.getPosition.initiate({ uuid: book.uuid }))
+              .dispatch(
+                api.endpoints.getPosition.initiate(
+                  { uuid: book.uuid },
+                  { forceRefetch: true },
+                ),
+              )
               .unwrap()
               .catch((error: unknown) => {
                 console.error("Failed to get saved position:", error)
-                return null
+                const { data } = api.endpoints.getPosition.select({
+                  uuid: book.uuid,
+                })(listenerApi.getState())
+                return data ?? null
               })
+        if (isReplaced()) {
+          return
+        }
 
         const playbackSpeed = selectPreference(
           listenerApi.getState(),
@@ -570,6 +718,7 @@ startAppListening({
         // readaloud or epub
         else {
           const locator =
+            selectCurrentLocator(listenerApi.getState()) ??
             startLocator ??
             (savedPosition?.locator
               ? Locator.deserialize(savedPosition.locator) || null
@@ -628,7 +777,8 @@ startAppListening({
 
           const clip =
             nearest?.link.href === link.href
-              ? getClip(guide, correctLocator)
+              ? ((await getClipNearLocator(correctLocator)) ??
+                getClip(guide, correctLocator))
               : getGuideClips(guide)[0]
 
           if (!clip) {
@@ -646,6 +796,10 @@ startAppListening({
           const clipIndex = tracks.findIndex(
             (c) => c["audioResource"] === clip.audioResource,
           )
+
+          if (isReplaced()) {
+            return
+          }
 
           if (clipIndex === -1) {
             console.error("Track not found for clip, starting at beginning")
@@ -708,8 +862,14 @@ startAppListening({
       }
     } finally {
       listenerApi.subscribe()
+      const requestedBook = selectCurrentBook(listenerApi.getState())
       listenerApi.dispatch(
-        readingSessionSlice.actions.setPublicationLoading(false),
+        requestedBook && isReplaced()
+          ? readingSessionSlice.actions.startBook({
+              book: requestedBook,
+              requestedMode: selectReadingMode(listenerApi.getState()),
+            })
+          : readingSessionSlice.actions.setPublicationLoading(false),
       )
     }
   },

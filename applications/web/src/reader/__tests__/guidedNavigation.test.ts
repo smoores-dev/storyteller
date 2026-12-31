@@ -13,14 +13,18 @@ import { beforeEach, describe, it } from "vitest"
 import { compareFilestems } from "@storyteller/align/process"
 
 import { getFragmentForClip, getFragmentNavigation } from "@/reader/BookService"
+import { getAudioChapters } from "@/reader/audioChapters"
 import { registerMaps } from "@/store/listeners/bookOpeningListeners"
 import {
-  getClipForLocatorMultipleAudioForOneHtml,
+  getClipForLocator,
+  getClipNearLocator,
   getGuideForTrack,
+  handleFragmentSkip,
 } from "@/store/listeners/helpers"
 import {
   clearRegistry,
   getAudioToTextMap,
+  getTextToAudioMap,
   registerPublication,
 } from "@/store/readerRegistry"
 
@@ -109,7 +113,10 @@ const WORD_HIGHLIGHTS: Highlight[] = [
   ["03.mp3", 3.5, "ch2-s2"],
 ]
 
-async function openBook(chapters: Record<string, object[]>) {
+async function openBook(
+  chapters: Record<string, object[]>,
+  texts: Record<string, string[]> = {},
+) {
   const files = new Map<string, string>()
   const requests: string[] = []
 
@@ -118,7 +125,9 @@ async function openBook(chapters: Record<string, object[]>) {
     const guide = JSON.stringify({
       guided: [{ role: ["chapter"], textref: href, children }],
     })
-    const ids = Array.from(guide.matchAll(/#(ch[^"]+)/g), ([, id]) => id)
+    const ids =
+      texts[chapter] ??
+      Array.from(guide.matchAll(/#(ch[^"]+)/g), ([, id]) => id)
 
     files.set(`${chapter}.json`, guide)
     files.set(
@@ -263,9 +272,7 @@ describe.each([
   it("plays a tapped sentence from its start", async () => {
     const starts: unknown[] = []
     for (const id of SENTENCES) {
-      const tapped = await getClipForLocatorMultipleAudioForOneHtml(
-        locatorFor(id),
-      )
+      const tapped = await getClipForLocator(locatorFor(id))
       starts.push([id, tapped?.audioResource, tapped?.start])
     }
 
@@ -293,6 +300,23 @@ describe.each([
         ["ch2-s1", "ch2-s2", undefined],
       ],
     )
+  })
+
+  it("finds where each chapter is in the audio", () => {
+    const chapters = getAudioChapters(
+      ["ch1.xhtml", "ch2.xhtml"],
+      [
+        { href: "ch1.xhtml", title: "One" },
+        { href: "ch2.xhtml", title: "Two" },
+      ],
+      getTextToAudioMap() ?? new Map(),
+    )
+
+    assert.deepEqual(Object.fromEntries(chapters), {
+      "01.mp3": [{ title: "One", start: 0, end: 2.5 }],
+      "02.mp3": [{ title: "Two [1/2]", start: 0, end: 3 }],
+      "03.mp3": [{ title: "Two [2/2]", start: 0, end: 4 }],
+    })
   })
 
   it("gives the player every audio file at its full length", () => {
@@ -324,6 +348,104 @@ it("steps from the word being read to the sentence next to it", async () => {
       ["ch2-s0", "ch2-s1-w1", "ch2-s2"],
     ],
   )
+})
+
+describe("a place in the text without its own audio", () => {
+  const clipAt = async (href: string, fragment?: string) => {
+    const found = await getClipForLocator(
+      new Locator({
+        href,
+        type: "application/xhtml+xml",
+        locations: new LocatorLocations({
+          fragments: fragment ? [fragment] : [],
+        }),
+      }),
+    )
+    return found && [found.audioResource, found.start]
+  }
+
+  beforeEach(async () => {
+    await openBook(
+      {
+        cover: [],
+        ch1: SENTENCE_TIMED.ch1,
+        part2: [],
+        ch2: SENTENCE_TIMED.ch2,
+        notes: [],
+      },
+      { ch1: ["one", "ch1-s0", "ch1-s1", "two (b)", "ch1-s2", "footnote"] },
+    )
+  })
+
+  it("starts a chapter at its first sentence", async () => {
+    assert.deepEqual(await clipAt("ch1.xhtml"), ["01.mp3", 0])
+    assert.deepEqual(await clipAt("ch2.xhtml"), ["02.mp3", 0])
+  })
+
+  it("starts a heading at the sentence after it", async () => {
+    assert.deepEqual(await clipAt("ch1.xhtml", "one"), ["01.mp3", 0])
+    assert.deepEqual(await clipAt("ch1.xhtml", "two (b)"), ["01.mp3", 1.5])
+  })
+
+  it("moves on to the next chapter that is read out", async () => {
+    assert.deepEqual(await clipAt("cover.xhtml"), ["01.mp3", 0])
+    assert.deepEqual(await clipAt("part2.xhtml"), ["02.mp3", 0])
+  })
+
+  it("finds the sentence near a page that was saved without one", async () => {
+    const nearest = await getClipNearLocator(
+      new Locator({
+        href: "ch1.xhtml",
+        type: "application/xhtml+xml",
+        locations: new LocatorLocations({ progression: 0.6 }),
+      }),
+    )
+    assert.equal(nearest?.sentence, "ch1-s2")
+  })
+
+  it("steps from a page without audio to the first sentence after it", async () => {
+    let target: string | undefined
+    await handleFragmentSkip(
+      "next",
+      new Locator({ href: "cover.xhtml", type: "application/xhtml+xml" }),
+      ({ locations }) => {
+        target = locations.fragments[0]
+      },
+    )
+    assert.equal(target, "ch1-s0")
+  })
+
+  it("has no audio after the last sentence", async () => {
+    assert.equal(await clipAt("ch1.xhtml", "footnote"), null)
+    assert.equal(await clipAt("notes.xhtml"), null)
+  })
+})
+
+it("steps between sentences across chapters", async () => {
+  await openBook({ ...SENTENCE_TIMED, notes: [] })
+
+  const steps: [string, "next" | "previous", string | undefined][] = []
+  for (const [id, direction] of [
+    ["ch1-s0", "next"],
+    ["ch1-s2", "next"],
+    ["ch2-s0", "previous"],
+    ["ch1-s0", "previous"],
+    ["ch2-s2", "next"],
+  ] as const) {
+    let target: string | undefined
+    await handleFragmentSkip(direction, locatorFor(id), ({ locations }) => {
+      target = locations.fragments[0]
+    })
+    steps.push([id, direction, target])
+  }
+
+  assert.deepEqual(steps, [
+    ["ch1-s0", "next", "ch1-s1"],
+    ["ch1-s2", "next", "ch2-s0"],
+    ["ch2-s0", "previous", "ch1-s2"],
+    ["ch1-s0", "previous", undefined],
+    ["ch2-s2", "next", undefined],
+  ])
 })
 
 it("orders the audio files of a chapter the way the aligner does", async () => {

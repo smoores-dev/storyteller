@@ -345,11 +345,6 @@ export function isLocatorWithinViewport(
     })
   }
 
-  // don't need to check with scrolling because we will scroll to the element
-  if (scrolling) {
-    return true
-  }
-
   if (!progression) {
     return false
   }
@@ -374,9 +369,13 @@ export function isSafari(wnd: Window): boolean {
   )
 }
 
-export function findFirstVisibleLocator(guide: GuidedNavigationDocument) {
+export function findFirstVisibleLocator(
+  guide: GuidedNavigationDocument,
+  scrolling: boolean,
+) {
   return withActiveFrame((activeFrame) => {
     let firstVisibleFragmentId = null
+    let partlyVisibleFragmentId = null
     const window = activeFrame.iframe.contentWindow
 
     for (const { fragment } of collectAllFragments(guide)) {
@@ -389,13 +388,22 @@ export function findFirstVisibleLocator(guide: GuidedNavigationDocument) {
         firstVisibleFragmentId = fragment
         break
       }
+
+      if (isElementVisible(window as ReadiumWindow, element, scrolling)) {
+        partlyVisibleFragmentId ??= fragment
+      }
     }
 
-    if (firstVisibleFragmentId === null) return null
+    const isPartlyVisible = firstVisibleFragmentId === null
+    firstVisibleFragmentId ??= partlyVisibleFragmentId
+    if (firstVisibleFragmentId === null) {
+      return null
+    }
 
     return {
       href: "#",
       type: MediaType.XHTML.mime,
+      isPartlyVisible,
       locations: {
         cssSelector: `#${firstVisibleFragmentId}`,
         fragments: [firstVisibleFragmentId],

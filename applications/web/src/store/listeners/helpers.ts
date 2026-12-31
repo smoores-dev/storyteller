@@ -11,18 +11,15 @@ import {
 import {
   type GuideClip,
   type TocItem,
-  findClip,
+  collectAllFragments,
   getAudiobookLocator,
-  getClip,
   getFragmentForClip,
-  getFragmentNavigation,
   getGuideClips,
   getLocatorForFragment,
   getLocatorWithClosestPositionAsync,
   getResourceHrefFromApiUrl,
 } from "@/reader/BookService"
 import { withActiveFrame } from "@/reader/frameUtils"
-import { readerPlayer } from "@/services/AudioPlayerService"
 import {
   getAudioToTextMap,
   getGuide,
@@ -58,7 +55,7 @@ export function findSegmentForTime(
 
     if (!segment) break
 
-    if (currentTime >= segment.startTime && currentTime <= segment.endTime) {
+    if (currentTime >= segment.startTime && currentTime < segment.endTime) {
       return segment
     }
 
@@ -274,102 +271,130 @@ export const getHrefFromActiveFrame = (frame?: FrameManager) => {
   }, frame)
 }
 
-/**
- * This is necessary in a situation like the following
- * - Text file is very long
- * - ToC locator has a fragment that does not exist in a guide (eg #heading-14 when all the guides are something like #sentence-42. the sentence is then in the heading, but that's impossible to detect from the guide)
- * - there are multiple audio files for said html file (say one for each chapter in a large "part" HTML)
- */
-export async function getClipForLocatorMultipleAudioForOneHtml(
-  locator: Locator,
-) {
-  const publication = getPublication()
-  if (!publication) return
-
-  // we just start at the beginning, there's nothing to do there
-  if (!locator.locations.fragments.length) return
-
+function getNarratedHrefs(publication: Publication) {
   const textToAudioMap = getTextToAudioMap()
-  if (!textToAudioMap) return
+  return publication.readingOrder.items
+    .map((item) => item.href)
+    .filter((href) => textToAudioMap?.has(href))
+}
 
-  const audio = textToAudioMap.get(locator.href)
-  if (!audio) return
-
-  const clips = Array.from(audio.clips.values())
-  if (clips.length === 0) {
-    console.warn("No clips found for locator", locator)
-    return
+export async function readText(publication: Publication, href: string) {
+  try {
+    return (await publication.get(new Link({ href })).readAsString()) ?? null
+  } catch (error) {
+    console.error("Failed to read the text", href, error)
+    return null
   }
-  const guide = await getGuidesForText(publication, locator.href)
+}
 
-  if (!guide || !guide[0]) return
-
-  // if we have an exact match let it slide, or if we only have one clip
-  const clip =
-    findClip(guide[0], locator.href, locator.locations.fragments[0]) ??
-    (clips.length === 1 ? getClip(guide[0], locator) : null)
-
-  if (clip) {
-    return clip
+async function readCurrentText(publication: Publication, href: string) {
+  const resource = getResource()
+  if (resource?.href === href && resource.content) {
+    return resource.content
   }
 
-  let resource = getResource()
-  if (!resource || resource.href !== locator.href) {
-    resource = {
-      href: locator.href,
-      content:
-        (await publication
-          .get(new Link({ href: locator.href }))
-          .readAsString()) ?? null,
-    }
-    registerResource(resource)
+  const content = await readText(publication, href)
+  registerResource({ href, content })
+  return content ?? ""
+}
+
+export function locateClips(content: string, clips: GuideClip[]) {
+  const clipsById = new Map<string, GuideClip>()
+  for (const clip of clips.toReversed()) {
+    clipsById.set(clip.fragment, clip)
+    clipsById.set(clip.sentence, clip)
   }
 
-  if (!resource.content) return // boo
-
-  const fragmentRegex = new RegExp(`id="${locator.locations.fragments[0]}"`)
-
-  // get the second part of the split, this is everything after the fragment
-  const everythingAfterFragment = resource.content.split(fragmentRegex)[1]
-
-  if (!everythingAfterFragment) return
-
-  // now get the first id locator after that fragment (technically it would be better to iterate over all the guide clips and find the first one that has an id locator after that fragment, but that could take a LONG time. for now well just assume its an id)
-
-  const idRegex = new RegExp(`id="([^"]+)"`, "g")
-
-  let attempts = 0
-
-  let result: GuideClip | null = null
-  const matches = everythingAfterFragment.matchAll(idRegex)
-
-  while (attempts < 10) {
-    attempts++
-    // matchall so we can `.next()` if it doesn't work out
-    const id = matches.next().value?.[1]
-
-    if (!id) {
-      console.warn("No id found", everythingAfterFragment)
-      break
+  const offsets = new Map<string, number>()
+  const narrated: { offset: number; clip: GuideClip }[] = []
+  for (const { index, 1: id } of content.matchAll(/\sid=["']([^"']+)["']/g)) {
+    if (!id || offsets.has(id)) {
+      continue
     }
 
-    // now check whether that id has a guide :))))
-    result = findClip(guide[0], locator.href, id) ?? null
-
-    if (result) {
-      break
+    offsets.set(id, index)
+    const clip = clipsById.get(id)
+    if (clip) {
+      narrated.push({ offset: index, clip })
     }
-
-    // okay we have multiple audio files for the same html file, so this is tricky
-    // we will go through the html file manually, find the place where the locator starts, then find the first guide locator afterwards
   }
 
-  if (attempts === 10 && !result) {
-    console.warn("Failed to find clip for locator after 10 attempts", locator)
+  return {
+    offsetOf: (id: string) => offsets.get(id),
+    firstClipFrom: (start: number) =>
+      narrated.find(({ offset }) => offset >= start)?.clip ?? null,
+  }
+}
+
+async function getClipsForText(publication: Publication, href: string) {
+  const [guide] = (await getGuidesForText(publication, href)) ?? []
+  return guide ? getGuideClips(guide).filter((clip) => clip.href === href) : []
+}
+
+export async function getClipForLocator(
+  locator: Locator,
+): Promise<GuideClip | null> {
+  const publication = getPublication()
+  if (!publication) {
     return null
   }
 
-  return result
+  const narratedHrefs = getNarratedHrefs(publication)
+
+  if (!narratedHrefs.includes(locator.href)) {
+    const hrefs = publication.readingOrder.items.map((item) => item.href)
+    const index = hrefs.indexOf(locator.href)
+    if (index === -1) {
+      return null
+    }
+
+    const nextHref = hrefs
+      .slice(index)
+      .find((href) => narratedHrefs.includes(href))
+    if (!nextHref) {
+      return null
+    }
+
+    const [guide] = (await getGuidesForText(publication, nextHref)) ?? []
+    return (guide && getGuideClips(guide)[0]) ?? null
+  }
+
+  const clips = await getClipsForText(publication, locator.href)
+  const fragment = locator.locations.fragments[0]
+  if (!fragment) {
+    return locator.locations.progression ? null : (clips[0] ?? null)
+  }
+
+  const exact = clips.find(
+    (clip) => clip.fragment === fragment || clip.sentence === fragment,
+  )
+  if (exact) {
+    return exact
+  }
+
+  const { offsetOf, firstClipFrom } = locateClips(
+    await readCurrentText(publication, locator.href),
+    clips,
+  )
+  const offset = offsetOf(fragment)
+  return offset === undefined ? (clips[0] ?? null) : firstClipFrom(offset)
+}
+
+export async function getClipNearLocator(
+  locator: Locator,
+): Promise<GuideClip | null> {
+  const clip = await getClipForLocator(locator)
+  const publication = getPublication()
+  if (clip || !publication) {
+    return clip
+  }
+
+  const clips = await getClipsForText(publication, locator.href)
+  const content = await readCurrentText(publication, locator.href)
+  const start = content.length * (locator.locations.progression ?? 0)
+  return (
+    locateClips(content, clips).firstClipFrom(start) ?? clips.at(-1) ?? null
+  )
 }
 
 export async function handleFragmentSkip(
@@ -377,22 +402,47 @@ export async function handleFragmentSkip(
   currentLocator: Locator | null,
   requestTextNavigation: (locator: Locator) => void,
 ) {
-  const guide = getGuide()
-
-  if (!guide || !currentLocator) return
-
-  const fragments = getFragmentNavigation(currentLocator, guide)
-  if (!fragments.previousFragment || !fragments.nextFragment) return
-
-  const fragment =
-    direction === "next" ? fragments.nextFragment : fragments.previousFragment
-
-  let locator = fragment.locator
-
-  if (!fragment.locator) {
-    locator = await getLocatorForFragment(fragment.href, fragment.fragment)
+  const publication = getPublication()
+  if (!publication || !currentLocator) {
+    return
   }
 
+  const clip = await getClipForLocator(currentLocator)
+  if (!clip) {
+    return
+  }
+
+  const [guide] = (await getGuidesForText(publication, clip.href)) ?? []
+  if (!guide) {
+    return
+  }
+
+  const fragments = collectAllFragments(guide)
+  const index = fragments.findIndex(
+    ({ fragment }) => fragment === clip.sentence,
+  )
+  const step = direction === "next" ? 1 : -1
+  const isAhead = direction === "next" && clip.href !== currentLocator.href
+  let target = fragments[isAhead ? index : index + step]
+
+  if (!target) {
+    const narratedHrefs = getNarratedHrefs(publication)
+    const href = narratedHrefs[narratedHrefs.indexOf(clip.href) + step]
+    if (!href) {
+      return
+    }
+
+    const [neighbour] = (await getGuidesForText(publication, href)) ?? []
+    target =
+      neighbour &&
+      collectAllFragments(neighbour).at(direction === "next" ? 0 : -1)
+  }
+
+  if (!target) {
+    return
+  }
+
+  const locator = await getLocatorForFragment(target.href, target.fragment)
   if (!locator) {
     console.error("No locator found")
     return
@@ -405,7 +455,7 @@ export async function handleFragmentSkip(
 export function handleChapterSkip(
   direction: "next" | "previous",
   currentTocItem: TocItem | null,
-  requestTextNavigation: (locator: Locator, resumePlayback: boolean) => void,
+  requestTextNavigation: (locator: Locator) => void,
 ) {
   const publication = getPublication()
 
@@ -427,9 +477,7 @@ export function handleChapterSkip(
 
   if (!nextTocItem || !nextTocItem.locator) return
 
-  const wasPlaying = readerPlayer().getState().playing
-  readerPlayer().pause()
-  requestTextNavigation(nextTocItem.locator, wasPlaying)
+  requestTextNavigation(nextTocItem.locator)
 }
 
 export async function resolveHrefLocator(
@@ -447,18 +495,21 @@ export async function resolveHrefLocator(
   const fragment =
     hashIndex === -1 ? null : decodeURIComponent(href.slice(hashIndex + 1))
 
-  const link = [
+  const candidates = [
     ...publication.readingOrder.items,
     ...(publication.resources?.items ?? []),
-  ].find((candidate) => {
-    const candidateHref = normalize(candidate.href.split("#")[0] ?? "")
-    return (
-      candidateHref === path ||
-      candidateHref.endsWith(`/${path}`) ||
-      path.endsWith(`/${candidateHref}`)
-    )
-  })
-  if (!link) return null
+  ].map((link) => ({ link, path: normalize(link.href.split("#")[0] ?? "") }))
+  const { link } =
+    candidates.find((candidate) => candidate.path === path) ??
+    candidates.find(
+      (candidate) =>
+        candidate.path.endsWith(`/${path}`) ||
+        path.endsWith(`/${candidate.path}`),
+    ) ??
+    {}
+  if (!link) {
+    return null
+  }
 
   if (!link.type?.startsWith("audio/")) {
     return getLocatorWithClosestPositionAsync(
