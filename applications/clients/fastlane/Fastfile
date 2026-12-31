@@ -32,7 +32,12 @@ platform :ios do
         "dev.smoores.Storyteller",
         "dev.smoores.Storyteller.watchkitapp",
         "dev.smoores.Storyteller.widgets"
-      ]
+      ],
+      signing_targets: {
+        "Storyteller (iOS)" => "dev.smoores.Storyteller",
+        "Storyteller (watchOS)" => "dev.smoores.Storyteller.watchkitapp",
+        "Storyteller Widgets (iOS)" => "dev.smoores.Storyteller.widgets"
+      }
     },
     macos: {
       scheme: "Storyteller (macOS)",
@@ -48,7 +53,11 @@ platform :ios do
         "dev.smoores.Storyteller.widgets"
       ],
       # Mac App Store packages are wrapped in a signed installer .pkg
-      match_additional_cert_types: ["mac_installer_distribution"]
+      match_additional_cert_types: ["mac_installer_distribution"],
+      signing_targets: {
+        "Storyteller (macOS)" => "dev.smoores.Storyteller",
+        "Storyteller Widgets (macOS)" => "dev.smoores.Storyteller.widgets"
+      }
     },
     tvos: {
       scheme: "Storyteller (tvOS)",
@@ -59,7 +68,10 @@ platform :ios do
       release_derived_data: ".buildTVRelease",
       asc_platform: "appletvos",
       match_platform: "tvos",
-      match_app_identifiers: ["dev.smoores.Storyteller"]
+      match_app_identifiers: ["dev.smoores.Storyteller"],
+      signing_targets: {
+        "Storyteller (tvOS)" => "dev.smoores.Storyteller"
+      }
     },
     watchos: {
       scheme: "Storyteller (watchOS)",
@@ -86,6 +98,25 @@ platform :ios do
       additional_cert_types: config[:match_additional_cert_types],
       readonly: readonly
     )
+  end
+
+  # project.yml names the Release profiles "match AppStore <bundle id>", but
+  # match appends a timestamp when that name is already taken on the Developer
+  # Portal. Point each target at the profile match actually installed.
+  def use_match_profiles(config)
+    mapping = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] || {}
+    config[:signing_targets].each do |target, app_identifier|
+      profile_name = mapping[app_identifier]
+      UI.user_error!("match installed no profile for #{app_identifier}") unless profile_name
+
+      update_code_signing_settings(
+        use_automatic_signing: false,
+        path: "Storyteller.xcodeproj",
+        targets: [target],
+        build_configurations: ["Release"],
+        profile_name: profile_name
+      )
+    end
   end
 
   # Authenticate to App Store Connect with an API key when one is configured
@@ -194,6 +225,7 @@ platform :ios do
     setup_ci
 
     match_signing(config, "appstore")
+    use_match_profiles(config)
 
     # In CI the Xcode project is regenerated fresh with CURRENT_PROJECT_VERSION=1,
     # so a bare increment would yield build number 2 on every pipeline and App

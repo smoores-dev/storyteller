@@ -47,12 +47,25 @@ sdkmanager --sdk_root="${ANDROID_HOME}" \
     "ndk;27.1.12297006" \
     "platforms;android-36"
 
+# .ci-cache is restored from the GitLab cache when one exists, so only fetch
+# what is missing. Downloads land under a temporary name first so that an
+# interrupted one is never mistaken for a complete file.
+download() {
+    local url="$1" destination="$2"
+    if [[ -f "${destination}" ]]; then
+        echo "Using cached $(basename "${destination}")"
+        return
+    fi
+    curl -fL --retry 3 --retry-delay 5 "${url}" -o "${destination}.partial"
+    mv "${destination}.partial" "${destination}"
+}
+
 mkdir -p "${DOWNLOAD_CACHE}"
-curl -fL --retry 3 --retry-delay 5 "${SWIFT_TOOLCHAIN_URL}" -o "${SWIFT_TOOLCHAIN_PACKAGE}"
+download "${SWIFT_TOOLCHAIN_URL}" "${SWIFT_TOOLCHAIN_PACKAGE}"
 sudo installer -pkg "${SWIFT_TOOLCHAIN_PACKAGE}" -target /
 export PATH="${SWIFT_TOOLCHAIN_PATH}/usr/bin:${PATH}"
 
-curl -fL --retry 3 --retry-delay 5 "${SWIFT_ANDROID_URL}" -o "${SWIFT_ANDROID_ARCHIVE}"
+download "${SWIFT_ANDROID_URL}" "${SWIFT_ANDROID_ARCHIVE}"
 swift sdk install "${SWIFT_ANDROID_ARCHIVE}" --checksum "${SWIFT_ANDROID_CHECKSUM}"
 ANDROID_NDK_HOME="${ANDROID_NDK_HOME}" \
     "${STORYTELLER_SWIFT_ANDROID_SDK_BUNDLE}/swift-android/scripts/setup-android-sdk.sh"

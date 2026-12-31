@@ -175,8 +175,31 @@ apple_release:
           - macos_release
           - tvos_release
 
+# The Swift toolchain, Swift Android SDK, Android SDK/NDK and Gradle caches,
+# which otherwise are downloaded from scratch by every Android job. The key
+# follows the setup script, where every one of those versions is pinned.
+.android_toolchain_cache:
+  variables:
+    FF_USE_FASTZIP: "true"
+    CACHE_COMPRESSION_LEVEL: fastest
+  cache:
+    key:
+      files:
+        - applications/clients/ci_scripts/gitlab_setup_android.sh
+      prefix: android-toolchain
+    paths:
+      - applications/clients/.ci-cache/
+
 android_app:
-  extends: [.macos_runner, .clients-rules, .clients-variables]
+  extends:
+    [
+      .macos_runner,
+      .clients-rules,
+      .clients-variables,
+      .android_toolchain_cache,
+    ]
+  tags:
+    - saas-macos-large-m2pro
   stage: check
   needs: []
   variables:
@@ -234,7 +257,9 @@ clients_testflight:
           - tvos_external_beta
 
 clients_android_release:
-  extends: [.macos_runner, .clients-variables]
+  extends: [.macos_runner, .clients-variables, .android_toolchain_cache]
+  tags:
+    - saas-macos-large-m2pro
   stage: publish
   needs: []
   timeout: 2h
