@@ -4,19 +4,18 @@ title: Self-hosting
 
 # Self-hosting
 
-Storyteller is a _platform_ for immersive reading. We provide tools for
-creating, managing, and reading/listening to ebooks with guided narration.
-Because we rely on open specifications, such as the EPUB 3 Media Overlay spec,
-you can use each part of the Storyteller platform alongside other software as
-well! You're not locked in.
+Storyteller is a _platform_ for readaloud books. We provide tools for creating,
+managing, and reading/listening to them. Because we rely on open specifications,
+such as the EPUB 3 Media Overlay spec, you can use each part of the Storyteller
+platform alongside other software as well! You're not locked in.
 
 **The server** serves a REST API that powers the mobile apps, as well as a web
 interface for managing your Storyteller instance and library of ebooks,
-audiobooks, and readaloud books. This is the component responsible for actually
-aligning audiobooks and ebooks.
+audiobooks, and readaloud books. The server is responsible for actually aligning
+audiobooks and ebooks.
 
 **The mobile apps** provide a reading and listening experience for ebooks,
-audiobooks, and the readaloud books produced by Storyteller.
+audiobooks, and the readaloud books.
 
 As an instance administrator, you'll need to run the Storyteller server. You and
 your users can connect to your instance from the mobile apps, or download the
@@ -48,25 +47,9 @@ started.
 ## How to run the Storyteller server
 
 The Storyteller server (also referred to as the “backend server” or the “web
-server”) is published as a Docker image on the GitLab Container Registry. You
-can manually use the Docker command line interface to pull the image, create a
-container, and start it with a command like the following:
-
-```bash
-export STORYTELLER_SECRET_KEY=$(openssl rand -base64 32)
-
-docker run \
-  -it \
-  --name storyteller \
-  -v ~/Documents/Storyteller:/data:rw \
-  -p 8001:8001 \
-  -e STORYTELLER_SECRET_KEY=$STORYTELLER_SECRET_KEY \
-  registry.gitlab.com/storyteller-platform/storyteller:latest
-```
-
-This will start a basic Storyteller server on port 8001! Any data, including the
-database files and any uploaded or aligned book files will be stored in
-`~/Documents/Storyteller`.
+server”) is published as a Docker image on the GitLab Container Registry. We
+recommend using [Docker Compose](https://docs.docker.com/compose/) to configure
+your server.
 
 <details>
     <summary>What’s a Docker image?</summary>
@@ -85,69 +68,47 @@ database files and any uploaded or aligned book files will be stored in
 
 </details>
 
----
-
-## Docker Compose
-
-It's nice that it's so easy to get Storyteller running (just two commands!), but
-that docker command doesn't exactly roll off the tongue. We recommend using
-Docker Compose, a system for declaratively configuring Docker containers, for
-actually managing your Storyteller instance long-term. To do so, create a new,
-empty folder called "storyteller" (it can be called anything you like, but
-"storyteller" or "Storyteller" will probably be easiest to remember!) and create
-a file within it called `compose.yaml`. This will be our Docker compose
-configuration file.
-
-To start, here's how we could configure Docker compose to run the Storyteller
-container just like we did above with our manual command:
+Create a folder called “Storyteller” somewhere in your home/user directory
+(`/home/<username>` on Linux, `/Users/<username>` on macOS, `C:` on Windows). In
+that folder, make a file called `compose.yaml`. Put the following in that file
+and save it:
 
 ```yaml
 services:
   web:
     image: registry.gitlab.com/storyteller-platform/storyteller:latest
     volumes:
-      - ~/Documents/Storyteller:/data:rw
-    environment:
-      - STORYTELLER_SECRET_KEY=$STORYTELLER_SECRET_KEY
+      - ~/Storyteller:/data:rw
     ports:
       - "8001:8001"
 ```
-
-This will be easier to maintain and modify as you administer your Storyteller
-instance. You can make whatever changes you need, such as choosing a different
-mount location for the volume or a different port for the service to run on.
 
 To run the container with Docker Compose, we use the `compose` subcommand for
 Docker. Here is a quick summary of some useful commands:
 
 - The command `docker compose up` will create and start all containers in the
-  `compose.yaml` file (ours only has one, `web`). You can add the `-d` flag to
-  run the containers in the background.
-- `docker compose down` will stop _and remove_ all containers.
+  `compose.yaml` file (ours only has one, `web`). You can add the `-d` flag (“d”
+  for “daemon”) to run the containers in the background.
+- `docker compose down` will stop _and delete_ all containers.
 - `docker compose start` and `docker compose stop` can be used to start and stop
-  the container, without removing and recreating it.
+  the container, without deleting and recreating it.
 - `docker compose pull` will pull the latest images for all containers in the
   `compose.yaml`.
 - `docker compose logs` will display the logs for the containers. You can add
   the `-f` flag to "follow" the logs — they will stream live from the container
   until you press `Ctrl+C` to stop them.
 
+Usually you'll use `docker compose up -d` to start your containers in the
+background. Then, as needed, you can use `docker compose logs -f` to see your
+logs (you can also see your logs directly in your Storyteller web app, in the
+Settings page).
+
+To update your server, run `docker compose pull`, and then
+`docker compose up -d` again to recreate the container with the new image.
+
 ---
 
 ## Secrets
-
-:::warning{title="Do not skip this step"}
-
-We know, you just want to get Storyteller running so that you can read your
-books! But it’s crucially important that you generate a secure key. Even if you
-aren’t going to expose your Storyteller server to the Internet or share it with
-other users now, will you remember that you skipped this step if that changes in
-the future?
-
-Besides, it’s easy! It probably takes a longer time to read this plea than to
-generate a secret. Trust us, it’s worth it!
-
-:::
 
 Storyteller requires exactly one “secret.” A secret, in software development,
 refers to any piece of information that your users are absolutely not allowed to
@@ -156,10 +117,14 @@ authentication tokens for users. **If someone else knew this secret, they could
 forge authentication tokens for your Storyteller instance.** So it’s important
 that it’s generated securely and kept safe!
 
-Our compose configuration above assumes that your `STORYTELLER_SECRET_KEY` has
-been stored as an environment variable, also called `STORYTELLER_SECRET_KEY`.
-While this is an acceptable mechanism for storing your secret key, it’s both
-simpler and more secure to store it in a file. Here’s how to do that:
+If you don't specify a secret, Storyteller will create one for you and put it in
+your data directory. This is a perfectly acceptable setup, and you don't need to
+change it if you don't want to.
+
+You can also provide Storyteller with a secret key via the environment variable
+`STORYTELLER_SECRET_KEY`. You can _also_ provide it as a mounted file, and tell
+Storyteller where to find the mounted file with the environment variable
+`STORYTELLER_SECRET_KEY_FILE`. Here’s how to do that:
 
 1. First, generate a secure key with your password manager, the `openssl` CLI
    (`openssl rand -base64 32`), or use
@@ -177,15 +142,12 @@ services:
     volumes:
       - ~/Documents/Storyteller:/data:rw
     environment:
-      # IMPORTANT: Change `STORYTELLER_SECRET_KEY` to `STORYTELLER_SECRET_KEY_FILE, and
-      # set the value to exactly `/run/secrets/secret_key`
       - STORYTELLER_SECRET_KEY_FILE=/run/secrets/secret_key
     ports:
       - "8001:8001"
     secrets:
       - secret_key
 
-# IMPORTANT: Add this secrets block
 secrets:
   secret_key:
     file: ./STORYTELLER_SECRET_KEY.txt
