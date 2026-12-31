@@ -1,0 +1,144 @@
+.landing {
+  .sync-figure {
+    .w {
+      position: absolute;
+      top: 0;
+      inset-inline-start: 0;
+      transition: color 120ms ease;
+
+      &.it {
+        font-style: italic;
+      }
+
+      &.now {
+        color: var(--lit);
+      }
+
+      b {
+        font-weight: inherit;
+      }
+    }
+
+    &.han .heard,
+    &[lang="ar"] .heard {
+      font-family: var(--sans);
+    }
+
+    &[dir="rtl"] svg {
+      scale: -1 1;
+    }
+  }
+
+  .sound-row,
+  .word-ruler {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    font: 400 1em/1.2 var(--serif);
+  }
+
+  .word-ruler {
+    width: 0;
+    visibility: hidden;
+    white-space: nowrap;
+
+    .w {
+      position: static;
+      display: inline-block;
+    }
+  }
+
+  .sound-row {
+    svg {
+      position: absolute;
+      left: 0;
+      overflow: visible;
+      stroke: none;
+    }
+
+    .recorded {
+      .peak {
+        fill: light-dark(oklch(0.87 0.012 70), oklch(0.36 0.005 50));
+      }
+
+      .body {
+        fill: light-dark(oklch(0.79 0.014 68), oklch(0.46 0.006 50));
+      }
+    }
+
+    .matched {
+      .peak {
+        fill: light-dark(
+          oklch(from var(--cover-1) 0.8 0.06 h),
+          oklch(from var(--cover-1) 0.5 0.07 h)
+        );
+      }
+
+      .body {
+        fill: oklch(from var(--cover-1) 0.66 0.085 h);
+      }
+    }
+
+    .played {
+      .peak {
+        fill: light-dark(
+          oklch(from var(--cover-1) 0.6 0.09 h),
+          oklch(from var(--cover-1) 0.74 0.085 h)
+        );
+      }
+
+      .body {
+        fill: light-dark(
+          oklch(from var(--cover-1) 0.42 0.09 h),
+          oklch(from var(--cover-1) 0.86 0.07 h)
+        );
+      }
+    }
+  }
+
+  .needle {
+    position: absolute;
+    inset-inline-start: -1px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0;
+  }
+
+  .heard {
+    position: absolute;
+    inset-inline-start: 0;
+    color: var(--soft);
+    font-family: var(--mono);
+    line-height: 1.4;
+
+    span {
+      position: absolute;
+      opacity: 0;
+
+      &.on {
+        opacity: 1;
+      }
+    }
+  }
+
+  &[data-motion="on"] .heard span {
+    transition: opacity 120ms ease;
+  }
+
+  .match {
+    position: absolute;
+    top: -7px;
+    border-radius: 7px;
+    background: var(--note);
+    opacity: 0;
+    transition: background-color 160ms ease;
+
+    &.now {
+      background: light-dark(
+        oklch(from var(--cover-1) 0.9 0.05 h),
+        oklch(from var(--cover-1) 0.36 0.07 h)
+      );
+    }
+  }
+}

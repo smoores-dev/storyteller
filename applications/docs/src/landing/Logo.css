@@ -1,0 +1,55 @@
+.landing {
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+    width: max-content;
+    margin-left: -0.05em;
+    font:
+      400 clamp(2.05rem, 1.7rem + 1.5vw, 2.7rem) / 1.1 "Young Serif",
+      serif;
+    letter-spacing: -0.008em;
+
+    img {
+      flex: none;
+      width: auto;
+      max-width: none;
+      height: 1.3em;
+      margin-top: -0.14em;
+    }
+  }
+
+  .logo.flying {
+    display: none;
+    position: fixed;
+    z-index: calc(var(--ifm-z-index-fixed) + 1);
+    top: 0;
+    left: 0;
+    margin: 0;
+    pointer-events: none;
+
+    > * {
+      position: absolute;
+      top: 0;
+      left: 0;
+      margin: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+  }
+
+  @media (max-width: 359px) {
+    .logo.flying span {
+      opacity: calc(1 - var(--progress) * 1.5);
+    }
+  }
+
+  &[data-motion="on"] .logo.flying {
+    display: block;
+  }
+
+  &[data-motion="on"] h1.logo,
+  &[data-docked] .logo.flying {
+    opacity: 0;
+  }
+}

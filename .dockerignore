@@ -52,6 +52,8 @@
 /applications/estie/estie
 /applications/estie/estie.exe
 /applications/estie/sea-config.json
+!/applications/docs
+/applications/docs/node_modules
 !/applications/web
 !/docker-scripts
 !/scripts

@@ -1,0 +1,63 @@
+.landing .blog {
+  width: min(44rem, var(--room));
+  margin-inline: auto;
+  padding-top: clamp(84px, 11vw, 140px);
+  scroll-margin-top: var(--header);
+  text-align: center;
+
+  ul {
+    display: grid;
+    gap: 14px;
+    margin-top: 26px;
+    font: 400 1.22rem/1.4 var(--serif);
+    list-style: none;
+    text-align: start;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+  }
+
+  span {
+    position: relative;
+    overflow: hidden;
+    overflow: clip;
+
+    &::after {
+      position: absolute;
+      width: 100%;
+      height: 1em;
+      margin-inline-start: 10px;
+      background: radial-gradient(circle, var(--soft) 0.8px, transparent 1.1px)
+        0 100% / 8px 5px repeat-x;
+      opacity: 0.7;
+      content: "";
+    }
+  }
+
+  a {
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  time {
+    color: var(--soft);
+    font: 400 0.98rem / calc(1.4 * 1.22rem) var(--sans);
+    white-space: nowrap;
+  }
+
+  > p {
+    margin-top: 24px;
+    font-size: 1.05rem;
+
+    a {
+      text-decoration: underline;
+    }
+  }
+}

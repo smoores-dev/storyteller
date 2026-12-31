@@ -1,0 +1,91 @@
+body:has(.landing),
+.landing [data-book="holmes"] {
+  --cover-1: rgb(54 97 132);
+  --cover-2: rgb(47 86 118);
+  --on-cover: rgb(243 232 208);
+}
+
+body:has(.landing[data-book="prozess"]),
+.landing [data-book="prozess"] {
+  --cover-1: rgb(70 51 77);
+  --cover-2: rgb(62 45 68);
+  --on-cover: rgb(240 229 205);
+}
+
+body:has(.landing[data-book="lazarillo"]),
+.landing [data-book="lazarillo"] {
+  --cover-1: rgb(172 128 54);
+  --cover-2: rgb(158 117 50);
+  --on-cover: rgb(61 24 50);
+}
+
+body:has(.landing[data-book="kokoro"]),
+.landing [data-book="kokoro"] {
+  --cover-1: rgb(152 60 43);
+  --cover-2: rgb(142 53 37);
+  --on-cover: rgb(246 232 208);
+}
+
+body:has(.landing[data-book="zhaohua"]),
+.landing [data-book="zhaohua"] {
+  --cover-1: rgb(55 89 72);
+  --cover-2: rgb(46 79 63);
+  --on-cover: rgb(243 232 208);
+}
+
+body:has(.landing[data-book="iveret"]),
+.landing [data-book="iveret"] {
+  --cover-1: rgb(66 92 91);
+  --cover-2: rgb(58 81 80);
+  --on-cover: rgb(240 232 212);
+}
+
+body:has(.landing[data-book="kalila"]),
+.landing [data-book="kalila"] {
+  --cover-1: rgb(142 57 43);
+  --cover-2: rgb(130 51 38);
+  --on-cover: rgb(246 232 208);
+}
+
+body:has(.landing) {
+  --bg: light-dark(oklch(0.992 0.005 67.78), oklch(0.19 0.004 48));
+  --fg: light-dark(oklch(0.215 0.014 52), oklch(0.985 0.005 60));
+  --card: light-dark(oklch(0.9876 0.0085 67.73), oklch(0.225 0.005 50));
+  --primary: light-dark(oklch(0.585 0.172 42), oklch(0.705 0.19 47.604));
+  --on-primary: light-dark(oklch(0.99 0.008 74), oklch(0.19 0.03 48));
+  --muted: light-dark(oklch(0.955 0.012 74), oklch(0.269 0.004 50));
+  --soft: light-dark(oklch(0.47 0.024 56), oklch(0.74 0.006 55));
+  --line: light-dark(oklch(0.89 0.012 72), oklch(1 0.003 60 / 13%));
+  --note: light-dark(oklch(0.94 0.052 84), oklch(0.3 0.038 80));
+  --paper: light-dark(#fffdf9, oklch(0.215 0.005 55));
+  --ink: light-dark(oklch(0.235 0.016 55), oklch(0.93 0.008 70));
+  --wash: light-dark(
+    oklch(from var(--cover-1) 0.96 min(calc(c * 0.55), 0.135) h),
+    oklch(from var(--cover-1) 0.27 min(calc(c * 0.6), 0.09) h)
+  );
+  --accent: light-dark(
+    oklch(from var(--cover-1) 0.47 min(c, 0.14) h),
+    oklch(from var(--cover-1) 0.76 min(c, 0.13) h)
+  );
+  --lit: light-dark(
+    oklch(from var(--cover-1) 0.43 0.115 h),
+    oklch(from var(--cover-1) 0.8 0.095 h)
+  );
+  --place: light-dark(
+    oklch(from var(--cover-1) 0.9 0.055 h),
+    oklch(from var(--cover-1) 0.36 0.07 h)
+  );
+
+  background: var(--bg);
+  color-scheme: light;
+}
+
+body:has(.landing),
+.landing .flock {
+  --dim: color-mix(in oklab, var(--ink) 38%, var(--paper));
+  --ahead: color-mix(in oklab, var(--lit) 60%, var(--paper));
+}
+
+[data-theme="dark"] body:has(.landing) {
+  color-scheme: dark;
+}

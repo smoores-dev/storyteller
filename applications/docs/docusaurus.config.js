@@ -172,6 +172,7 @@ const config = {
     ],
     require.resolve("docusaurus-lunr-search"),
     "./plugins/fetch-contributors.ts",
+    "./plugins/latest-posts.ts",
     "./plugins/studio-sidebar.ts",
     tailwindPlugin,
   ],
@@ -194,7 +195,7 @@ const config = {
         title: "Storyteller",
         logo: {
           alt: "Storyteller Logo",
-          src: "img/Storyteller_Logo.png",
+          src: "img/logo-small.webp",
         },
         items: [
           {

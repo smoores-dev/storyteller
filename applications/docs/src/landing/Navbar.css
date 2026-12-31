@@ -1,0 +1,55 @@
+body:has(.landing) {
+  .navbar {
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .navbar__item:has([href$="/versions"]) {
+    display: none;
+  }
+
+  .navbar__inner .navbar__brand {
+    transition: opacity 120ms ease;
+  }
+
+  @media (max-width: 996px) {
+    .navbar__search {
+      display: none;
+    }
+  }
+
+  @media (max-width: 359px) {
+    .navbar__title {
+      width: 0;
+      visibility: hidden;
+    }
+  }
+
+  @media (min-width: 997px) and (max-width: 1119px) {
+    .navbar {
+      --ifm-navbar-item-padding-horizontal: 0.5rem;
+    }
+
+    .navbar__item {
+      white-space: nowrap;
+    }
+
+    .navbar__search-input {
+      width: 8.5rem;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+body:has(.landing:not([data-docked])) {
+  .navbar {
+    border-color: transparent;
+    background-color: var(--bg);
+  }
+
+  .navbar__inner .navbar__brand {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

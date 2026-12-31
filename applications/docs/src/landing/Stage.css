@@ -1,0 +1,348 @@
+.landing {
+  .stage {
+    --shell-paper: var(--paper);
+    --shell-window: light-dark(#fffdf9, oklch(0.24 0.005 50));
+    --shell-phone: light-dark(#121214, #2c2c30);
+    --shell-ereader: light-dark(#404145, #4b4c51);
+    --shell-watch: light-dark(#1d1d20, #38383d);
+    --shell-tv: light-dark(#19191b, #333338);
+    --face-paper: var(--paper);
+    --face-window: var(--shell-window);
+    --face-phone: var(--paper);
+    --face-ereader: light-dark(#ebe9e3, #d3d1ca);
+    --ink-ereader: #201f1c;
+    --face-watch: #060607;
+    --face-tv: #0b0b0d;
+
+    position: sticky;
+    z-index: 5;
+    top: var(--header);
+    height: var(--stage);
+    margin-inline: calc(var(--edge) * -1);
+  }
+
+  .screen-ruler {
+    position: absolute;
+    top: 0;
+    width: 0;
+    height: calc(100svh - var(--header));
+    visibility: hidden;
+  }
+
+  .haze {
+    --ground: color-mix(
+      in srgb,
+      var(--wash) calc(var(--tint, 0) * 100%),
+      var(--bg)
+    );
+    position: absolute;
+    inset: -90px 0 -26px;
+    background: linear-gradient(
+      transparent,
+      var(--ground) 90px calc(100% - 26px),
+      transparent
+    );
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  &[data-solid] .haze {
+    opacity: 1;
+  }
+
+  .demo {
+    position: absolute;
+    inset: 0 var(--edge);
+    font-optical-sizing: none;
+  }
+
+  &:not([data-ready]) .demo {
+    visibility: hidden;
+  }
+
+  .behind-frame,
+  .screen,
+  .before-frame {
+    position: absolute;
+    inset: 0;
+  }
+
+  .before-frame {
+    pointer-events: none;
+  }
+
+  .frame,
+  .frame i {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: color-mix(
+      in oklab,
+      var(--to) calc(var(--amount, 0) * 100%),
+      var(--from)
+    );
+  }
+
+  .frame {
+    box-shadow:
+      0 0 0 1px light-dark(oklch(0.4 0.03 60 / 0.13), oklch(1 0 0 / 0.11)),
+      0 2px 5px oklch(0.3 0.03 60 / 0.09),
+      0 9px 18px -8px oklch(0.3 0.03 60 / 0.3);
+    will-change: transform, width, height;
+
+    @media (min-width: 600px) and (min-height: 520px) {
+      box-shadow:
+        0 0 0 1px light-dark(oklch(0.4 0.03 60 / 0.13), oklch(1 0 0 / 0.11)),
+        0 2px 6px oklch(0.3 0.03 60 / 0.08),
+        0 26px 60px -18px oklch(0.3 0.03 60 / 0.34);
+    }
+  }
+
+  .layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    color: var(--ink);
+  }
+
+  .modes {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--card);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 6px 18px -4px oklch(0.3 0.03 60 / 0.2);
+    pointer-events: auto;
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition:
+        background-color 150ms ease,
+        color 150ms ease;
+
+      &[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--paper);
+      }
+
+      @media (max-width: 374px) {
+        padding: 0 8px;
+      }
+
+      @media (min-width: 997px) and (min-height: 520px) {
+        height: 40px;
+        padding: 0 15px;
+        font-size: 0.94rem;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        &:not([aria-pressed="true"]):hover {
+          background: color-mix(in oklab, var(--accent) 12%, transparent);
+        }
+      }
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    &.bare svg {
+      display: none;
+    }
+  }
+
+  .strap {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+
+    i {
+      position: absolute;
+      left: 17%;
+      width: 66%;
+      height: 40%;
+      background: light-dark(#34343a, #4a4a51);
+
+      &:first-child {
+        bottom: 88%;
+        border-radius: 12px 12px 0 0;
+        mask: linear-gradient(transparent, #000 85%);
+      }
+
+      &:nth-child(2) {
+        top: 88%;
+        border-radius: 0 0 12px 12px;
+        mask: linear-gradient(#000 15%, transparent);
+      }
+    }
+
+    b {
+      position: absolute;
+      top: 27%;
+      right: -3.5%;
+      width: 5%;
+      height: 17%;
+      border-radius: 0 4px 4px 0;
+      background: light-dark(#55555c, #6b6b72);
+    }
+  }
+
+  .stand {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+
+    i {
+      position: absolute;
+      left: 24%;
+      width: clamp(16px, 5%, 34px);
+      height: clamp(10px, 2.2vw, 16px);
+      background: var(--shell-tv);
+      clip-path: polygon(
+        42% 0,
+        62% 0,
+        100% 100%,
+        82% 100%,
+        52% 26%,
+        18% 100%,
+        0 100%
+      );
+
+      &:last-child {
+        right: 24%;
+        left: auto;
+      }
+    }
+  }
+
+  .unit {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: #0d0d0f;
+    opacity: 0;
+
+    img {
+      width: 100%;
+    }
+
+    &.phone {
+      padding: 5px;
+      border-radius: 26px;
+      box-shadow:
+        0 0 0 1.5px light-dark(#55555c, #6b6b72),
+        0 20px 40px -10px oklch(0.25 0.03 60 / 0.42);
+
+      img {
+        border-radius: 21px;
+      }
+    }
+
+    &.watch {
+      padding: 7px;
+      border-radius: 28%/24%;
+      box-shadow:
+        0 0 0 1.5px light-dark(#55555c, #6b6b72),
+        0 16px 30px -8px oklch(0.25 0.03 60 / 0.42);
+
+      img {
+        border-radius: 25%/21%;
+      }
+    }
+  }
+
+  .flock {
+    --paper: color-mix(
+      in oklab,
+      var(--to) calc(var(--amount, 0) * 100%),
+      var(--from)
+    );
+  }
+
+  .flock span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--ink);
+    font: 400 20px/1 var(--serif);
+    white-space: pre;
+    transform-origin: 0 0;
+    transition: color 100ms linear;
+
+    &.it {
+      font-style: italic;
+    }
+
+    &.han {
+      width: 1em;
+      text-align: center;
+    }
+
+    &.dim {
+      color: var(--dim);
+      transition: none;
+    }
+
+    &.ahead {
+      color: var(--ahead);
+      transition: none;
+    }
+
+    &.lit {
+      color: var(--lit);
+    }
+
+    &.page {
+      color: var(--ink-ereader);
+    }
+
+    &.bright {
+      color: #fff;
+    }
+
+    &.half {
+      color: rgb(255 255 255 / 0.74);
+    }
+
+    &.faint {
+      color: rgb(255 255 255 / 0.5);
+    }
+
+    b {
+      font-weight: inherit;
+    }
+  }
+
+  @media (min-width: 997px), (min-width: 640px) and (max-height: 519px) {
+    .stage {
+      grid-area: 1/2/3/3;
+      align-self: start;
+      margin: 0;
+    }
+
+    .demo {
+      inset: 0;
+    }
+
+    .haze {
+      display: none;
+    }
+  }
+}
