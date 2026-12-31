@@ -7,7 +7,7 @@ cd "${SCRIPT_DIR}/.."
 
 usage() {
     cat <<'EOF'
-Usage: scripts/androidbuild [--swift-only|--apk-only] [--debug]
+Usage: scripts/androidbuild [--swift-only|--apk-only] [--debug|--release]
 
 Cross-compiles the StorytellerAndroidBridge dynamic library (AndroidApp/swift, with
 jextract-generated JNI bindings) using the Swift SDK for Android, stages it
@@ -20,6 +20,9 @@ Options:
   --swift-only    Build and stage the Swift .so files, skip Gradle.
   --apk-only      Reuse staged Swift libraries (must match the selected mode).
   --debug         Disable optimization and enable debugging on both sides.
+  --release       Build the release variant (dev.smoores.Storyteller, no .dev3
+                  suffix) as both an APK and a Play Store bundle. Signed only
+                  when the ANDROID_SIGNING_* variables are set.
 
 Environment:
   ANDROID_HOME                Android SDK path. Default: ~/Library/Android/sdk
@@ -38,16 +41,19 @@ SWIFT_ONLY=0
 APK_ONLY=0
 SWIFT_CONFIGURATION=release
 DEBUG_BUILD=false
+RELEASE_BUILD=0
 for arg in "$@"; do
     case "${arg}" in
     -h | --help) usage; exit 0 ;;
     --swift-only) SWIFT_ONLY=1 ;;
     --apk-only) APK_ONLY=1 ;;
     --debug) SWIFT_CONFIGURATION=debug; DEBUG_BUILD=true ;;
+    --release) RELEASE_BUILD=1 ;;
     *) usage >&2; exit 2 ;;
     esac
 done
-if [[ "${SWIFT_ONLY}" -eq 1 && "${APK_ONLY}" -eq 1 ]]; then
+if [[ "${SWIFT_ONLY}" -eq 1 && "${APK_ONLY}" -eq 1 ]] ||
+    [[ "${RELEASE_BUILD}" -eq 1 && "${DEBUG_BUILD}" == true ]]; then
     usage >&2
     exit 2
 fi
@@ -202,6 +208,12 @@ if [[ "${SWIFT_ONLY}" -eq 0 ]]; then
         echo "Staged Swift libraries do not match ${SWIFT_CONFIGURATION}; run a full build first." >&2
         exit 1
     fi
-    (cd AndroidApp && ./gradlew :app:assembleDebug -Pstoryteller.debugBuild="${DEBUG_BUILD}")
-    echo "APK: AndroidApp/app/build/outputs/apk/debug/app-debug.apk"
+    if [[ "${RELEASE_BUILD}" -eq 1 ]]; then
+        (cd AndroidApp && ./gradlew :app:assembleRelease :app:bundleRelease)
+        echo "APK: AndroidApp/app/build/outputs/apk/release/"
+        echo "AAB: AndroidApp/app/build/outputs/bundle/release/app-release.aab"
+    else
+        (cd AndroidApp && ./gradlew :app:assembleDebug -Pstoryteller.debugBuild="${DEBUG_BUILD}")
+        echo "APK: AndroidApp/app/build/outputs/apk/debug/app-debug.apk"
+    fi
 fi

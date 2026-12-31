@@ -1,4 +1,5 @@
-## fastlane documentation
+fastlane documentation
+----
 
 # Installation
 
@@ -79,6 +80,33 @@ Build and push a new release build of the macOS app to TestFlight
 
 Build and push a new release build of the tvOS app to TestFlight
 
+### ios ios_external_beta
+
+```sh
+[bundle exec] fastlane ios ios_external_beta
+```
+
+Build the iOS app and distribute it to the external TestFlight group named by
+TESTFLIGHT_EXTERNAL_GROUP
+
+### ios macos_external_beta
+
+```sh
+[bundle exec] fastlane ios macos_external_beta
+```
+
+Build the macOS app and distribute it to the external TestFlight group named by
+TESTFLIGHT_EXTERNAL_GROUP
+
+### ios tvos_external_beta
+
+```sh
+[bundle exec] fastlane ios tvos_external_beta
+```
+
+Build the tvOS app and distribute it to the external TestFlight group named by
+TESTFLIGHT_EXTERNAL_GROUP
+
 ### ios beta_all
 
 ```sh
@@ -93,7 +121,7 @@ Build and push new release builds of all Apple platforms to TestFlight
 [bundle exec] fastlane ios ios_release
 ```
 
-Build and push a new release build of the iOS app to the App Store
+Build, upload, and submit the iOS app to the App Store for a stable tag
 
 ### ios macos_release
 
@@ -101,7 +129,7 @@ Build and push a new release build of the iOS app to the App Store
 [bundle exec] fastlane ios macos_release
 ```
 
-Build and push a new release build of the macOS app to the Mac App Store
+Build, upload, and submit the macOS app to the Mac App Store for a stable tag
 
 ### ios tvos_release
 
@@ -109,7 +137,7 @@ Build and push a new release build of the macOS app to the Mac App Store
 [bundle exec] fastlane ios tvos_release
 ```
 
-Build and push a new release build of the tvOS app to the App Store
+Build, upload, and submit the tvOS app to the App Store for a stable tag
 
 ### ios release_all
 
@@ -127,7 +155,23 @@ Build and push new release builds of all Apple platforms to the App Store
 
 Generate or renew certs and provisioning profiles for every platform. Writes to
 the Developer Portal and match storage; requires Apple and GitLab credentials.
-Build lanes only ever read what this lane provisions.
+Build lanes only ever read what this lane provisions. Pass type:appstore to skip
+development profiles, which need at least one registered device per platform (CI
+only uses the appstore ones).
+
+---
+
+## Android
+
+### android play_beta
+
+```sh
+[bundle exec] fastlane android play_beta
+```
+
+Upload the release bundle built by `scripts/androidbuild --release` to a Google
+Play testing track (PLAY_TRACK, default: beta, i.e. open testing). Authenticates
+with the service account key at SUPPLY_JSON_KEY.
 
 ---
 

@@ -4,5 +4,7 @@ apple_id("shane@friedmans.us") # Your Apple Developer Portal username
 itc_team_id("126414857") # App Store Connect Team ID
 team_id("XZZA7493Q2") # Developer Portal Team ID
 
+package_name("dev.smoores.Storyteller") # Google Play package name
+
 # For more information about the Appfile, see:
 #     https://docs.fastlane.tools/advanced/#appfile

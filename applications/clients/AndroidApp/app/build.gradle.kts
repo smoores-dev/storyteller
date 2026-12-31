@@ -26,6 +26,11 @@ val developmentDebugging = providers.gradleProperty("storyteller.debugBuild")
 val defaultAppIdSuffix = ".dev3"
 val appIdSuffix = System.getenv("STORYTELLER_ANDROID_APP_ID_SUFFIX") ?: defaultAppIdSuffix
 
+// Release pipelines derive both from the tag and the pipeline; Google Play
+// rejects a versionCode it has already seen.
+val appVersionCode = System.getenv("STORYTELLER_ANDROID_VERSION_CODE")?.toInt() ?: 1
+val appVersionName = System.getenv("STORYTELLER_ANDROID_VERSION_NAME") ?: "0.1"
+
 val ciSigningKeystorePath = System.getenv("ANDROID_SIGNING_KEYSTORE_PATH")
 val ciSigningStorePassword = System.getenv("ANDROID_SIGNING_STORE_PASSWORD")
 val ciSigningKeyAlias = System.getenv("ANDROID_SIGNING_KEY_ALIAS")
@@ -40,8 +45,8 @@ android {
         applicationId = "dev.smoores.Storyteller"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = appVersionCode
+        versionName = appVersionName
         manifestPlaceholders["appLabel"] = "Storyteller v3"
         ndk {
             abiFilters += "arm64-v8a"
@@ -50,6 +55,9 @@ android {
 
     buildTypes {
         getByName("release") {
+            // The release build ships as dev.smoores.Storyteller and replaces
+            // the v2 app in place, so it drops the "v3" label.
+            manifestPlaceholders["appLabel"] = "Storyteller"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -86,6 +94,11 @@ android {
         }
         buildTypes {
             getByName("debug") {
+                signingConfig = signingConfigs.getByName("ci")
+            }
+            // Without the signing variables, assembleRelease produces
+            // app-release-unsigned.apk.
+            getByName("release") {
                 signingConfig = signingConfigs.getByName("ci")
             }
         }

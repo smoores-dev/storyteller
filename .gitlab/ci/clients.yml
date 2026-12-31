@@ -18,6 +18,14 @@
       when: manual
       allow_failure: true
 
+# A `clients-v*` tag (clients-v3.0.0-beta.1) publishes the mobile apps; the
+# jobs are at the end of this file.
+.clients-release-rules:
+  rules:
+    - if:
+        '$CI_COMMIT_TAG =~
+        /^clients-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+
 .macos_runner:
   tags:
     - saas-macos-medium-m1
@@ -66,6 +74,7 @@ apple_setup:
     - if:
         '$CI_COMMIT_TAG =~
         /^apple-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+    - !reference [.clients-release-rules, rules]
     - if:
         ($CI_PIPELINE_SOURCE == "merge_request_event" || ($CI_COMMIT_BRANCH ==
         "main" && $CI_COMMIT_TAG == null))
@@ -185,3 +194,154 @@ android_app:
     expire_in: 1 week
     paths:
       - storyteller-debug.apk
+
+# --- Mobile release: a `clients-v*` tag ---
+#
+# Publishes iOS, macOS and tvOS to the external TestFlight group, builds the signed Android
+# release (dev.smoores.Storyteller) into the package registry and, when a Play
+# service account is configured, onto a Google Play testing track, then creates
+# a GitLab release linking to all of them.
+#
+# Required CI/CD variables (protected, so `clients-v*` must be a protected tag):
+#   EXPO_ASC_KEY_ID / EXPO_ASC_ISSUER_ID / EXPO_ASC_API_KEY_BASE64
+#       App Store Connect API key (App Manager role).
+#   TESTFLIGHT_EXTERNAL_GROUP   Name of the external TestFlight group.
+#   CLIENTS_TESTFLIGHT_URL      Public TestFlight link of that group.
+#   ANDROID_RELEASE_SIGNING_KEYSTORE_BASE64 / _STORE_PASSWORD / _KEY_ALIAS /
+#   _KEY_PASSWORD               Keystore that signs dev.smoores.Storyteller.
+#       Must be the upload key Google Play already knows for the app.
+#   ANDROID_RELEASE_SIGNING_CERT_SHA256   Optional; when set, the APK must be
+#       signed by this certificate (apksigner's SHA-256 digest format).
+#   ANDROID_VERSION_CODE_OFFSET Optional; added to the pipeline IID to form
+#       the versionCode, which must exceed every versionCode Play has seen.
+#   SUPPLY_JSON_KEY             Optional, type File: Google Play service account
+#       key. Without it the Play upload is skipped.
+#   PLAY_TRACK                  Optional Play track, default "beta" (open
+#       testing); "alpha" is closed testing, "internal" internal testing.
+
+clients_testflight:
+  extends: [.apple_fastlane_job, .apple_deploy_variables]
+  stage: publish
+  # Includes waiting for App Store Connect to process the build.
+  timeout: 2h
+  rules:
+    - !reference [.clients-release-rules, rules]
+  parallel:
+    matrix:
+      - FASTLANE_LANE:
+          - ios_external_beta
+          - macos_external_beta
+          - tvos_external_beta
+
+clients_android_release:
+  extends: [.macos_runner, .clients-variables]
+  stage: publish
+  needs: []
+  timeout: 2h
+  rules:
+    - !reference [.clients-release-rules, rules]
+  variables:
+    GRADLE_USER_HOME: $CI_PROJECT_DIR/applications/clients/.ci-cache/gradle
+    JAVA_HOME: /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+  before_script:
+    - cd applications/clients
+    # The release build is signed with its own key, not the shared debug key
+    # the .dev3 builds use.
+    - export
+      ANDROID_SIGNING_KEYSTORE_BASE64="${ANDROID_RELEASE_SIGNING_KEYSTORE_BASE64:?ANDROID_RELEASE_SIGNING_KEYSTORE_BASE64
+      is required}"
+    - export
+      ANDROID_SIGNING_STORE_PASSWORD="${ANDROID_RELEASE_SIGNING_STORE_PASSWORD:-}"
+    - export ANDROID_SIGNING_KEY_ALIAS="${ANDROID_RELEASE_SIGNING_KEY_ALIAS:-}"
+    - export
+      ANDROID_SIGNING_KEY_PASSWORD="${ANDROID_RELEASE_SIGNING_KEY_PASSWORD:-}"
+    - export
+      ANDROID_SIGNING_CERT_SHA256="${ANDROID_RELEASE_SIGNING_CERT_SHA256:-}"
+    - source ci_scripts/gitlab_setup_android.sh
+    - ./scripts/genicons
+  script:
+    - export VERSION="${CI_COMMIT_TAG#clients-}"
+    - export VERSION="${VERSION#v}"
+    - export STORYTELLER_ANDROID_VERSION_NAME="${VERSION}"
+    - export STORYTELLER_ANDROID_VERSION_CODE="$((
+      ${ANDROID_VERSION_CODE_OFFSET:-0} + CI_PIPELINE_IID ))"
+    - echo "Building ${STORYTELLER_ANDROID_VERSION_NAME}
+      (${STORYTELLER_ANDROID_VERSION_CODE})"
+    - ./scripts/androidbuild --release
+    - ci_scripts/gitlab_publish_android_release.sh
+  artifacts:
+    name: storyteller-clients-android-release-$CI_COMMIT_TAG
+    expire_in: 1 week
+    paths:
+      - Storyteller-*.apk
+      - applications/clients/AndroidApp/app/build/outputs/bundle/release/app-release.aab
+      - applications/clients/AndroidApp/app/build/outputs/mapping/release/mapping.txt
+
+clients_play_beta:
+  stage: publish
+  image: ruby:3.4
+  needs:
+    - job: clients_android_release
+      artifacts: true
+  rules:
+    - if:
+        '$SUPPLY_JSON_KEY && $CI_COMMIT_TAG =~
+        /^clients-v?\d+\.\d+\.\d+(?:-(?:alpha|beta|rc|experimental|dev|test|preview)(?:\.\d+)?)?$/'
+  variables:
+    BUNDLE_PATH: vendor/bundle
+    LANG: C.UTF-8
+    LC_ALL: C.UTF-8
+  script:
+    - cd applications/clients
+    - bundle install
+    - bundle exec fastlane android play_beta
+
+prerelease-clients:
+  extends: .prerelease-base
+  variables:
+    PACKAGE: clients
+  rules:
+    - !reference [.clients-release-rules, rules]
+
+release-clients:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - job: prerelease-clients
+      artifacts: true
+    - job: clients_testflight
+      artifacts: false
+    - job: clients_android_release
+      artifacts: false
+    - job: clients_play_beta
+      artifacts: false
+      optional: true
+  rules:
+    - !reference [.clients-release-rules, rules]
+  script:
+    - |
+      set -eu
+
+      : "${CLIENTS_TESTFLIGHT_URL:?Set CLIENTS_TESTFLIGHT_URL to the public TestFlight link}"
+
+      version="${CI_COMMIT_TAG#clients-}"
+      version="${version#v}"
+      apk_url="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/storyteller-clients-android/$version/Storyteller-$version.apk"
+
+      set -- \
+        --assets-link "{\"name\":\"iOS, macOS and tvOS (TestFlight)\",\"url\":\"$CLIENTS_TESTFLIGHT_URL\"}" \
+        --assets-link "{\"name\":\"Android (APK)\",\"url\":\"$apk_url\",\"link_type\":\"package\"}"
+      # The Play upload only runs when a service account is configured.
+      if [ -n "${SUPPLY_JSON_KEY:-}" ]; then
+        set -- "$@" \
+          --assets-link "{\"name\":\"Android (Google Play beta)\",\"url\":\"https://play.google.com/apps/testing/dev.smoores.Storyteller\"}"
+      fi
+
+      release-cli create \
+        --name "Release $CI_COMMIT_TAG" \
+        --description release_notes.md \
+        --tag-name "$CI_COMMIT_TAG" \
+        --ref "$CI_COMMIT_SHA" \
+        "$@"

@@ -108,12 +108,12 @@ platform :ios do
   end
 
   # Extract the numeric marketing version from a CI tag like
-  # "apple-v3.0.0" or "apple-v3.0.0-beta.1".
+  # "apple-v3.0.0", "apple-v3.0.0-beta.1" or "clients-v3.0.0-beta.1".
   def release_version_from_tag
     tag = ENV["CI_COMMIT_TAG"]
     return nil unless tag
 
-    match = tag.match(/^apple-v?(\d+\.\d+\.\d+)/)
+    match = tag.match(/^(?:apple|clients)-v?(\d+\.\d+\.\d+)/)
     return nil unless match
 
     match[1]
@@ -173,7 +173,22 @@ platform :ios do
     end
   end
 
-  def release_build(platform_key, testflight: false, select_existing_build: false)
+  # The "What to Test" text App Store Connect requires for external testers.
+  def testflight_changelog
+    return ENV["TESTFLIGHT_CHANGELOG"] if ENV["TESTFLIGHT_CHANGELOG"]
+
+    tag = ENV["CI_COMMIT_TAG"]
+    return "A new Storyteller beta build." unless tag
+
+    version = tag.sub(/^(?:apple|clients)-v?/, "")
+    notes = "Storyteller #{version}."
+    if ENV["CI_PROJECT_URL"]
+      notes += " Release notes: #{ENV['CI_PROJECT_URL']}/-/releases/#{tag}"
+    end
+    notes
+  end
+
+  def release_build(platform_key, testflight: false, external: false, select_existing_build: false)
     config = PLATFORMS[platform_key]
 
     setup_ci
@@ -203,10 +218,27 @@ platform :ios do
         destination: config[:release_destination],
       )
 
-      upload_to_testflight(
-        app_platform: config[:asc_platform],
-        skip_waiting_for_build_processing: true
-      )
+      if external
+        group = ENV["TESTFLIGHT_EXTERNAL_GROUP"]
+        UI.user_error!("TESTFLIGHT_EXTERNAL_GROUP is not set") if group.to_s.empty?
+
+        # A build can only be handed to external testers once App Store
+        # Connect has finished processing it, so this waits. The first build
+        # of each marketing version also goes through Beta App Review before
+        # testers can install it.
+        upload_to_testflight(
+          app_platform: config[:asc_platform],
+          distribute_external: true,
+          groups: [group],
+          changelog: testflight_changelog,
+          notify_external_testers: true
+        )
+      else
+        upload_to_testflight(
+          app_platform: config[:asc_platform],
+          skip_waiting_for_build_processing: true
+        )
+      end
     elsif select_existing_build
       upload_to_app_store(
         platform: config[:asc_platform],
@@ -283,6 +315,24 @@ platform :ios do
     release_build(:tvos, testflight: true)
   end
 
+  desc "Build the iOS app and distribute it to the external TestFlight group
+    named by TESTFLIGHT_EXTERNAL_GROUP"
+  lane :ios_external_beta do
+    release_build(:ios, testflight: true, external: true)
+  end
+
+  desc "Build the macOS app and distribute it to the external TestFlight group
+    named by TESTFLIGHT_EXTERNAL_GROUP"
+  lane :macos_external_beta do
+    release_build(:macos, testflight: true, external: true)
+  end
+
+  desc "Build the tvOS app and distribute it to the external TestFlight group
+    named by TESTFLIGHT_EXTERNAL_GROUP"
+  lane :tvos_external_beta do
+    release_build(:tvos, testflight: true, external: true)
+  end
+
   desc "Build and push new release builds of all Apple platforms to TestFlight"
   lane :beta_all do
     ios_beta
@@ -318,13 +368,43 @@ platform :ios do
 
   desc "Generate or renew certs and provisioning profiles for every platform.
     Writes to the Developer Portal and match storage; requires Apple and GitLab
-    credentials. Build lanes only ever read what this lane provisions."
-  lane :provision do
+    credentials. Build lanes only ever read what this lane provisions.
+    Pass type:appstore to skip development profiles, which need at least one
+    registered device per platform (CI only uses the appstore ones)."
+  lane :provision do |options|
+    types = options[:type] ? [options[:type]] : ["development", "appstore"]
     MATCH_PLATFORM_KEYS.each do |platform_key|
       config = PLATFORMS[platform_key]
-      ["development", "appstore"].each do |type|
+      types.each do |type|
         match_signing(config, type, readonly: false)
       end
     end
+  end
+end
+
+platform :android do
+  desc "Upload the release bundle built by `scripts/androidbuild --release` to
+    a Google Play testing track (PLAY_TRACK, default: beta, i.e. open testing).
+    Authenticates with the service account key at SUPPLY_JSON_KEY."
+  lane :play_beta do
+    # Lane code can run from either the project dir or its `fastlane/` dir
+    root = [Dir.pwd, File.dirname(Dir.pwd)].find do |dir|
+      File.directory?(File.join(dir, "AndroidApp"))
+    end
+    UI.user_error!("Could not find AndroidApp from #{Dir.pwd}") unless root
+    outputs = File.join(root, "AndroidApp/app/build/outputs")
+    mapping = File.join(outputs, "mapping/release/mapping.txt")
+
+    upload_to_play_store(
+      track: ENV.fetch("PLAY_TRACK", "beta"),
+      aab: File.join(outputs, "bundle/release/app-release.aab"),
+      mapping: File.exist?(mapping) ? mapping : nil,
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "completed"),
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
   end
 end
