@@ -2,6 +2,8 @@ import { createHash } from "node:crypto"
 import { createWriteStream } from "node:fs"
 import { type FileHandle, mkdir, open, stat } from "node:fs/promises"
 import { relative, dirname, extname } from "node:path"
+import { type Readable } from "node:stream"
+import { pipeline } from "node:stream/promises"
 
 import { createReadableStreamFromReadable } from "@remix-run/node"
 import contentDisposition from "content-disposition"
@@ -9,7 +11,7 @@ import { after } from "next/server"
 import { ZipFile } from "yazl"
 
 import { Audiobook } from "@storyteller/audiobooks"
-import { Epub } from "@storyteller/epub"
+import { Epub, MemoryAdapter } from "@storyteller/epub"
 import { scratchPath } from "@storyteller/fs"
 import { MediaType } from "@storyteller/media-types"
 
@@ -81,19 +83,24 @@ async function getFilepath(
   const zipFilepath = scratchPath("storyteller-downloads", `${book.uuid}.zip`)
   await mkdir(dirname(zipFilepath), { recursive: true })
 
-  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
-  const { promise, resolve } = Promise.withResolvers<void>()
+  const epubPath = rpf
+    ? (book.readaloud?.filepath ?? book.ebook?.filepath)
+    : null
+  using epub = epubPath ? await Epub.using(MemoryAdapter).from(epubPath) : null
+
   const zipfile = new ZipFile()
-  const writeStream = createWriteStream(zipFilepath)
-  writeStream.on("close", () => {
-    resolve()
-  })
-  using stack = new DisposableStack()
-  stack.defer(() => {
-    writeStream.close()
+  const zipStream = zipfile.outputStream as Readable
+  zipfile.on("error", (error: Error) => {
+    zipStream.destroy(error)
   })
 
-  zipfile.outputStream.pipe(writeStream)
+  const written = pipeline(zipStream, createWriteStream(zipFilepath))
+  const settled = written.catch(() => undefined)
+  await using stack = new AsyncDisposableStack()
+  stack.defer(async () => {
+    zipfile.end()
+    await settled
+  })
 
   for (const audioFile of audioFiles) {
     zipfile.addFile(audioFile, relative(filepath, audioFile), {
@@ -102,9 +109,6 @@ async function getFilepath(
   }
 
   if (rpf) {
-    const epubPath = book.readaloud?.filepath ?? book.ebook?.filepath
-    using epub = epubPath ? await Epub.from(epubPath) : null
-
     using audiobook = await Audiobook.from(...audioFiles)
 
     const audiocover = await getExtractedCover(book, "audiobook")
@@ -173,7 +177,7 @@ async function getFilepath(
   }
 
   zipfile.end()
-  await promise
+  await written
 
   return zipFilepath
 }
@@ -307,14 +311,14 @@ export const GET = withHasPermission<Params>("bookRead", {
       }
       const parsedEnd = parseInt(endString.trim(), 10)
       if (!Number.isNaN(parsedEnd)) {
-        end = parsedEnd
+        end = Math.min(parsedEnd, stats.size - 1)
       }
     } catch {
       // If the ranges weren't valid, then leave the defaults
     }
   }
 
-  if (start > stats.size - 1) {
+  if (start > end) {
     return new Response(null, {
       status: 416,
       headers: { "Content-Range": `bytes */${stats.size}` },

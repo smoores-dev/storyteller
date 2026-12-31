@@ -157,12 +157,12 @@ export const GET = withHasPermission<Params>("bookRead")(async (
       throw error
     }
 
-    if (await isFile(original)) {
+    if (await isNonEmptyFile(original)) {
       return await streamPartialFile(request, original)
     }
 
     const processed = getProcessedAudioFilepath(book, basename(requestedFile))
-    if (await isFile(processed)) {
+    if (await isNonEmptyFile(processed)) {
       return await streamPartialFile(request, processed)
     }
 
@@ -247,9 +247,10 @@ export const GET = withHasPermission<Params>("bookRead")(async (
   }
 })
 
-async function isFile(path: string): Promise<boolean> {
+async function isNonEmptyFile(path: string): Promise<boolean> {
   try {
-    return (await stat(path)).isFile()
+    const stats = await stat(path)
+    return stats.isFile() && stats.size > 0
   } catch {
     return false
   }

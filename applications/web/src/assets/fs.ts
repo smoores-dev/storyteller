@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path"
 
 import { reflinkFile } from "@reflink/reflink"
 
-import { getFileChunks } from "@storyteller/fs"
+import { getFileChunks, isHiddenFile } from "@storyteller/fs"
 
 import { pathBelongsTo } from "@/assets/library/paths"
 import { isAudioFile } from "@/audio"
@@ -124,7 +124,7 @@ export async function getProcessedAudioFiles(book: Book) {
   const directory = getProcessedAudioFilepath(book)
 
   const entries = await readdir(directory, { recursive: true })
-  return entries.filter((path) => isAudioFile(path))
+  return entries.filter((path) => isAudioFile(path) && !isHiddenFile(path))
 }
 
 export async function renameBookAssets(

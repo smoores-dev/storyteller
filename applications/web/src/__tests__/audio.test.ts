@@ -1,9 +1,23 @@
 import assert from "node:assert"
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { describe, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { getTrackDuration, isAudioFile, isZipArchive } from "@/audio"
+import {
+  getTrackDuration,
+  isAudioFile,
+  isZipArchive,
+  splitTrack,
+} from "@/audio"
 
 describe("getTrackInfo", () => {
   it("can get track duration from an mp3 file", async () => {
@@ -77,5 +91,68 @@ describe("isZipArchive", () => {
     assert.ok(isZipArchive("book.zip"))
     assert.ok(isZipArchive("book.ZIP"))
     assert.ok(!isZipArchive("book.epub"))
+  })
+})
+
+describe("splitTrack", () => {
+  let root!: string
+  let chapters!: string
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "storyteller-split-track-"))
+    chapters = join(root, "chapters")
+    await mkdir(chapters)
+  })
+
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await rm(root, { recursive: true, force: true })
+  })
+
+  async function fakeFfmpeg(script: string) {
+    await writeFile(
+      join(root, "ffmpeg"),
+      `#!/bin/sh\nfor output; do :; done\n${script}\n`,
+      { mode: 0o755 },
+    )
+    vi.stubEnv("PATH", `${root}:${process.env["PATH"]}`)
+  }
+
+  function split() {
+    return splitTrack(
+      join(root, "book.m4b"),
+      0,
+      1,
+      join(chapters, "chapter.mp3"),
+      "mp3",
+      null,
+    )
+  }
+
+  it("names the chapter only once it is complete", async () => {
+    const seen = join(root, "seen.txt")
+    await fakeFfmpeg(`echo audio > "$output"\nls "${chapters}" > "${seen}"`)
+
+    await split()
+
+    expect(await readFile(seen, "utf-8")).toBe("")
+    expect(await readdir(chapters)).toEqual(["chapter.mp3"])
+  })
+
+  it("leaves nothing behind when the cut fails", async () => {
+    await fakeFfmpeg(`echo aud > "$output"\nexit 1`)
+
+    await expect(split()).rejects.toThrow()
+
+    expect(await readdir(chapters)).toEqual([])
+  })
+
+  it("cuts a chapter once when it is asked for twice", async () => {
+    const runs = join(root, "runs.txt")
+    await fakeFfmpeg(`echo run >> "${runs}"\necho audio > "$output"`)
+
+    await Promise.all([split(), split()])
+
+    expect(await readFile(runs, "utf-8")).toBe("run\n")
   })
 })

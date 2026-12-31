@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process"
-import { extname } from "node:path"
+import { randomUUID } from "node:crypto"
+import { rename, rm } from "node:fs/promises"
+import { dirname, extname, join } from "node:path"
 import { promisify } from "util"
 
 import memoize from "memoize"
@@ -234,6 +236,8 @@ function commonFfmpegArguments(
   return args
 }
 
+const runningCuts = new Map<string, Promise<void>>()
+
 export async function splitTrack(
   path: string,
   from: number,
@@ -242,20 +246,52 @@ export async function splitTrack(
   codec: string | null,
   bitrate: string | null,
 ) {
-  if (from === to) return false
+  if (from === to) {
+    return false
+  }
+
+  let cut = runningCuts.get(destination)
+  if (!cut) {
+    cut = cutTrack(path, from, to, destination, codec, bitrate).finally(() => {
+      runningCuts.delete(destination)
+    })
+    runningCuts.set(destination, cut)
+  }
+
+  await cut
+  return true
+}
+
+async function cutTrack(
+  path: string,
+  from: number,
+  to: number,
+  destination: string,
+  codec: string | null,
+  bitrate: string | null,
+) {
   const sourceExtension = extname(path)
   const destExtension = extname(destination)
+  const unfinished = join(
+    dirname(destination),
+    `.${randomUUID()}${destExtension}`,
+  )
 
-  await execCmd("ffmpeg", [
-    "-nostdin",
-    "-ss",
-    String(from),
-    "-to",
-    String(to),
-    "-i",
-    path,
-    ...commonFfmpegArguments(sourceExtension, destExtension, codec, bitrate),
-    destination,
-  ])
-  return true
+  try {
+    await execCmd("ffmpeg", [
+      "-nostdin",
+      "-ss",
+      String(from),
+      "-to",
+      String(to),
+      "-i",
+      path,
+      ...commonFfmpegArguments(sourceExtension, destExtension, codec, bitrate),
+      unfinished,
+    ])
+    await rename(unfinished, destination)
+  } catch (error) {
+    await rm(unfinished, { force: true })
+    throw error
+  }
 }

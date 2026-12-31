@@ -73,7 +73,7 @@ export async function streamPartialFile(
       ? parseByteRange(request.headers.get("Range"), stats.size)
       : null
 
-  if (requested === UNSATISFIABLE) {
+  if (requested === UNSATISFIABLE || stats.size === 0) {
     await file.close()
     return new Response(null, {
       status: 416,
@@ -85,6 +85,26 @@ export async function streamPartialFile(
   }
 
   const { start, end } = requested ?? { start: 0, end: stats.size - 1 }
+
+  const status = requested ? 206 : 200
+  const headers = {
+    "Content-Type": mimeType ?? MediaType.OCTET_STREAM.mime,
+    "Content-Length": `${end - start + 1}`,
+    "Accept-Ranges": "bytes",
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
+    "Last-Modified": new Date(stats.mtime).toString(),
+    Etag: etag,
+    ...(requested && {
+      "Content-Range": `bytes ${start}-${end}/${stats.size}`,
+    }),
+    ...extraHeaders,
+  }
+
+  if (request.method === "HEAD" || request.signal.aborted) {
+    await file.close()
+    return new Response(null, { status, headers })
+  }
 
   const nodeStream = file.createReadStream({ start, end, autoClose: true })
 
@@ -103,24 +123,16 @@ export async function streamPartialFile(
     }
   })
 
+  const onAbort = () => nodeStream.destroy()
+  request.signal.addEventListener("abort", onAbort, { once: true })
+
   nodeStream.on("close", async () => {
+    request.signal.removeEventListener("abort", onAbort)
     await file.close()
   })
 
   return new Response(createReadableStreamFromReadable(nodeStream), {
-    status: requested ? 206 : 200,
-    headers: {
-      "Content-Type": mimeType ?? MediaType.OCTET_STREAM.mime,
-      "Content-Length": `${end - start + 1}`,
-      "Accept-Ranges": "bytes",
-      "Content-Security-Policy": "sandbox",
-      "X-Content-Type-Options": "nosniff",
-      "Last-Modified": new Date(stats.mtime).toString(),
-      Etag: etag,
-      ...(requested && {
-        "Content-Range": `bytes ${start}-${end}/${stats.size}`,
-      }),
-      ...extraHeaders,
-    },
+    status,
+    headers,
   })
 }
