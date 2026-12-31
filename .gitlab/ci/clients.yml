@@ -182,13 +182,29 @@ apple_release:
   variables:
     FF_USE_FASTZIP: "true"
     CACHE_COMPRESSION_LEVEL: fastest
+  # One archive per directory: together they exceed the 5 GB a single cache
+  # upload may be.
   cache:
-    key:
-      files:
-        - applications/clients/ci_scripts/gitlab_setup_android.sh
-      prefix: android-toolchain
-    paths:
-      - applications/clients/.ci-cache/
+    - key:
+        files:
+          - applications/clients/ci_scripts/gitlab_setup_android.sh
+        prefix: android-downloads
+      paths:
+        - applications/clients/.ci-cache/downloads/
+    - key:
+        files:
+          - applications/clients/ci_scripts/gitlab_setup_android.sh
+        prefix: android-sdk
+      paths:
+        - applications/clients/.ci-cache/android-sdk/
+    - key:
+        files:
+          - applications/clients/AndroidApp/app/build.gradle.kts
+          - applications/clients/AndroidApp/gradle/wrapper/gradle-wrapper.properties
+        prefix: android-gradle
+      paths:
+        - applications/clients/.ci-cache/gradle/caches/
+        - applications/clients/.ci-cache/gradle/wrapper/
 
 android_app:
   extends:
