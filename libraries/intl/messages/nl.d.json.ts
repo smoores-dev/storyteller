@@ -4,13 +4,14 @@
 declare const messages: {
   "Announcements": {
     "dismiss": "Begrepen",
-    "v3-beta-welcome": {
-      "title": "Welkom bij de v3-bèta",
-      "p1": "We hebben automatisch een back-up van je database gemaakt, maar zelf een back-up maken voordat je op de bèta vertrouwt is nooit een slecht idee. Dataverlies is niet te verwachten, maar dit is een bèta, dus het kan gebeuren.",
-      "p2": "Houd er rekening mee dat dit een work in progress is. Er zullen veel stijl- en functionaliteitswijzigingen zijn die elkaar snel opvolgen. Als we iets veranderen, hebben we dat weloverwogen gedaan.",
-      "p3": "We staan open voor suggesties, maar we proberen onze eigen neiging tot scope-creep al in toom te houden. Nieuwe functies worden waarschijnlijk pas toegevoegd nadat v3 officieel is.",
-      "p4": "Dat gezegd hebbende zijn we erg blij met bugmeldingen, input over de ergonomie en feedback over wat verwarrend is.",
-      "p5": "We staan graag open voor merge requests, maar dien ze eerst in als een feature request op Discord of GitLab zodat we het kunnen bespreken. Achter de schermen verandert er veel en we willen dubbel werk voorkomen."
+    "v3-released": {
+      "title": "Eindelijk: Storyteller v3 is er!",
+      "p1": "Heel erg bedankt voor jullie geduld, voor alle bugmeldingen, en dat jullie met ons mee zijn gegaan op deze reis naar versie 3 van Storyteller!",
+      "lastBeta": "Deze versie, <code>{version}</code>, is de laatste bèta. Om updates te blijven krijgen, moet je de image-tag in je compose-bestand aanpassen naar een van deze twee:",
+      "latest": "<code>latest</code> voor twee keer per maand een (relatief) stabiele update.",
+      "nightly": "<code>nightly</code> om meteen al het nieuwste lekkers van Storyteller te krijgen! (Maar er kan af en toe iets stukgaan.)",
+      "gpu": "Gebruik je een GPU? De tags zijn een beetje veranderd. Gebruik <code>latest-cuda-12</code>, <code>latest-cuda-13</code> of <code>latest-vulkan</code>, of hetzelfde met nightly, zoals <code>nightly-cuda-12</code>.",
+      "readPost": "Lees onze aankondigingspost!"
     },
     "whisper-aligner-removed": {
       "title": "De Whisper-aligner is verwijderd",

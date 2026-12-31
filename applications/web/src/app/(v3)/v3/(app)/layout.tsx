@@ -94,7 +94,10 @@ export default async function AppLayout({
               </SidebarInset>
             </FloatingBookPanelProvider>
           </EscapeCascadeProvider>
-          <AnnouncementModal pending={pendingAnnouncements} />
+          <AnnouncementModal
+            pending={pendingAnnouncements}
+            currentVersion={currentVersion}
+          />
           <FloatingDock>
             {user.permissions.bookProcess && <ProcessingWidget />}
             <MiniPlayer />

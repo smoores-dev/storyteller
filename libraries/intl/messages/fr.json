@@ -1,13 +1,14 @@
 {
   "Announcements": {
     "dismiss": "J’ai compris",
-    "v3-beta-welcome": {
-      "title": "Bienvenue dans la bêta v3",
-      "p1": "Nous avons sauvegardé automatiquement votre base de données, mais faire votre propre sauvegarde avant de vous reposer sur la bêta n’est jamais une mauvaise idée. Aucune perte de données n’est attendue, mais cela reste une bêta : cela peut arriver.",
-      "p2": "Gardez à l’esprit que le travail est en cours. De nombreux changements de style et de fonctionnement vont se succéder très rapidement. Quand nous modifions quelque chose, c’est après y avoir réfléchi.",
-      "p3": "Les suggestions sont les bienvenues, mais nous essayons déjà de contenir nos propres envies d’en faire trop. De nouvelles fonctionnalités ont peu de chances d’être ajoutées avant la sortie officielle de la v3.",
-      "p4": "Cela dit, nous sommes très preneurs de rapports de bugs, d’avis sur l’ergonomie et de retours sur ce qui prête à confusion.",
-      "p5": "Nous étudions volontiers les merge requests, mais commencez par les proposer comme demande de fonctionnalité sur Discord ou GitLab afin que nous puissions en discuter. Les choses changent très vite en coulisses et nous voulons éviter les efforts en double."
+    "v3-released": {
+      "title": "Storyteller v3 est enfin là !",
+      "p1": "Un immense merci pour votre patience, pour tous vos rapports de bugs, et pour nous avoir accompagnés dans cette aventure de la bêta v3 !",
+      "lastBeta": "Cette version, <code>{version}</code>, est la dernière bêta. Pour continuer à recevoir des mises à jour, remplacez le tag de l’image dans votre fichier compose par l’un de ceux-ci :",
+      "latest": "<code>latest</code> pour des mises à jour (relativement) stables deux fois par mois.",
+      "nightly": "<code>nightly</code> pour profiter tout de suite de toutes les nouveautés de Storyteller ! (Mais il peut arriver que quelque chose casse un peu.)",
+      "gpu": "Vous utilisez un GPU ? Les tags ont un peu changé. Utilisez <code>latest-cuda-12</code>, <code>latest-cuda-13</code> ou <code>latest-vulkan</code>, ou la même chose avec nightly, par exemple <code>nightly-cuda-12</code>.",
+      "readPost": "Lire notre article d’annonce !"
     },
     "whisper-aligner-removed": {
       "title": "L’aligneur Whisper a été supprimé",

@@ -21,6 +21,8 @@ import {
   USERNAMES_RENAMED_KEY,
   USERNAME_RENAMED_KEY,
   type UsernameRenameNotice,
+  V3_ANNOUNCEMENT_URL,
+  V3_RELEASED_KEY,
 } from "@/announcement-builtins"
 import { useDismissAnnouncementMutation } from "@/store/api"
 
@@ -36,7 +38,13 @@ const code = (chunks: ReactNode) => (
   </code>
 )
 
-export function AnnouncementModal({ pending }: { pending: Announcement[] }) {
+export function AnnouncementModal({
+  pending,
+  currentVersion,
+}: {
+  pending: Announcement[]
+  currentVersion: string
+}) {
   const [dismissAnnouncement] = useDismissAnnouncementMutation()
   const t = useTranslation("Announcements")
   const router = useRouter()
@@ -94,6 +102,21 @@ export function AnnouncementModal({ pending }: { pending: Announcement[] }) {
           {paragraphs.map((paragraph, i) => (
             <p key={i}>{paragraph}</p>
           ))}
+          {activeKey === V3_RELEASED_KEY && (
+            <div className="flex flex-col gap-2 [&_code]:whitespace-nowrap">
+              <p>
+                {t.rich("v3-released.lastBeta", {
+                  version: currentVersion,
+                  code,
+                })}
+              </p>
+              <ul className="flex list-disc flex-col gap-1 pl-4">
+                <li>{t.rich("v3-released.latest", { code })}</li>
+                <li>{t.rich("v3-released.nightly", { code })}</li>
+              </ul>
+              <p>{t.rich("v3-released.gpu", { code })}</p>
+            </div>
+          )}
           {ownRename && (
             <p>
               {t.rich("username-renamed.renamedTo", {
@@ -108,6 +131,21 @@ export function AnnouncementModal({ pending }: { pending: Announcement[] }) {
           <RenamedUsersTable renames={renames} />
         )}
         <DialogFooter>
+          {activeKey === V3_RELEASED_KEY && (
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={
+                <a
+                  href={V3_ANNOUNCEMENT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              {t("v3-released.readPost")}
+            </Button>
+          )}
           {activeKey === USERNAMES_RENAMED_KEY && (
             <Button
               variant="outline"

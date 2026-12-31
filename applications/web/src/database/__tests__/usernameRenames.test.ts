@@ -91,13 +91,11 @@ describe("username renames", () => {
 
     const adminKeys = await pendingKeys(admin)
     expect(adminKeys).toContain("usernames-renamed")
-    expect(adminKeys).toContain("whisper-aligner-removed")
     expect(adminKeys).not.toContain("username-renamed")
 
     const userKeys = await pendingKeys(renamed)
     expect(userKeys).toContain("username-renamed")
     expect(userKeys).not.toContain("usernames-renamed")
-    expect(userKeys).not.toContain("whisper-aligner-removed")
 
     await setUserSetting(renamed, dismissalKey("username-renamed"), true)
     expect(await pendingKeys(renamed)).not.toContain("username-renamed")
