@@ -1,0 +1,6 @@
+releases:
+  "@storyteller/web": patch
+
+declined:
+  - "@storyteller/mobile"
+  - "@storyteller/tauri"

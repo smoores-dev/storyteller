@@ -7,7 +7,10 @@ function isLocalhostUrl(candidate: string) {
   try {
     const { hostname } = new URL(candidate)
     return (
-      hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1"
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "::1"
     )
   } catch {
     return false
@@ -94,10 +97,7 @@ export async function getStorytellerBaseUrl(fallbackOrigin?: string) {
   const configuredWebUrl = (await getSettings()).webUrl
 
   const candidates =
-    fallbackOrigin &&
-    isLocalhostUrl(fallbackOrigin) &&
-    configuredWebUrl &&
-    !isLocalhostUrl(configuredWebUrl)
+    configuredWebUrl && !isLocalhostUrl(configuredWebUrl)
       ? [configuredWebUrl, fallbackOrigin, env.AUTH_URL]
       : [fallbackOrigin, configuredWebUrl, env.AUTH_URL]
 
