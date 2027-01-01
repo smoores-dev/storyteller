@@ -1,6 +1,6 @@
 {
   "name": "@storyteller/okmain",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "description": "Dominant color extraction from images using okmain",
   "author": "Thomas F. K. Jorna",
   "license": "MIT",

@@ -1,9 +1,0 @@
-releases:
-  "@storyteller/opds": patch
-  "@storyteller/tauri": major
-  "@storyteller/web": major
-
-declined:
-  - "@storyteller/docs"
-  - "@storyteller/mobile"
-  - "@storyteller/media-types"

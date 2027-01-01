@@ -1,5 +1,0 @@
-releases:
-  "@storyteller/docs": patch
-
-declined:
-  - estie

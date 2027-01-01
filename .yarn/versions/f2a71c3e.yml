@@ -1,8 +1,0 @@
-releases:
-  "@storyteller/alignment-reviewer": minor
-  "@storyteller/intl": minor
-
-declined:
-  - "@storyteller/docs"
-  - "@storyteller/web"
-  - "@storyteller/web-ui"

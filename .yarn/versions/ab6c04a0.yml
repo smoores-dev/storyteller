@@ -1,5 +1,0 @@
-releases:
-  "@storyteller/alignment-reviewer": patch
-
-declined:
-  - "@storyteller/web"
