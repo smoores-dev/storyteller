@@ -53,7 +53,6 @@ import {
   SentenceRange,
   type WordRange,
   enforceMonotonicAudioRanges,
-  expandEmptyAudioRanges,
   expandEmptySentenceRanges,
   getChapterDuration,
 } from "../getSentenceRanges.ts"
@@ -70,6 +69,7 @@ import {
   interpolateSentenceRanges,
   slotKey,
 } from "../interpolateSentenceRanges.ts"
+import { interpolateWordRanges } from "../interpolateWordRanges.ts"
 import { type PendingSpineItem, buildAlignerReport } from "../reportBuilder.ts"
 import { slugify, slugifiedWordRanges } from "../slugify.ts"
 
@@ -1787,8 +1787,17 @@ export class Aligner {
         collapsedStart + sentences.length,
       )
       alignedChapter.sentenceRanges = finalSentenceRanges
-      for (const [i, wordRanges] of enumerate(alignedChapter.wordRanges)) {
-        alignedChapter.wordRanges[i] = expandEmptyAudioRanges(wordRanges)
+      if (this.granularity === "word") {
+        const wordLengths = sentences.map((sentence) =>
+          sentence.words.entries
+            .filter((word) => !word.isPunctuation)
+            .map((word) => word.text.length),
+        )
+        alignedChapter.wordRanges = interpolateWordRanges(
+          finalSentenceRanges,
+          alignedChapter.wordRanges.flat(),
+          wordLengths,
+        )
       }
       await this.writeAlignedChapter(
         alignedChapter,
