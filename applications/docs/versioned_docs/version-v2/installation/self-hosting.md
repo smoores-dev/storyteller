@@ -23,8 +23,8 @@ aligned books from the web interface.
 :::info Minimum resources
 
 Before going further, take a moment to read the documentation on
-[minimum necessary resources](/docs/installation/resources) and make sure that
-you have a machine that will be able to run Storyteller!
+[minimum necessary resources](/docs/v2/installation/resources) and make sure
+that you have a machine that will be able to run Storyteller!
 
 If you don't, or you'd rather not have to go through the hassle of managing your
 own server (it can be fun, really!), you can also create a Storyteller instance
@@ -36,8 +36,8 @@ PikaPods/ElfHosted instance helps support future Storyteller development.
 
 But if you think you would be interested in self-hosting, and you're just not
 sure how to get started, don't hesitate to reach out for help!
-[We've got a great community](/docs/say-hi), and we'd be happy to help you get
-started.
+[We've got a great community](/docs/v2/say-hi), and we'd be happy to help you
+get started.
 
 :::
 
@@ -76,7 +76,7 @@ database files and any uploaded or aligned book files will be stored in
     on the Docker documentation site](https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/).
 
     If that’s a bunch of gibberish to you, no worries! You can read through our
-    [introduction to Docker for self-hosters](/docs/tutorials/docker), ask
+    [introduction to Docker for self-hosters](/docs/v2/tutorials/docker), ask
     questions in our [Discord server](https://discord.gg/KhSvFqcrza), or, as
     a last resort, [run Storyteller on PikaPods](https://www.pikapods.com/pods?run=storyteller)
     or [ElfHosted](https://store.elfhosted.com/product/storyteller/),

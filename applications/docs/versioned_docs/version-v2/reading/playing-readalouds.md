@@ -30,7 +30,7 @@ you'll find it on your Bookshelf, where you can start reading or listening!
 
 ## Storyteller web reader
 
-[Available under an experimental flag!](/docs/reading/web-reader)
+[Available under an experimental flag!](/docs/v2/reading/web-reader)
 
 ---
 

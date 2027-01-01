@@ -64,7 +64,7 @@ offline reading, but we might consider adding them in the future.
 
 While technically possible to install Storyteller as a PWA on some mobile
 devices in most regions, we recommend using the
-[Storyteller mobile apps](/docs/reading/storyteller-apps) instead.
+[Storyteller mobile apps](/docs/v2/reading/storyteller-apps) instead.
 
 ### Chromium based browsers (Chrome, Edge, Brave, Vivaldi, etc.)
 

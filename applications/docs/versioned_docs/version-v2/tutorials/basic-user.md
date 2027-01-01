@@ -11,7 +11,8 @@ on the same network as the Storyteller server, your place will be synced across
 all your devices.
 
 Storyteller books can be read in many
-[other apps](/docs/reading/playing-readalouds#other-apps) as well if you prefer.
+[other apps](/docs/v2/reading/playing-readalouds#other-apps) as well if you
+prefer.
 
 The Storyteller app can be found on both the
 [iOS App Store](https://apps.apple.com/us/app/storyteller-reader/id6474467720),
@@ -25,7 +26,7 @@ server to connect to it. (This is also true for the apps or upcoming web
 reader.) Depending on how the owner has set up their instance, this will mean
 one of three things: nothing (you are good to go!), you must be actually on the
 same LAN (in their house), or you also need to be
-[on their tailnet](/docs/community-guides/tailscale#your-friend-needs-to).
+[on their tailnet](/docs/v2/community-guides/tailscale#your-friend-needs-to).
 
 Once you are on the correct network, you just click the invitation link to get
 to the invite/login page. ![image of invite/login screen](invite.png)

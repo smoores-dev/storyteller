@@ -128,16 +128,16 @@ build the website and push to the `gh-pages` branch.
 
 The docs for the released Storyteller 2 live in `versioned_docs/version-v2`
 (snapshot made with `yarn docusaurus docs:version v2`) and are published at
-`/docs`. The v3 docs are written in `docs/` and are published at `/docs/next`,
-which is not accessible to the public atm.
+`/docs/v2`. The v3 docs are written in `docs/` and are the default docs version
+at `/docs`.
 
 Styling that should only apply to the v3 docs goes in `src/css/v3.css`. It is
 scoped to `html.docs-version-current`, the class Docusaurus puts on the page for
 the current version (the studio adds the same class while it previews a file
 from `docs/`).
 
-When v3 is released, run `docs:version v3`, switch `lastVersion`, and replace
-that scope selector with `:root`.
+When v3 is released, run `docs:version v3`, switch `lastVersion` to `v3`, and
+replace that scope selector with `:root`.
 
 ### Sidebars
 

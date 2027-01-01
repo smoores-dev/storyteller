@@ -64,7 +64,7 @@ Plex), so give your library a distinctive name.
 
 This section is out of date and will be updated soon. Please see this blogpost
 for the latest information:
-[v2.14.0: A big update to file management](../../blog/20260525_scanner)
+[v2.14.0: A big update to file management](/blog/20260525_scanner)
 
 :::
 

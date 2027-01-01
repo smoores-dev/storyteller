@@ -114,16 +114,14 @@ const config = {
         docs: {
           sidebarPath: require.resolve("./sidebars.json"),
           editUrl: studioEditUrl,
-          // v2 is what readers get at /docs, the v3 docs being written in
-          // docs/ live at /docs/next until they are released
-          lastVersion: "v2",
+          // v3 is the default docs version at /docs; v2 is available at
+          // /docs/v2
+          lastVersion: "current",
           // showLastUpdateTime: true,
           // showLastUpdateAuthor: true,
           versions: {
             current: {
-              label: "3.0 (unreleased)",
-              path: "next",
-              banner: "unreleased",
+              label: "3.x",
               // src/css/v3.css is scoped to this class. the default
               // docs-version-current is shared by every docs instance
               className: "docs-v3",
@@ -271,7 +269,7 @@ const config = {
             items: [
               {
                 label: "Get started",
-                to: "/docs/installation/self-hosting",
+                to: "/docs/self-hosting",
               },
               {
                 label: "Administering",
@@ -279,11 +277,11 @@ const config = {
               },
               {
                 label: "Aligning",
-                to: "/docs/managing/aligning",
+                to: "/docs/aligning",
               },
               {
                 label: "Reading",
-                to: "/docs/reading/playing-readalouds",
+                to: "/docs/playing",
               },
             ],
           },

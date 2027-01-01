@@ -13,14 +13,14 @@ the alignment process: transcribing the audiobook.
 :::tip[TL;DR]
 
 - To use GPU acceleration, you need to change your
-  [Docker image to one with GPU support](/docs/installation/gpu-configuration),
+  [Docker image to one with GPU support](/docs/v2/installation/gpu-configuration),
   removing the need for the time-consuming `whisper.cpp` build process everytime
   you restart Storyteller
 - Added (experimental) support GPU acceleration for Intel (i)GPUs
-- New experimental ["Turbo mode"](/docs/managing/aligning#turbo-mode) setting
+- New experimental ["Turbo mode"](/docs/v2/managing/aligning#turbo-mode) setting
   for faster local transcription
 - A dedicated `cli` tool,
-  [`ghost-story`](/docs/tutorials/offloading-transcription) for offloading
+  [`ghost-story`](/docs/v2/tutorials/offloading-transcription) for offloading
   transcription to a different machine
 - Much more efficient memory usage when using remote transcription services
 
@@ -82,7 +82,7 @@ that you can now simply change your `Docker` image to one with GPU support, and
 you are good to go!
 
 Please see our updated
-[GPU acceleration tutorial](/docs/installation/gpu-configuration) for more
+[GPU acceleration tutorial](/docs/v2/installation/gpu-configuration) for more
 information on how to set this up!
 
 We now also support a wider variety of GPU architectures, including Intel
@@ -138,12 +138,12 @@ This usecase should now be much easier and clearer to setup!
 #### Spin up a ready-to-use `whisper.cpp` server with `ghost-story`
 
 We have created a CLI tool,
-[`ghost-story`](/docs/tutorials/offloading-transcription), which automatically
-install and spin up a `whisper.cpp` server on the machine you are offloading
-transcription to.
+[`ghost-story`](/docs/v2/tutorials/offloading-transcription), which
+automatically install and spin up a `whisper.cpp` server on the machine you are
+offloading transcription to.
 
 We have created a dedicated guide for
-[offloading transcription to a different machine](/docs/tutorials/offloading-transcription),
+[offloading transcription to a different machine](/docs/v2/tutorials/offloading-transcription),
 which explains how to configure Storyteller to use it.
 
 Sadly `ghost-story` isn't yet available for Windows, but we are working on it!
@@ -151,7 +151,7 @@ Sadly `ghost-story` isn't yet available for Windows, but we are working on it!
 #### A dedicated guide for offloading transcription to a different machine
 
 We have also updated the old guide for
-[using GPU acceleration on MacOS](/docs/community-guides/remote-transcription-compiled-whisper)
+[using GPU acceleration on MacOS](/docs/v2/community-guides/remote-transcription-compiled-whisper)
 to also include instructions for doing so on Windows.
 
 ## What's next?

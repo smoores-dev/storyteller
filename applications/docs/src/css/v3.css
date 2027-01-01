@@ -30,7 +30,7 @@
   font-display: swap;
 }
 
-html.docs-v3 {
+html {
   --st-background: oklch(0.992 0.005 67.78);
   --st-foreground: oklch(0.215 0.014 52);
   --st-card: oklch(0.9876 0.0085 67.73);
@@ -262,6 +262,10 @@ html.docs-v3 {
   .navbar__title,
   .hero__title {
     font-family: "Young Serif";
+  }
+
+  .hero__title {
+    color: var(--ifm-hero-text-color);
   }
 
   .navbar {

@@ -16,9 +16,7 @@ export const documentedServerEnvVars = {
   ENABLE_WEB_READER: z
     .stringbool()
     .default(true)
-    .describe(
-      "[Enable the experimental web reader by setting to `true`.](https://storyteller-platform.gitlab.io/storyteller/docs/reading/web-reader) | `true`",
-    ),
+    .describe("No longer used. The web reader is always on."),
   READIUM_PORT: z.coerce
     .number()
     .default(8002)

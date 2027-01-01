@@ -17,13 +17,13 @@ If you know you have what it takes, skip ahead to
 Here is a table describing some requirements for running the Storyteller
 backend:
 
-| Component | Requirements                                                                                    | Notes                                                                                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CPU       | Intel/AMD or ARM64 — Up to 4 cores                                                              | Storyteller will use up to 4 cores of CPU. Storyteller _does_ run on Apple Silicon! It will also technically run on other ARM devices, like a Raspberry Pi, but will likely be too slow to be usable.            |
-| GPU       | NVIDIA (CUDA 11.8, 12.x, 13.x), newer AMD GPUs (RDNA 2, RDNA 3), Intel Arc GPUs, or Intel iGPUs | A GPU is _not_ required to run Storyteller. See [the docs on GPU acceleration](./gpu.mdx)                                                                                                                        |
-| Storage   | 10 GB (30 GB for CUDA)                                                                          | This is the bare minimum necessary to run. Though final aligned EPUBs are ~300MB, you should budget ~1GB per book to accomodate source files and assets.                                                         |
-| Memory    | 8 GB                                                                                            | If using Docker Desktop for Windows or Mac, make sure that your Docker VM (or WSL2 VM, if using WSL2) is configured with at least 8GB of memory                                                                  |
-| Swap      | ~12 GB (?)                                                                                      | If you find that transcription processes are dying unexpectedly, and you can't increase the amount of memory available, increasing swap can keep processes from being killed, though it may slow down processing |
+| Component | Requirements                                                                              | Notes                                                                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CPU       | Intel/AMD or ARM64 — Up to 4 cores                                                        | Storyteller will use up to 4 cores of CPU. Storyteller _does_ run on Apple Silicon! It will also technically run on other ARM devices, like a Raspberry Pi, but will likely be too slow to be usable.            |
+| GPU       | NVIDIA (CUDA 12.x, 13.x), newer AMD GPUs (RDNA 2, RDNA 3), Intel Arc GPUs, or Intel iGPUs | A GPU is _not_ required to run Storyteller. See [the docs on GPU acceleration](./gpu.mdx)                                                                                                                        |
+| Storage   | 10 GB (30 GB for CUDA)                                                                    | This is the bare minimum necessary to run. Though final aligned EPUBs are ~300MB, you should budget ~1GB per book to accomodate source files and assets.                                                         |
+| Memory    | 8 GB                                                                                      | If using Docker Desktop for Windows or Mac, make sure that your Docker VM (or WSL2 VM, if using WSL2) is configured with at least 8GB of memory                                                                  |
+| Swap      | ~12 GB (?)                                                                                | If you find that transcription processes are dying unexpectedly, and you can't increase the amount of memory available, increasing swap can keep processes from being killed, though it may slow down processing |
 
 ### Tips & tricks for low-resource machines
 
@@ -39,8 +39,6 @@ tips to try to work around this issue:
   processes can use to save pages of memory when there isn't enough available.
   This is much slower than just having more memory, but it means that you
   process is less likely to outright crash!
-- If you're maxed out on memory and swap, try
-  [reducing the maximum track length in the audio settings](settings.md#audio).
 
 ---
 

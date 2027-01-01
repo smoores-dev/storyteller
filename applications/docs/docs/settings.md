@@ -149,20 +149,14 @@ and audiobooks. How Storyteller processes those books is handled on this page.
 
 #### Alignment
 
-Settings for selecting which aligner to use, on which device alignment should be
-done, and whether GPU acceleration can be used.
+Settings for where alignment should be done and whether GPU acceleration can be
+used.
 
-![image of alignment settings](/img/v3-settings-alignment.png)
-
-In v2, Storyteller transcribes the audio directly to text, then matches that
-transcript to the book text using Error Align. This is very well tested, and has
-many options for offloading transcription to another device or even to many
-third-party services.
-
-Storyteller v3 introduces transcription via a Connectionist Temporal
-Classification (CTC) algorithm. It is more accurate, _much_ faster, gives better
-word timings, and works well across languages. CTC emission generation can be
-done on the machine hosting Storyteller or offloaded to another server.
+Storyteller aligns books with a Connectionist Temporal Classification (CTC)
+algorithm. It is more accurate and _much_ faster than the Whisper-based aligner
+in v2, gives better word timings, and works well across languages. CTC emission
+generation can be done on the machine hosting Storyteller or
+[offloaded to another server](./tut-offloading.mdx).
 
 There are several advanced settings, but for most users, the default settings
 are best.

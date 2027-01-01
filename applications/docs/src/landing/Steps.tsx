@@ -241,6 +241,11 @@ export function Steps({
           Our beta v3 apps are now live! Native iPhone, iPad, Android, Mac,
           Apple Watch and Apple TV apps!
         </p>
+        <p>
+          <strong>Already using our app?</strong> Installing the beta now erases
+          your existing notes and highlights. If you want to keep them, stay on
+          the current app until we have a way to bring them along.
+        </p>
         <div className="downloads">
           <div>
             <Link className="pill main" to={TESTFLIGHT}>

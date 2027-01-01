@@ -6,13 +6,13 @@ Storyteller v2 is finally available!
 
 Nothing! Storyteller will automatically migrate your existing library to v2, and
 you’ll have access to all of the new
-[authentication](/docs/settings#authentication-providers) and
-[library management](/docs/managing/adding) features.
+[authentication](/docs/v2/settings#authentication-providers) and
+[library management](/docs/v2/managing/adding) features.
 
 ## What should I look out for?
 
-Definitely read through the [Managing your library](/docs/managing/adding) docs
-to see what new library management features are in v2!
+Definitely read through the [Managing your library](/docs/v2/managing/adding)
+docs to see what new library management features are in v2!
 
 ### New assets folder structure
 
