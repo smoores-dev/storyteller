@@ -1,6 +1,14 @@
 import assert from "node:assert"
 import { type ChildProcess, execFileSync, spawn } from "node:child_process"
-import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import {
+  chmod,
+  mkdtemp,
+  readFile,
+  readdir,
+  stat,
+  writeFile,
+} from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { cwd } from "node:process"
@@ -22,15 +30,17 @@ const canRun =
   toolAvailable("bash", ["-c", "[ ${BASH_VERSINFO[0]} -ge 5 ]"]) &&
   toolAvailable("bash", ["-c", "command -v rotatelogs"])
 
+type Env = Record<string, string | undefined>
+
 type Run = {
   proc: ChildProcess
   exited: Promise<number | null>
   stdout: () => string
 }
 
-function startLauncher(dataDir: string, entry: string): Run {
+function startLauncher(dataDir: string, entry: string, env: Env = {}): Run {
   const proc = spawn("bash", [SCRIPT, entry], {
-    env: { ...process.env, STORYTELLER_DATA_DIR: dataDir },
+    env: { ...process.env, STORYTELLER_DATA_DIR: dataDir, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   })
 
@@ -148,5 +158,110 @@ describe("run-server.sh", { skip: !canRun }, () => {
     const exit = JSON.parse(lines.at(-1) ?? "") as Record<string, unknown>
     assert.strictEqual(exit["level"], 30)
     assert.match(String(exit["msg"]), /stopped/)
+  })
+})
+
+describe("the secret key in run-server.sh", { skip: !canRun }, () => {
+  const NO_KEY: Env = {
+    STORYTELLER_SECRET_KEY: undefined,
+    STORYTELLER_SECRET_KEY_FILE: undefined,
+  }
+
+  const PRINT_KEY_ENV = `
+    const { STORYTELLER_SECRET_KEY, STORYTELLER_SECRET_KEY_FILE } = process.env
+    console.log(JSON.stringify({ STORYTELLER_SECRET_KEY, STORYTELLER_SECRET_KEY_FILE }))
+  `
+
+  async function keyEnvSeenByServer(dataDir: string, entry: string, env: Env) {
+    await startLauncher(dataDir, entry, env).exited
+
+    const lines = await readLogLines(dataDir)
+    return JSON.parse(lines.at(-2) ?? "") as Env
+  }
+
+  it("makes a key for a new library and keeps it", async () => {
+    const { dataDir, entry } = await setup(PRINT_KEY_ENV)
+    const keyFile = join(dataDir, "secret.key")
+
+    const seen = await keyEnvSeenByServer(dataDir, entry, NO_KEY)
+    assert.deepStrictEqual(seen, { STORYTELLER_SECRET_KEY_FILE: keyFile })
+
+    const key = await readFile(keyFile, "utf-8")
+    assert.match(key, /^[0-9a-f]{64}$/)
+
+    const { mode } = await stat(keyFile)
+    assert.strictEqual(mode & 0o777, 0o600)
+
+    const [made] = await readLogLines(dataDir)
+    assert.match(made ?? "", /no secret key set, made one in .*secret\.key/)
+    assert.ok(!made?.includes(key))
+
+    const seenOnRestart = await keyEnvSeenByServer(dataDir, entry, NO_KEY)
+    assert.deepStrictEqual(seenOnRestart, seen)
+
+    await writeFile(join(dataDir, "storyteller.db"), "")
+
+    const seenWithLibrary = await keyEnvSeenByServer(dataDir, entry, NO_KEY)
+    assert.deepStrictEqual(seenWithLibrary, seen)
+    assert.strictEqual(await readFile(keyFile, "utf-8"), key)
+  })
+
+  it("closes a key file that others can read", async () => {
+    const { dataDir, entry } = await setup(PRINT_KEY_ENV)
+    const keyFile = join(dataDir, "secret.key")
+    await writeFile(keyFile, "put here by hand")
+    await chmod(keyFile, 0o644)
+
+    const seen = await keyEnvSeenByServer(dataDir, entry, NO_KEY)
+    assert.deepStrictEqual(seen, { STORYTELLER_SECRET_KEY_FILE: keyFile })
+    assert.strictEqual(await readFile(keyFile, "utf-8"), "put here by hand")
+
+    const { mode } = await stat(keyFile)
+    assert.strictEqual(mode & 0o777, 0o600)
+  })
+
+  it.each([
+    ["STORYTELLER_SECRET_KEY", "my own key"],
+    ["STORYTELLER_SECRET_KEY_FILE", "/run/secrets/secret_key"],
+  ])("uses your own %s", async (name, value) => {
+    const { dataDir, entry } = await setup(PRINT_KEY_ENV)
+    const keyFile = join(dataDir, "secret.key")
+    const env = { ...NO_KEY, [name]: value }
+
+    const seen = await keyEnvSeenByServer(dataDir, entry, env)
+    assert.deepStrictEqual(seen, { [name]: value })
+    assert.ok(!existsSync(keyFile))
+
+    await writeFile(keyFile, "made earlier")
+
+    const seenLater = await keyEnvSeenByServer(dataDir, entry, env)
+    assert.deepStrictEqual(seenLater, { [name]: value })
+  })
+
+  it("counts a blank key as no key", async () => {
+    const { dataDir, entry } = await setup(PRINT_KEY_ENV)
+
+    const seen = await keyEnvSeenByServer(dataDir, entry, {
+      STORYTELLER_SECRET_KEY: "",
+      STORYTELLER_SECRET_KEY_FILE: "",
+    })
+
+    assert.strictEqual(
+      seen["STORYTELLER_SECRET_KEY_FILE"],
+      join(dataDir, "secret.key"),
+    )
+  })
+
+  it("makes a new key for a library that lost its own", async () => {
+    const { dataDir, entry } = await setup(PRINT_KEY_ENV)
+    const keyFile = join(dataDir, "secret.key")
+    await writeFile(join(dataDir, "storyteller.db"), "")
+
+    const seen = await keyEnvSeenByServer(dataDir, entry, NO_KEY)
+    assert.deepStrictEqual(seen, { STORYTELLER_SECRET_KEY_FILE: keyFile })
+    assert.match(await readFile(keyFile, "utf-8"), /^[0-9a-f]{64}$/)
+
+    const [made] = await readLogLines(dataDir)
+    assert.match(made ?? "", /no secret key set, made one in .*secret\.key/)
   })
 })

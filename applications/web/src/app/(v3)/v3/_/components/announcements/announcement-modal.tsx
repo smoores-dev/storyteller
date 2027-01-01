@@ -14,12 +14,16 @@ import {
   DialogTitle,
 } from "@storyteller/web-ui/dialog"
 
+import { SettingsLink } from "@v3/_/components/settings-form/shared"
+import { type SettingsSectionId } from "@v3/_/components/settings-form/tabs"
 import { useVersionBasePath } from "@v3/_/components/version-context"
 
 import {
   type Announcement,
+  SECRET_KEY_CHANGED_KEY,
   USERNAMES_RENAMED_KEY,
   USERNAME_RENAMED_KEY,
+  type UnreadableSecret,
   type UsernameRenameNotice,
   V3_ANNOUNCEMENT_URL,
   V3_RELEASED_KEY,
@@ -31,6 +35,13 @@ type AnnouncementKey = Parameters<
 >[0]
 
 type AnnouncementMessage = { title: string } & Record<string, string>
+
+const SECRET_SECTIONS = {
+  authProviders: "authentication",
+  ctcServerApiKey: "alignment",
+  hardcoverApiToken: "metadataProviders",
+  smtpPassword: "email",
+} as const satisfies Record<UnreadableSecret["setting"], SettingsSectionId>
 
 const code = (chunks: ReactNode) => (
   <code className="bg-muted text-foreground rounded px-1 font-mono">
@@ -67,9 +78,13 @@ export function AnnouncementModal({
     .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
     .map((key) => t.plain(`${activeKey}.${key}` as AnnouncementKey))
 
+  function showNext() {
+    setIndex((current) => current + 1)
+  }
+
   function handleDismiss() {
     void dismissAnnouncement({ key: activeKey })
-    setIndex((current) => current + 1)
+    showNext()
   }
 
   function dismissAndGo(href: string) {
@@ -116,6 +131,27 @@ export function AnnouncementModal({
               </ul>
               <p>{t.rich("v3-released.gpu", { code })}</p>
             </div>
+          )}
+          {activeKey === SECRET_KEY_CHANGED_KEY && (
+            <>
+              <ul className="flex flex-col items-start gap-1">
+                {announcement.unreadableSecrets?.map((secret, i) => (
+                  <li key={i}>
+                    <SettingsLink
+                      section={SECRET_SECTIONS[secret.setting]}
+                      onClick={showNext}
+                    >
+                      {secret.setting === "authProviders"
+                        ? t("secret-key-changed.authProviders", {
+                            provider: secret.provider,
+                          })
+                        : t(`secret-key-changed.${secret.setting}`)}
+                    </SettingsLink>
+                  </li>
+                ))}
+              </ul>
+              <p>{t.rich("secret-key-changed.putBack", { code })}</p>
+            </>
           )}
           {ownRename && (
             <p>

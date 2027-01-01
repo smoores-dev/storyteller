@@ -97,6 +97,47 @@ describe("settings encryption", () => {
     assert.strictEqual(storedValue(ctx, "ctcServerApiKey"), tampered)
   })
 
+  it("keeps an undecryptable client secret when another one is saved", async () => {
+    using ctx = setupTestDb()
+    const lost = "enc:v1:bad:bad:bad"
+
+    ctx.sqlite
+      .prepare(`INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)`)
+      .run(
+        "authProviders",
+        JSON.stringify([
+          { kind: "built-in", id: "google", clientId: "a", clientSecret: lost },
+          {
+            kind: "custom",
+            name: "Authelia",
+            clientId: "b",
+            clientSecret: lost,
+            type: "oidc",
+            issuer: "https://auth.example.com",
+          },
+        ]),
+      )
+
+    const saveSecret = async (index: number, clientSecret: string) => {
+      const settings = await getSettings()
+      await updateSettings({
+        ...settings,
+        authProviders: settings.authProviders.map((provider, i) =>
+          i === index ? { ...provider, clientSecret } : provider,
+        ),
+      })
+      return storedValue(ctx, "authProviders") as { clientSecret: string }[]
+    }
+
+    const [google, authelia] = await saveSecret(0, "new-secret")
+    assert.ok(google && isEncrypted(google.clientSecret))
+    assert.notStrictEqual(google.clientSecret, lost)
+    assert.strictEqual(authelia?.clientSecret, lost)
+
+    const [cleared] = await saveSecret(0, "")
+    assert.strictEqual(cleared?.clientSecret, "")
+  })
+
   it("does not re-encrypt on an unchanged save", async () => {
     using ctx = setupTestDb()
 

@@ -48,14 +48,47 @@ async function decryptSettingValue(name: string, value: unknown) {
   return value
 }
 
+function providerId(provider: AuthProvider) {
+  return provider.kind === "custom" ? provider.name : provider.id
+}
+
+async function keepUnreadableClientSecrets(providers: AuthProvider[]) {
+  const row = await db
+    .selectFrom("settings")
+    .select("value")
+    .where("name", "=", "authProviders")
+    .executeTakeFirst()
+  const stored = (
+    typeof row?.value === "string" ? JSON.parse(row.value) : row?.value
+  ) as AuthProvider[] | null | undefined
+
+  return await Promise.all(
+    providers.map(async (provider) => {
+      const secret = stored?.find(
+        (other) => providerId(other) === providerId(provider),
+      )?.clientSecret
+
+      if (provider.clientSecret || !secret) {
+        return provider
+      }
+
+      const unreadable =
+        (await decryptSecret(secret, providerId(provider))) === null
+      return unreadable ? { ...provider, clientSecret: secret } : provider
+    }),
+  )
+}
+
 async function encryptSettingValue(name: string, value: unknown) {
   if (isEncryptedSettingKey(name) && typeof value === "string" && value) {
     return await encryptSecret(value)
   }
 
   if (name === "authProviders" && Array.isArray(value)) {
+    const providers = await keepUnreadableClientSecrets(value as AuthProvider[])
+
     return await Promise.all(
-      (value as AuthProvider[]).map(async (provider) => ({
+      providers.map(async (provider) => ({
         ...provider,
         clientSecret: provider.clientSecret
           ? await encryptSecret(provider.clientSecret)

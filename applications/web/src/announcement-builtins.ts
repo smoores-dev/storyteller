@@ -1,3 +1,5 @@
+import { type EncryptedSettingKey } from "@/database/settingsTypes"
+
 export type UsernameRenameNotice = {
   userId: string
   email: string
@@ -5,12 +7,17 @@ export type UsernameRenameNotice = {
   newUsername: string
 }
 
+export type UnreadableSecret =
+  | { setting: EncryptedSettingKey }
+  | { setting: "authProviders"; provider: string }
+
 export type Announcement = {
   key: string
   // limit to beta/prerelease builds (see BETA_TAGS in versions.ts)
   onlyBeta?: boolean
   permission?: "settingsUpdate"
   renames?: UsernameRenameNotice[]
+  unreadableSecrets?: UnreadableSecret[]
 }
 
 export const V3_RELEASED_KEY = "v3-released"
@@ -28,6 +35,7 @@ export const ANNOUNCEMENTS: readonly Announcement[] = [
 
 export const USERNAMES_RENAMED_KEY = "usernames-renamed"
 export const USERNAME_RENAMED_KEY = "username-renamed"
+export const SECRET_KEY_CHANGED_KEY = "secret-key-changed"
 
 // the userSettings name under which a dismissal is recorded
 export function dismissalKey(key: string): string {

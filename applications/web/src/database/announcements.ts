@@ -1,6 +1,7 @@
 import {
   ANNOUNCEMENTS,
   type Announcement,
+  SECRET_KEY_CHANGED_KEY,
   USERNAMES_RENAMED_KEY,
   USERNAME_RENAMED_KEY,
   dismissalKey,
@@ -8,6 +9,7 @@ import {
 import { isDemoReadOnly } from "@/demoMode"
 import { BETA_TAGS, getCurrentVersion } from "@/versions"
 
+import { getUnreadableSecrets } from "./unreadableSecrets"
 import { getUserSettings } from "./userSettings"
 import { getPendingUsernameRename, getUsernameRenames } from "./usernameRenames"
 import { type UserWithPermissions } from "./users"
@@ -49,6 +51,17 @@ export async function getPendingAnnouncements(
     const rename = await getPendingUsernameRename(user.id)
     if (rename) {
       pending.push({ key: USERNAME_RENAMED_KEY, renames: [rename] })
+    }
+  }
+
+  if (user.permissions.settingsUpdate && !isDismissed(SECRET_KEY_CHANGED_KEY)) {
+    const unreadableSecrets = await getUnreadableSecrets()
+    if (unreadableSecrets.length) {
+      pending.push({
+        key: SECRET_KEY_CHANGED_KEY,
+        permission: "settingsUpdate",
+        unreadableSecrets,
+      })
     }
   }
 

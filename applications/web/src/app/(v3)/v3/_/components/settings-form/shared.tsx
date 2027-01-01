@@ -166,9 +166,11 @@ export function SettingsCard({
 
 export function SettingsLink({
   children,
+  onClick,
   ...target
 }: ({ section: SettingsSectionId } | { tab: Tab }) & {
   children: ReactNode
+  onClick?: () => void
 }) {
   const href =
     "section" in target
@@ -178,6 +180,7 @@ export function SettingsLink({
   return (
     <V3Link
       href={href}
+      onClick={onClick}
       className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs underline underline-offset-2"
     >
       {children}

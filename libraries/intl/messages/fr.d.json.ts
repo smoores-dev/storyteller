@@ -31,6 +31,15 @@ declare const messages: {
       "p1": "Votre nom d’utilisateur était identique à celui d’un compte plus ancien, nous avons donc dû le modifier. Veuillez nous excuser pour la gêne occasionnée !",
       "renamedTo": "Votre nom d’utilisateur <code>{oldUsername}</code> est maintenant <code>{newUsername}</code>. Vous pouvez continuer à vous connecter avec votre adresse e-mail.",
       "changeUsername": "Changer de nom d’utilisateur"
+    },
+    "secret-key-changed": {
+      "title": "Votre clé secrète a changé",
+      "p1": "Sans l’ancienne clé, Storyteller ne peut plus lire ces mots de passe et ces jetons. Veuillez les saisir à nouveau :",
+      "authProviders": "Secret client de {provider}",
+      "ctcServerApiKey": "Clé d’API du serveur d’alignement",
+      "hardcoverApiToken": "Jeton Hardcover",
+      "smtpPassword": "Mot de passe SMTP",
+      "putBack": "Avez-vous supprimé ou modifié <code>STORYTELLER_SECRET_KEY</code> ou <code>STORYTELLER_SECRET_KEY_FILE</code> ? Remettez l’ancienne clé et redémarrez Storyteller, et vous n’aurez rien à saisir. Dans tous les cas, vos livres et vos comptes sont intacts."
     }
   },
   "Layout": {

@@ -28,6 +28,15 @@
       "p1": "Je gebruikersnaam was dezelfde als die van een eerder account, dus we moesten hem hernoemen.",
       "renamedTo": "Je gebruikersnaam <code>{oldUsername}</code> is nu <code>{newUsername}</code>. Je kunt gewoon blijven inloggen met je e-mailadres.",
       "changeUsername": "Gebruikersnaam wijzigen"
+    },
+    "secret-key-changed": {
+      "title": "Je geheime sleutel is gewijzigd",
+      "p1": "Zonder de oude sleutel kan Storyteller deze wachtwoorden en tokens niet meer lezen. Voer ze opnieuw in:",
+      "authProviders": "Client secret van {provider}",
+      "ctcServerApiKey": "API key van de alignment-server",
+      "hardcoverApiToken": "Hardcover-token",
+      "smtpPassword": "SMTP wachtwoord",
+      "putBack": "Heb je <code>STORYTELLER_SECRET_KEY</code> of <code>STORYTELLER_SECRET_KEY_FILE</code> verwijderd of gewijzigd? Zet de oude terug en herstart Storyteller, dan hoef je niets opnieuw in te voeren. Je boeken en accounts zijn hoe dan ook in orde."
     }
   },
   "Layout": {

@@ -109,13 +109,13 @@ export const documentedServerEnvVars = {
     .string()
     .optional()
     .describe(
-      "The secret key for the instance. Either this or STORYTELLER_SECRET_KEY_FILE must be set.",
+      "The [secret key](#secrets) for the instance. Storyteller makes one if neither this nor STORYTELLER_SECRET_KEY_FILE is set.",
     ),
   STORYTELLER_SECRET_KEY_FILE: z
     .string()
     .optional()
     .describe(
-      "Path to a file containing the secret key for the instance. Either this or STORYTELLER_SECRET_KEY must be set.",
+      "Path to a file containing the [secret key](#secrets) for the instance. | N/A (`STORYTELLER_DATA_DIR/secret.key` in container)",
     ),
   STORYTELLER_CONFIG: z
     .string()

@@ -41,7 +41,7 @@ export const env = createEnv({
       },
       {
         message:
-          "Either STORYTELLER_SECRET_KEY or STORYTELLER_SECRET_KEY_FILE must be set. See https://storyteller-platform.gitlab.io/storyteller/docs/installation/self-hosting/#secrets",
+          "Either STORYTELLER_SECRET_KEY or STORYTELLER_SECRET_KEY_FILE must be set. See https://storyteller.sh/docs/self-hosting#secrets",
       },
     )
   },

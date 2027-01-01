@@ -28,6 +28,15 @@
       "p1": "Your username was the same as one used by an earlier account, so we had to rename it. Apologies for the inconvenience!",
       "renamedTo": "Your username <code>{oldUsername}</code> is now <code>{newUsername}</code>. You can keep signing in with your email address.",
       "changeUsername": "Change username"
+    },
+    "secret-key-changed": {
+      "title": "Your secret key has changed",
+      "p1": "Storyteller can't read these passwords and tokens without the old key, so please enter them again:",
+      "authProviders": "{provider} client secret",
+      "ctcServerApiKey": "Alignment server API key",
+      "hardcoverApiToken": "Hardcover token",
+      "smtpPassword": "SMTP password",
+      "putBack": "Did you remove or change <code>STORYTELLER_SECRET_KEY</code> or <code>STORYTELLER_SECRET_KEY_FILE</code>? Put the old one back and restart Storyteller, and you won't have to enter anything. Your books and accounts are fine either way."
     }
   },
   "Layout": {

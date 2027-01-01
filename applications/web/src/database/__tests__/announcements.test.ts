@@ -7,6 +7,7 @@ import { dismissalKey } from "@/announcement-builtins"
 import { getPendingAnnouncements } from "@/database/announcements"
 import { setUserSetting } from "@/database/userSettings"
 import { getUser } from "@/database/users"
+import { encryptSecret } from "@/secrets"
 import { getCurrentVersion } from "@/versions"
 
 vi.mock("@/versions", async (importOriginal) => ({
@@ -82,5 +83,85 @@ describe("announcements", () => {
     await setUserSetting(admin.id, dismissalKey("v3-released"), true)
 
     expect(await pendingKeys(admin)).not.toContain("v3-released")
+  })
+})
+
+describe("the notice about a changed secret key", () => {
+  const LOST = "enc:v1:bad:bad:bad"
+
+  beforeEach(() => {
+    vi.mocked(getCurrentVersion).mockReturnValue("3.0.0")
+  })
+
+  function storeSetting(ctx: TestDbContext, name: string, value: unknown) {
+    ctx.sqlite
+      .prepare("INSERT OR REPLACE INTO settings (name, value) VALUES (?, ?)")
+      .run(name, JSON.stringify(value))
+  }
+
+  it("names every saved secret that can no longer be read", async () => {
+    using ctx = setupTestDb()
+    const admin = await insertUser(ctx, true)
+    storeSetting(ctx, "smtpPassword", LOST)
+    storeSetting(ctx, "ctcServerApiKey", LOST)
+    storeSetting(ctx, "hardcoverApiToken", LOST)
+    storeSetting(ctx, "authProviders", [
+      { kind: "built-in", id: "google", clientId: "a", clientSecret: LOST },
+      {
+        kind: "custom",
+        name: "Authelia",
+        clientId: "b",
+        clientSecret: LOST,
+        type: "oidc",
+        issuer: "https://auth.example.com",
+      },
+    ])
+
+    expect(await getPendingAnnouncements(admin)).toEqual([
+      {
+        key: "secret-key-changed",
+        permission: "settingsUpdate",
+        unreadableSecrets: [
+          { setting: "authProviders", provider: "Google" },
+          { setting: "authProviders", provider: "Authelia" },
+          { setting: "ctcServerApiKey" },
+          { setting: "hardcoverApiToken" },
+          { setting: "smtpPassword" },
+        ],
+      },
+    ])
+  })
+
+  it("leaves out secrets that still work or were never set", async () => {
+    using ctx = setupTestDb()
+    const admin = await insertUser(ctx, true)
+    storeSetting(ctx, "smtpPassword", await encryptSecret("still works"))
+    storeSetting(ctx, "ctcServerApiKey", "")
+    storeSetting(ctx, "authProviders", null)
+
+    expect(await pendingKeys(admin)).toEqual([])
+
+    storeSetting(ctx, "hardcoverApiToken", LOST)
+
+    expect(await getPendingAnnouncements(admin)).toMatchObject([
+      { unreadableSecrets: [{ setting: "hardcoverApiToken" }] },
+    ])
+  })
+
+  it("is only for people who can change the settings", async () => {
+    using ctx = setupTestDb()
+    const reader = await insertUser(ctx, false)
+    storeSetting(ctx, "smtpPassword", LOST)
+
+    expect(await pendingKeys(reader)).toEqual([])
+  })
+
+  it("goes away when dismissed", async () => {
+    using ctx = setupTestDb()
+    const admin = await insertUser(ctx, true)
+    storeSetting(ctx, "smtpPassword", LOST)
+    await setUserSetting(admin.id, dismissalKey("secret-key-changed"), true)
+
+    expect(await pendingKeys(admin)).toEqual([])
   })
 })
