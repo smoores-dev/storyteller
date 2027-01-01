@@ -18,6 +18,7 @@ spec:
     - apt update && apt install -y --no-install-recommends git-lfs
     - git remote set-url origin
       https://ci-push-tag-token:${CI_PUSH_TAG_TOKEN}@gitlab.com/storyteller-platform/storyteller.git
+    - git checkout -B main
     - npm i -g corepack
     - yarn install --mode=skip-build
 

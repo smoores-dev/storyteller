@@ -241,9 +241,8 @@ function getShortSha(ref = "HEAD"): string {
   const commit = run("git", ["rev-list", "-n", "1", ref], {
     capture: true,
   }).stdout.trim()
-  const shortSha = run("git", ["rev-parse", "--short", commit], {
-    capture: true,
-  }).stdout.trim()
+  // GitLab's CI_COMMIT_SHORT_SHA is exactly eight characters
+  const shortSha = commit.slice(0, 8)
   if (!shortSha) throw new Error(`Could not determine the short SHA for ${ref}`)
   return shortSha
 }
