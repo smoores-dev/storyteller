@@ -19,6 +19,8 @@ spec:
     - git remote set-url origin
       https://ci-push-tag-token:${CI_PUSH_TAG_TOKEN}@gitlab.com/storyteller-platform/storyteller.git
     - git checkout -B main
+    - git config user.name "Storyteller CI"
+    - git config user.email "ci@storyteller.local"
     - npm i -g corepack
     - yarn install --mode=skip-build
 
