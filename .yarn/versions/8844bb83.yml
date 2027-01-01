@@ -1,5 +1,0 @@
-releases:
-  "@storyteller/docs": minor
-
-declined:
-  - "@storyteller/web"
