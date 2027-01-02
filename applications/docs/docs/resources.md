@@ -17,13 +17,13 @@ If you know you have what it takes, skip ahead to
 Here is a table describing some requirements for running the Storyteller
 backend:
 
-| Component | Requirements                                                                              | Notes                                                                                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CPU       | Intel/AMD or ARM64 — Up to 4 cores                                                        | Storyteller will use up to 4 cores of CPU. Storyteller _does_ run on Apple Silicon! It will also technically run on other ARM devices, like a Raspberry Pi, but will likely be too slow to be usable.            |
-| GPU       | NVIDIA (CUDA 12.x, 13.x), newer AMD GPUs (RDNA 2, RDNA 3), Intel Arc GPUs, or Intel iGPUs | A GPU is _not_ required to run Storyteller. See [the docs on GPU acceleration](./gpu.mdx)                                                                                                                        |
-| Storage   | 10 GB (30 GB for CUDA)                                                                    | This is the bare minimum necessary to run. Though final aligned EPUBs are ~300MB, you should budget ~1GB per book to accomodate source files and assets.                                                         |
-| Memory    | 8 GB                                                                                      | If using Docker Desktop for Windows or Mac, make sure that your Docker VM (or WSL2 VM, if using WSL2) is configured with at least 8GB of memory                                                                  |
-| Swap      | ~12 GB (?)                                                                                | If you find that transcription processes are dying unexpectedly, and you can't increase the amount of memory available, increasing swap can keep processes from being killed, though it may slow down processing |
+| Component | Requirements                                                                              | Notes                                                                                                                                                                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CPU       | Intel/AMD or ARM64                                                                        | Faster/more CPU cores help with converting audio and, if you don't have or use a GPU, with aligning the ebook and audiobook. Storyteller _does_ run on Apple Silicon! It will also technically run on other ARM devices, like a Raspberry Pi, but will likely be too slow to be usable.         |
+| GPU       | NVIDIA (CUDA 12.x, 13.x), newer AMD GPUs (RDNA 2, RDNA 3), Intel Arc GPUs, or Intel iGPUs | A GPU is _not_ required to run Storyteller, but does help speed up alignment. See [the docs on GPU acceleration](./gpu.mdx)                                                                                                                                                                     |
+| Storage   | 10 GB (30 GB for CUDA)                                                                    | This is the bare minimum necessary to run. Though final aligned EPUBs are ~300MB, you should budget ~1GB per book to accomodate source files and assets.                                                                                                                                        |
+| Memory    | At least 2 GB, ideally more                                                               | If using Docker Desktop for Windows or Mac, make sure that your Docker VM (or WSL2 VM, if using WSL2) is configured with at least 2GB of memory. You can get away with less if you [offload transcription to another machine](./tut-offloading.mdx), as that part takes by far the most memory. |
+| Swap      | ~12 GB (?)                                                                                | If you find that transcription processes are dying unexpectedly, and you can't increase the amount of memory available, increasing swap can keep processes from being killed, though it may slow down processing                                                                                |
 
 ### Tips & tricks for low-resource machines
 
@@ -44,11 +44,11 @@ tips to try to work around this issue:
 
 ## Other hosting options
 
-[PikaPods](https://www.pikapods.com) and
-[ElfHosted](https://store.elfhosted.com) are services for running open source
-apps like Storyteller. They are paid services, and they share profits with open
-source maintainers, so every PikaPods and ElfHosted instance helps support
-future Storyteller development.
+[PikaPods](https://www.pikapods.com), [ElfHosted](https://store.elfhosted.com),
+and [Zenith](https://zenith.hosting/) are services for running open source apps
+like Storyteller. They are paid services, and they share profits with open
+source maintainers, so every PikaPods, ElfHosted, or Zenith instance helps
+support future Storyteller development!
 
 ### PikaPods
 
@@ -58,6 +58,14 @@ it, or it is pretty easily found on their
 
 ### Elfhosted
 
-Elfhosted's [Storyteller page](https://store.elfhosted.com/product/storyteller/)
+Elfhosted's
+[Storyteller page](https://store.elfhosted.com/product/storyteller/). They also
+offer GPU acceleration!
 
----
+Elfhosted also uniquely offers _transcription_ services in case your own server
+can't handle that very well. See their
+[Elfhosted.ai offering](https://elfhosted.ai/)
+
+### Zenith
+
+## [Zenith's Storyteller page](https://zenith.hosting/host/storyteller)

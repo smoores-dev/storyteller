@@ -62,12 +62,8 @@ services:
     runtime: nvidia
     volumes:
       - ~/Documents/Storyteller:/data:rw
-    environment:
-      - STORYTELLER_SECRET_KEY_FILE=/run/secrets/secret_key
     ports:
       - "8001:8001"
-    secrets:
-      - secret_key
     deploy:
       resources:
         reservations:
@@ -75,10 +71,6 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-
-secrets:
-  secret_key:
-    file: ./STORYTELLER_SECRET_KEY.txt
 ```
 
 </TabItem>
@@ -95,19 +87,11 @@ services:
     image: registry.gitlab.com/storyteller-platform/storyteller:latest-vulkan
     volumes:
       - ~/Documents/Storyteller:/data:rw
-    environment:
-      - STORYTELLER_SECRET_KEY_FILE=/run/secrets/secret_key
     ports:
       - "8001:8001"
-    secrets:
-      - secret_key
     devices:
       - /dev/dri:/dev/dri
       - /dev/kfd:/dev/kfd
-
-secrets:
-  secret_key:
-    file: ./STORYTELLER_SECRET_KEY.txt
 ```
 
 </TabItem>
@@ -125,21 +109,13 @@ services:
     image: registry.gitlab.com/storyteller-platform/storyteller:latest-vulkan
     volumes:
       - ~/Documents/Storyteller:/data:rw
-    environment:
-      - STORYTELLER_SECRET_KEY_FILE=/run/secrets/secret_key
     ports:
       - "8001:8001"
-    secrets:
-      - secret_key
     devices:
       - /dev/dri:/dev/dri
     group_add:
       - render
       - video
-
-secrets:
-  secret_key:
-    file: ./STORYTELLER_SECRET_KEY.txt
 ```
 
 #### Selecting a specific device
