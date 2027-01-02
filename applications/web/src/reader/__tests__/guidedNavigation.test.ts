@@ -213,7 +213,7 @@ async function highlightAt(
   const [guide] = (await getGuideForTrack(publication, audio, seconds)) ?? []
   const fragment = guide && (await getFragmentForClip(guide, audio, seconds))
 
-  return fragment?.locator?.locations.fragments[0]
+  return fragment?.locator?.locations.fragments?.[0]
 }
 
 async function neighbours(publication: Publication, id: string) {
@@ -409,7 +409,7 @@ describe("a place in the text without its own audio", () => {
       "next",
       new Locator({ href: "cover.xhtml", type: "application/xhtml+xml" }),
       ({ locations }) => {
-        target = locations.fragments[0]
+        target = locations.fragments?.[0]
       },
     )
     assert.equal(target, "ch1-s0")
@@ -434,7 +434,7 @@ it("steps between sentences across chapters", async () => {
   ] as const) {
     let target: string | undefined
     await handleFragmentSkip(direction, locatorFor(id), ({ locations }) => {
-      target = locations.fragments[0]
+      target = locations.fragments?.[0]
     })
     steps.push([id, direction, target])
   }

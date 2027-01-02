@@ -323,7 +323,7 @@ export function isLocatorWithinViewport(
     return false
   }
 
-  const fragment = locator.locations.fragments[0]
+  const fragment = locator.locations.fragments?.[0]
   const progression = locator.locations.progression
 
   if (fragment) {
@@ -477,7 +477,7 @@ export function scrollToLocator(
   return withActiveFrame((activeFrame) => {
     const document = activeFrame.iframe.contentDocument
 
-    const fragment = locator.locations.fragments[0]
+    const fragment = locator.locations.fragments?.[0]
     if (!fragment) return
 
     const window = activeFrame.iframe.contentWindow

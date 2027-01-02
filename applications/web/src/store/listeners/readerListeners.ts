@@ -75,7 +75,7 @@ function navigateToLocator(locator: Locator, listenerApi: ListenerApi) {
     return true
   }
 
-  if (locator.locations.fragments[0]) {
+  if (locator.locations.fragments?.[0]) {
     listenerApi.dispatch(requestHighlightUpdate({ locator }))
   }
 
@@ -109,7 +109,7 @@ function navigateToLocator(locator: Locator, listenerApi: ListenerApi) {
   }
   const isDifferentChapter = locator.href !== nav.currentLocator.href
   const hasTarget =
-    locator.locations.fragments[0] || locator.locations.progression
+    locator.locations.fragments?.[0] || locator.locations.progression
   const target = hasTarget
     ? locator
     : locator.copyWithLocations({ progression: Number.EPSILON })
@@ -125,13 +125,13 @@ function navigateToLocator(locator: Locator, listenerApi: ListenerApi) {
 
       try {
         // after navigation completes, scroll to the element if in scrolling mode
-        if (isScrolling && locator.locations.fragments[0]) {
+        if (isScrolling && locator.locations.fragments?.[0]) {
           scrollToLocator(locator, scrollSettings)
         }
 
         if (
           isDifferentChapter &&
-          locator.locations.fragments[0] &&
+          locator.locations.fragments?.[0] &&
           selectIsSyncing(listenerApi.getState())
         ) {
           listenerApi.dispatch(requestHighlightUpdate({ locator }))
@@ -224,10 +224,10 @@ async function followTurnedPage(listenerApi: ListenerApi, wasPlaying: boolean) {
   const isStillReadingIt =
     firstVisibleLocator?.isPartlyVisible &&
     firstVisibleLocator.locations.fragments[0] ===
-      selectCurrentLocator(listenerApi.getState())?.locations.fragments[0]
+      selectCurrentLocator(listenerApi.getState())?.locations.fragments?.[0]
   const firstVisibleFragment = isStillReadingIt
     ? undefined
-    : firstVisibleLocator?.locations.fragments[0]
+    : firstVisibleLocator?.locations.fragments?.[0]
 
   let locator = firstVisibleFragment
     ? nav.currentLocator.copyWithLocations(
@@ -620,7 +620,7 @@ startAppListening({
 
       const frameDocument = activeFrame.iframe.contentDocument
       if (
-        prevFragment === locator.locations.fragments[0] &&
+        prevFragment === locator.locations.fragments?.[0] &&
         highlightedDocument === frameDocument
       ) {
         return

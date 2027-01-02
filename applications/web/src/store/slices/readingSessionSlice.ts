@@ -150,12 +150,10 @@ export const readingSessionSlice = createSlice({
     // update currently highlighted fragment
     updateCurrentlyHighlightedFragment: (
       state,
-      action: PayloadAction<
-        (Locator & { locations: { fragments: string[] } }) | null
-      >,
+      action: PayloadAction<Locator | null>,
     ) => {
       state.currentlyHighlightedFragment =
-        action.payload?.locations.fragments[0] ?? null
+        action.payload?.locations.fragments?.[0] ?? null
     },
 
     setMode: (state, action: PayloadAction<ReadingMode>) => {

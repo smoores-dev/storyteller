@@ -46,7 +46,8 @@ startAppListening({
             ),
         )
 
-      const time = action.payload.locator.locations.fragments[0]?.split("=")[1]
+      const time =
+        action.payload.locator.locations.fragments?.[0]?.split("=")[1]
       const position = time ? parseFloat(time) : 0
       await readerPlayer().skip(currentTrackIndex, position)
       listenerApi.dispatch(playerPositionUpdated())

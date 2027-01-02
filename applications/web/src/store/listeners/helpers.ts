@@ -360,7 +360,7 @@ export async function getClipForLocator(
   }
 
   const clips = await getClipsForText(publication, locator.href)
-  const fragment = locator.locations.fragments[0]
+  const fragment = locator.locations.fragments?.[0]
   if (!fragment) {
     return locator.locations.progression ? null : (clips[0] ?? null)
   }

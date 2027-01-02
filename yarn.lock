@@ -13034,53 +13034,53 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@readium/decorator@npm:1.2.0":
-  version: 1.2.0
-  resolution: "@readium/decorator@npm:1.2.0"
+"@readium/decorator@npm:1.2.4":
+  version: 1.2.4
+  resolution: "@readium/decorator@npm:1.2.4"
   dependencies:
-    "@readium/navigator-html-injectables": "npm:2.8.0"
-    "@readium/shared": "npm:2.5.0"
-  checksum: 10c0/395eaefcf7ce8538326f8f8d6766325c00f475d1e6b288f60d4f7c6502bbff226c7508f46646138dcd8f5248002a1a2c2eec5dff3e2df625642e9c1fcb5f8705
+    "@readium/navigator-html-injectables": "npm:2.8.4"
+    "@readium/shared": "npm:2.6.0"
+  checksum: 10c0/6968536d4fa86e97c6294bfbaae5b25a91f9743657721d975e2c024fee7b9fb2e86c2b959ed0e666cc958c5dbbe8c7b777bb4d6da1e2cbbbe1b0af78b03da414
   languageName: node
   linkType: hard
 
-"@readium/helpers@npm:1.1.0":
-  version: 1.1.0
-  resolution: "@readium/helpers@npm:1.1.0"
+"@readium/helpers@npm:1.1.1":
+  version: 1.1.1
+  resolution: "@readium/helpers@npm:1.1.1"
   dependencies:
     user-agent-data-types: "npm:^0.4.2"
-  checksum: 10c0/c4d825c87b9e7ec75f1d589fe52bbe51963454e49cda295c65ab7ba2ef3be5e91e09a2961c22f178969a7154838b011ab687cf7a4761d8152f479dcdd4770f3b
+  checksum: 10c0/34ef187503b385101daee1440ab6151e02273eefa520d6bee35df941479c3a7681ba6ce0cac182bd5594acf68585f15439de2ac6cfe648560c11f30a615e0ab6
   languageName: node
   linkType: hard
 
-"@readium/navigator-html-injectables@npm:2.8.0, @readium/navigator-html-injectables@npm:^2.8.0":
-  version: 2.8.0
-  resolution: "@readium/navigator-html-injectables@npm:2.8.0"
+"@readium/navigator-html-injectables@npm:2.8.4":
+  version: 2.8.4
+  resolution: "@readium/navigator-html-injectables@npm:2.8.4"
   dependencies:
-    "@readium/helpers": "npm:1.1.0"
-    "@readium/shared": "npm:2.5.0"
-  checksum: 10c0/1884a1ae974a9ab60b22059f53f0e060248426b133bfc1171f0390f6dbaed4f83dc740f8a9fe55563a687578cfc1001e9bb9990585a1853e4dc4e79696f8bf85
+    "@readium/helpers": "npm:1.1.1"
+    "@readium/shared": "npm:2.6.0"
+  checksum: 10c0/0a8f6424520085ea4464d5002b8989ec2ebaa5be46b31dda38934b6adc246aa90c6cf7566d8ca60a31d29731b08a50efec5bf998bac4c57101105568ea242c97
   languageName: node
   linkType: hard
 
-"@readium/navigator@npm:^2.10.0":
-  version: 2.10.0
-  resolution: "@readium/navigator@npm:2.10.0"
+"@readium/navigator@npm:2.11.1":
+  version: 2.11.1
+  resolution: "@readium/navigator@npm:2.11.1"
   dependencies:
-    "@readium/decorator": "npm:1.2.0"
-    "@readium/helpers": "npm:1.1.0"
-    "@readium/navigator-html-injectables": "npm:2.8.0"
-    "@readium/shared": "npm:2.5.0"
-  checksum: 10c0/ee53327328f640101b2108956519b9102db7ad524549d46738511f9581e01311a5f8eef669751f3d0ef4d79e4d5f18d551322dc27e0a27203ea7b2447fdcc86b
+    "@readium/decorator": "npm:1.2.4"
+    "@readium/helpers": "npm:1.1.1"
+    "@readium/navigator-html-injectables": "npm:2.8.4"
+    "@readium/shared": "npm:2.6.0"
+  checksum: 10c0/23ab500e0c5b5c31f2f9ef8282812126a1be55d3597e4898d75eaed4a30d06d6ce641d181e0fd3b72c44654b90f69bfd748d03d3722d919a1da910e6c947f4e8
   languageName: node
   linkType: hard
 
-"@readium/shared@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@readium/shared@npm:2.5.0"
+"@readium/shared@npm:2.6.0":
+  version: 2.6.0
+  resolution: "@readium/shared@npm:2.6.0"
   dependencies:
-    "@readium/helpers": "npm:1.1.0"
-  checksum: 10c0/e5b77187e7dde43ea9ff036cea77175d7a571b79fda848612e8fab0811a7c31cb4019fe07ce4836cf82aebdfd05b86cd328a9b637a713af71095932a9c66c245
+    "@readium/helpers": "npm:1.1.1"
+  checksum: 10c0/5519067835633e89ead73e40d21af30f0fdae9847085be691477ba1c158c3545c3ff4650e95680e6623de613e54b30cee06a4522b38bd3b3d25321f183cd0eb7
   languageName: node
   linkType: hard
 
@@ -15428,8 +15428,8 @@ __metadata:
     "@hookform/resolvers": "npm:^5.2.2"
     "@node-rs/xxhash": "npm:^1.7.6"
     "@parcel/watcher": "npm:^2.5.6"
-    "@readium/navigator": "npm:^2.10.0"
-    "@readium/navigator-html-injectables": "npm:^2.8.0"
+    "@readium/navigator": "npm:2.11.1"
+    "@readium/navigator-html-injectables": "npm:2.8.4"
     "@readium/shared": "catalog:"
     "@reduxjs/toolkit": "catalog:"
     "@reflink/reflink": "npm:^0.1.19"

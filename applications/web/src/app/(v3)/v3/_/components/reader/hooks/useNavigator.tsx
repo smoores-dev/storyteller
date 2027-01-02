@@ -269,6 +269,7 @@ export const useNavigator = ({
           {
             defaults: epubPreferences(),
             preferences: epubPreferences(),
+            upgradeInsecureRequests: "auto",
             injectables: {
               rules: [
                 {

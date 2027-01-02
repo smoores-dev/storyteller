@@ -243,7 +243,7 @@ export function getClip(
   locator: Locator,
 ): GuideClip | null {
   return (
-    findClip(guide, locator.href, locator.locations.fragments[0]) ??
+    findClip(guide, locator.href, locator.locations.fragments?.[0]) ??
     getGuideClips(guide).find((clip) => clip.href === locator.href) ??
     null
   )
@@ -269,7 +269,7 @@ export async function getFragmentBefore(
   guide: GuidedNavigationDocument,
   locator: Locator,
 ): Promise<TextFragment | null> {
-  const currentFragment = locator.locations.fragments[0]
+  const currentFragment = locator.locations.fragments?.[0]
   if (!currentFragment) {
     return null
   }
@@ -308,7 +308,7 @@ export async function getFragmentAfter(
   guide: GuidedNavigationDocument,
   locator: Locator,
 ): Promise<TextFragment | null> {
-  const currentFragment = locator.locations.fragments[0]
+  const currentFragment = locator.locations.fragments?.[0]
   if (!currentFragment) {
     return null
   }
@@ -566,7 +566,7 @@ export function getFragmentNavigation(
     return { previousFragment: null, nextFragment: null, currentIndex: -1 }
   }
 
-  const currentFragment = currentLocator.locations.fragments[0]
+  const currentFragment = currentLocator.locations.fragments?.[0]
   if (!currentFragment) {
     return { previousFragment: null, nextFragment: null, currentIndex: -1 }
   }
@@ -678,7 +678,7 @@ export async function getLocatorWithClosestPositionAsync<
   if (!locator) return locator
 
   // if locator has a fragment but no progression, calculate it
-  const fragment = locator.locations.fragments[0]
+  const fragment = locator.locations.fragments?.[0]
   const hasNoProgression = !locator.locations.progression
 
   if (fragment && hasNoProgression) {

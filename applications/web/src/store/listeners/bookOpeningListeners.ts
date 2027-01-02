@@ -393,7 +393,7 @@ async function locateSharedTocItems(
       href: textHref,
       content,
     })
-    if (locator?.locations.fragments[0]) {
+    if (locator?.locations.fragments?.[0]) {
       locators.set(id, locator)
     }
   }
@@ -704,7 +704,7 @@ startAppListening({
           )
 
           const savedTime =
-            translatedLocator.locations.fragments[0]?.split("=")[1]
+            translatedLocator.locations.fragments?.[0]?.split("=")[1]
           const position = savedTime ? parseFloat(savedTime) : 0
 
           await initializeAudioPlayer({

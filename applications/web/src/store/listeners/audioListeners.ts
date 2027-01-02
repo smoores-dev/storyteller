@@ -211,7 +211,7 @@ startAppListening({
 
       const isSyncing = selectIsSyncing(listenerApi.getState())
 
-      if (isSyncing && locator.locations.fragments[0]) {
+      if (isSyncing && locator.locations.fragments?.[0]) {
         listenerApi.dispatch(
           requestHighlightUpdate({
             locator,

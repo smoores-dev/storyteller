@@ -16,6 +16,6 @@ export function isSameLocator(locator1: Locator, locator2: Locator) {
     locator1.locations.progression === locator2.locations.progression &&
     locator1.locations.totalProgression ===
       locator2.locations.totalProgression &&
-    locator1.locations.fragments[0] === locator2.locations.fragments[0]
+    locator1.locations.fragments?.[0] === locator2.locations.fragments?.[0]
   )
 }
