@@ -9,13 +9,20 @@ If you don't have any idea what OAuth or OIDC are, you can just skip this page!
 
 ![Image of authentication settings](/img/v3-settings-authentication.png)
 
-### Setting the `AUTH_URL` environment variable
+### Setting the Web URL
 
-In order to use OAuth, you _must_ set the `AUTH_URL` environment variable in
-your container. It should be set to your Storyteller server's origin (scheme +
-hostname), with the path `/api/v2/auth`. So if you access your Storyteller
-instance at `https://storyteller.example.com`, then you should set `AUTH_URL` to
-`https://storyteller.example.com/api/v2/auth`.
+Before you add a provider, fill in the Web URL in your server settings. Your
+provider sends people back to this address after they sign in. Use the address
+you normally open Storyteller at, including `https://` or `http://`, for example
+`https://storyteller.example.com`.
+
+Signing in with a provider only works at that address. If you also open
+Storyteller at a local address like `http://192.168.1.20:8001`, sign in with
+your username and password there.
+
+You don't need the `AUTH_URL` environment variable anymore. If you have already
+set it, Storyteller keeps using it instead of the Web URL for signing in with a
+provider.
 
 ### Configuring a provider
 

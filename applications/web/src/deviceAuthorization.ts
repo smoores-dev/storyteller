@@ -2,6 +2,7 @@ import { networkInterfaces } from "node:os"
 
 import { getSettings } from "@/database/settings"
 import { env } from "@/env"
+import { isWebUrl } from "@/isWebUrl"
 
 function isLocalhostUrl(candidate: string) {
   try {
@@ -93,7 +94,7 @@ export async function getDeviceQrCodeUrl({
   ).toString()
 }
 
-export async function getStorytellerBaseUrl(fallbackOrigin?: string) {
+export async function getPublicUrl(fallbackOrigin?: string) {
   const configuredWebUrl = (await getSettings()).webUrl
 
   const candidates =
@@ -101,17 +102,14 @@ export async function getStorytellerBaseUrl(fallbackOrigin?: string) {
       ? [configuredWebUrl, fallbackOrigin, env.AUTH_URL]
       : [fallbackOrigin, configuredWebUrl, env.AUTH_URL]
 
-  for (const candidate of candidates) {
-    if (!candidate) {
-      continue
-    }
-
-    try {
-      return normalizeDeviceBaseUrl(candidate)
-    } catch {
-      continue
-    }
+  const url = candidates.find((candidate) => candidate && isWebUrl(candidate))
+  if (!url) {
+    throw new Error("No valid address available for this server")
   }
 
-  throw new Error("No valid base URL available for device authorization")
+  return url
+}
+
+export async function getStorytellerBaseUrl(fallbackOrigin?: string) {
+  return normalizeDeviceBaseUrl(await getPublicUrl(fallbackOrigin))
 }

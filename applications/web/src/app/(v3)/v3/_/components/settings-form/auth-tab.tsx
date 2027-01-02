@@ -34,14 +34,21 @@ import {
 } from "@storyteller/web-ui/select"
 import { Switch } from "@storyteller/web-ui/switch"
 
+import { useIsTauri } from "@/app/(v3)/v3/_/hooks/use-is-tauri"
 import { Providers } from "@/auth/providers"
 import { cn } from "@/cn"
 import type { UserPermissionSet } from "@/database/users"
 import * as icon from "@/icons"
 import { FallbackIcon, ProviderIcons } from "@/icons/ProviderIcons"
+import { isWebUrl } from "@/isWebUrl"
 
 import { LockTooltip, useSettingsForm } from "./SettingsFormProvider"
-import { type SettingsFormForm, SettingsSection, safeUrl } from "./shared"
+import {
+  type SettingsFormForm,
+  SettingsLink,
+  SettingsSection,
+  safeUrl,
+} from "./shared"
 
 type Permission = keyof UserPermissionSet
 
@@ -85,8 +92,13 @@ const PERMISSION_OPTIONS: Array<{ value: Permission; label: string }> = [
   { value: "settingsUpdate", label: "Change server settings" },
 ]
 
-export function AuthenticationSection() {
+export function AuthenticationSection({
+  authUrl,
+}: {
+  authUrl: string | undefined
+}) {
   const { form, lockedSettings } = useSettingsForm()
+  const isTauri = useIsTauri()
 
   const webUrl = useWatch({ control: form.control, name: "webUrl" })
   const authProvidersValue = useWatch({
@@ -105,7 +117,8 @@ export function AuthenticationSection() {
     name: "authProviders",
   })
 
-  const authUrl = safeUrl(webUrl, "/api/v2/auth")
+  const callbackBase =
+    authUrl ?? (webUrl || (isTauri ? window.location.origin : ""))
 
   const providerTypeOptions = [
     { value: "built-in", label: t("providerTypeBuiltIn") },
@@ -227,7 +240,7 @@ export function AuthenticationSection() {
                   )}
 
                   <CallbackUrlHint
-                    authUrl={authUrl}
+                    base={callbackBase}
                     form={form}
                     index={index}
                     t={t}
@@ -381,12 +394,12 @@ type TranslationFn = ReturnType<
 type GroupPermissionsValue = Record<string, Permission[]>
 
 function CallbackUrlHint({
-  authUrl,
+  base,
   form,
   index,
   t,
 }: {
-  authUrl: string
+  base: string
   form: SettingsFormForm
   index: number
   t: TranslationFn
@@ -401,12 +414,20 @@ function CallbackUrlHint({
       ? customProviderId(provider.name)
       : customProviderId(provider.id)
 
+  if (!isWebUrl(base)) {
+    return (
+      <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        <p>{t("webUrlNeeded")}</p>
+        <SettingsLink section="identity">{t("webUrlNeededLink")}</SettingsLink>
+      </div>
+    )
+  }
+
   return (
     <p className="text-muted-foreground bg-muted rounded-md p-3 text-xs">
       {t("callbackUrl")}{" "}
       <code className="font-semibold underline">
-        {authUrl}
-        /callback/{providerId}
+        {safeUrl(base, `/api/v2/auth/callback/${providerId}`)}
       </code>
     </p>
   )

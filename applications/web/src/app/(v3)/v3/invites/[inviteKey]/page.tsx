@@ -5,7 +5,7 @@ import { redirect, unauthorized } from "next/navigation"
 
 import { type Invite, type InviteAccept } from "@/apiModels"
 import { fetchApiRoute } from "@/app/fetchApiRoute"
-import { createUserToken, hashPassword, nextAuth } from "@/auth/auth"
+import { createUserToken, hashPassword, startOAuthSignIn } from "@/auth/auth"
 import { type PublicProvider } from "@/auth/providers"
 import { getCookieDomain, getCookieSecure } from "@/cookies"
 import {
@@ -86,21 +86,20 @@ export default async function InvitePage(props: {
       expires: token.expires_in,
     })
 
-    const basePath = reqHeaders.get("x-v3-rewritten") === "1" ? "" : "/v3"
-    redirect(basePath || "/")
+    redirect("/")
   }
 
   async function acceptOauthInvite(providerId: string) {
     "use server"
 
-    if (!providerId) return
+    if (!providerId) {
+      return
+    }
 
     const cookieJar = await cookies()
     cookieJar.set("st_invite", inviteKey)
 
-    const basePath =
-      (await headers()).get("x-v3-rewritten") === "1" ? "" : "/v3"
-    await nextAuth.signIn(providerId, { redirectTo: basePath || "/" })
+    await startOAuthSignIn(providerId, "/")
   }
 
   const { credentials: _, ...providers } =

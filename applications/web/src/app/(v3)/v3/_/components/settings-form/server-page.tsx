@@ -11,15 +11,17 @@ import { UploadSection } from "./upload-tab"
 
 export function ServerPage({
   maxUploadChunkSize,
+  authUrl,
 }: {
   maxUploadChunkSize: { overriden: boolean } | undefined
+  authUrl: string | undefined
 }) {
   const isTauri = useIsTauri()
 
   return (
     <div className="space-y-6">
       <ServerIdentitySection />
-      <AuthenticationSection />
+      <AuthenticationSection authUrl={authUrl} />
       {!isTauri && <UploadSection maxUploadChunkSize={maxUploadChunkSize} />}
       <EmailSection />
       <OpdsSection />

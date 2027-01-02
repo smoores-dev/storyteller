@@ -15,6 +15,7 @@ import {
   splitSettingsImportRules,
 } from "@/database/importRules"
 import { getConfigLockedKeys, getSettings } from "@/database/settings"
+import { env } from "@/env"
 import { getCurrentVersion } from "@/versions"
 
 export const metadata: Metadata = { title: null }
@@ -96,6 +97,7 @@ export default withPageAuth<{ params: Promise<Record<string, unknown>> }>([
       configLockedKeys={Array.from(configLockedKeys)}
       capabilities={capabilities}
       currentVersion={currentVersion}
+      authUrl={env.AUTH_URL}
       initialUsers={users}
       initialInvites={invites}
     />

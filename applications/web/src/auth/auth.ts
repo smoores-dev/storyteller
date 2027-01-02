@@ -19,6 +19,7 @@ import { cookies, headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 import { type NextRequest, NextResponse } from "next/server"
 
+import { getCookieDomain } from "@/cookies"
 import {
   READING_SCOPE,
   getApiTokenUser,
@@ -42,7 +43,9 @@ import {
   updateUserByEmail,
 } from "@/database/users"
 import { demoReadOnlyResponse, isDemoReadOnly } from "@/demoMode"
+import { getPublicUrl } from "@/deviceAuthorization"
 import { env } from "@/env"
+import { requestOrigin } from "@/requestOrigin"
 import { readSecretKey } from "@/secretKey"
 import type { UUID } from "@/uuid"
 
@@ -99,10 +102,19 @@ export function customProviderId(name: string) {
     .replaceAll(/[^a-zA-Z0-9-]/g, "")
 }
 
+export async function getOAuthOrigin(requestHeaders: Pick<Headers, "get">) {
+  const url =
+    env.AUTH_URL ?? (await getPublicUrl(requestOrigin(requestHeaders)))
+
+  return new URL(url).origin
+}
+
 export async function createConfig(
   request: NextRequest | undefined,
 ): Promise<NextAuthConfig> {
   const settings = await getSettings()
+  const requestHeaders = request?.headers ?? (await headers())
+  const oauthOrigin = await getOAuthOrigin(requestHeaders)
   const allowedRegistrationProviders = new Set(
     settings.authProviders
       .filter(
@@ -192,12 +204,16 @@ export async function createConfig(
 
   const config: NextAuthConfig = {
     providers: providers as NextAuthConfig["providers"],
+    useSecureCookies: oauthOrigin.startsWith("https:"),
     cookies: {
       sessionToken: {
         name: "st_token",
-        ...(sessionCookieDomain && {
-          options: { domain: sessionCookieDomain },
-        }),
+        options: {
+          secure: (env.AUTH_URL ?? requestOrigin(requestHeaders)).startsWith(
+            "https:",
+          ),
+          ...(sessionCookieDomain && { domain: sessionCookieDomain }),
+        },
       },
     },
     session: {
@@ -331,6 +347,23 @@ export async function createConfig(
 }
 
 export const nextAuth = NextAuth(createConfig)
+
+export async function startOAuthSignIn(providerId: string, redirectTo: string) {
+  const requestHeaders = await headers()
+  const origin = await getOAuthOrigin(requestHeaders)
+
+  const cookieStore = await cookies()
+  cookieStore.delete({
+    name: "st_token",
+    domain: getCookieDomain(requestHeaders.get("Origin")),
+  })
+
+  await nextAuth.signIn(
+    providerId,
+    { redirectTo },
+    { redirect_uri: `${origin}/api/v2/auth/callback/${providerId}` },
+  )
+}
 
 export async function createUserToken(
   usernameOrEmail: string,

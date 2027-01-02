@@ -6,7 +6,7 @@ import { redirect } from "next/navigation"
 
 import { apiHost } from "@/app/apiHost"
 import { fetchApiRoute } from "@/app/fetchApiRoute"
-import { getCurrentUser, nextAuth } from "@/auth/auth"
+import { getCurrentUser, startOAuthSignIn } from "@/auth/auth"
 import { type PublicProvider } from "@/auth/providers"
 import { getCookieDomain, getCookieSecure } from "@/cookies"
 import { getPreferenceDefaults, getSettings } from "@/database/settings"
@@ -111,12 +111,8 @@ export default async function LoginPage({
 
   async function oauthLogin(providerId: string, callbackUrl?: string) {
     "use server"
-    const basePath =
-      (await headers()).get("x-v3-rewritten") === "1" ? "" : "/v3"
     try {
-      await nextAuth.signIn(providerId, {
-        redirectTo: callbackUrl ?? (basePath || "/"),
-      })
+      await startOAuthSignIn(providerId, callbackUrl ?? "/")
     } catch (error) {
       if (error instanceof AuthError) {
         console.error(error)

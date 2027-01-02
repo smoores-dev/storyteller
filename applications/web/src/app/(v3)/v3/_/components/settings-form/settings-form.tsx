@@ -242,6 +242,7 @@ export function SettingsForm({
   configLockedKeys,
   capabilities,
   currentVersion,
+  authUrl,
   initialUsers,
   initialInvites,
 }: {
@@ -250,6 +251,7 @@ export function SettingsForm({
   configLockedKeys: (keyof Settings)[]
   capabilities: ServerCapabilities
   currentVersion: string
+  authUrl: string | undefined
   initialUsers?: User[]
   initialInvites?: Invite[]
 }) {
@@ -496,7 +498,7 @@ export function SettingsForm({
       {activeTab === "metadata" && <MetadataPage />}
       {activeTab === "processing" && <ProcessingPage />}
       {activeTab === "server" && (
-        <ServerPage maxUploadChunkSize={maxUploadChunkSize} />
+        <ServerPage maxUploadChunkSize={maxUploadChunkSize} authUrl={authUrl} />
       )}
       {activeTab === "users" && initialUsers && initialInvites && (
         <UsersTab

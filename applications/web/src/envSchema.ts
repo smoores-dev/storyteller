@@ -11,7 +11,7 @@ export const documentedServerEnvVars = {
     .url()
     .optional()
     .describe(
-      "[Required for OAuth](https://storyteller-platform.gitlab.io/storyteller/docs/settings#setting-the-auth_url-environment-variable)",
+      "Address to use for OAuth instead of the [Web URL](./tut-oauth.md#setting-the-web-url). You normally don't need this.",
     ),
   ENABLE_WEB_READER: z
     .stringbool()

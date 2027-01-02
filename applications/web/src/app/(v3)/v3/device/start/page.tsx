@@ -15,6 +15,7 @@ import {
   createDeviceAuthorization,
 } from "@/database/deviceAuthorizations"
 import { getDeviceEntryUrl, getDeviceQrCodeUrl } from "@/deviceAuthorization"
+import { requestOrigin } from "@/requestOrigin"
 
 import { DeviceStartStatusPoller } from "./DeviceStartStatusPoller"
 
@@ -31,16 +32,14 @@ export default async function StartDevicePage() {
   const deviceAuthorization = await createDeviceAuthorization()
   await approveDeviceAuthorization(deviceAuthorization.id, user.id)
 
-  const host = requestHeaders.get("host")
-  const proto = requestHeaders.get("x-forwarded-proto") ?? "https"
-  const requestOrigin =
-    requestHeaders.get("origin") ?? (host ? `${proto}://${host}` : undefined)
+  const fallbackOrigin =
+    requestHeaders.get("Origin") ?? requestOrigin(requestHeaders)
 
   const qrCodeUrl = await getDeviceQrCodeUrl({
     deviceCode: deviceAuthorization.deviceCode,
-    ...(requestOrigin != null && { fallbackOrigin: requestOrigin }),
+    fallbackOrigin,
   })
-  const verificationUrl = await getDeviceEntryUrl(requestOrigin)
+  const verificationUrl = await getDeviceEntryUrl(fallbackOrigin)
 
   const t = await getTranslations("DeviceStartPage")
 
